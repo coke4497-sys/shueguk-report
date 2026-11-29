@@ -141,6 +141,15 @@
   input:focus,details.extra select:focus,#f-grade:focus{outline:none;border-color:var(--accent);background:#fff;}
   .row2{display:flex;gap:10px;}
   .row2>div{flex:1;min-width:0;}
+  /* 입학 예정자 — 등원 시작일 (2026-11-29 원장님) */
+  .pend-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  .pend-row .chk{display:flex;align-items:center;gap:7px;margin:0;font-size:14px;font-weight:700;color:var(--ink);cursor:pointer;}
+  .pend-row .chk input{width:18px;height:18px;accent-color:var(--accent);}
+  .pend-row input[type=date]{flex:1;min-width:150px;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:15px;background:#fafbfa;color:var(--ink);}
+  .pend-row input[type=date]:disabled{opacity:.45;}
+  .pend-row input[type=date]:focus{outline:none;border-color:var(--accent);background:#fff;}
+  .pend-note{font-size:12.5px;color:#7a8a82;margin:6px 0 0;line-height:1.5;}
+  .pend-note.err{color:#b0736a;}
   details.extra{margin-top:16px;border:1px solid var(--line-soft);border-radius:12px;padding:12px 14px;}
   details.extra summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--ink-soft);list-style:none;}
   details.extra summary::-webkit-details-marker{display:none;}
@@ -586,6 +595,14 @@
       <label>담당 교사 <span class="opt">(선택)</span></label>
       <input type="text" id="f-teacher" list="teacherList" placeholder="예) 남주혜" autocomplete="off" />
       <datalist id="teacherList"></datalist>
+      <!-- 입학 예정자 (2026-11-29 원장님 "신입 슈스 입력에 입학 예정자 기능") — 등록은 지금 하고 등원은 뒤에 시작하는 학생.
+           시간표 명단에는 '이름(M/D부터)'로 들어가고(슈국 스케쥴 표준 표기 — 그 날이 지나면 noteSweep이 표기를 지움), 알림톡 첫 수업도 그 날부터 잡는다. -->
+      <label>등원 시작 <span class="opt">(선택)</span></label>
+      <div class="pend-row">
+        <label class="chk"><input type="checkbox" id="f-pending" onchange="fPendSync()" /> 입학 예정 (아직 등원 전)</label>
+        <input type="date" id="f-start" disabled onchange="fPendSync()" />
+      </div>
+      <p class="pend-note" id="f-pend-note">바로 등원하는 학생은 비워 두세요. 입학 예정이면 첫 등원 날짜를 고르면 시간표 명단에 '이름(M/D부터)'로 들어가고, 그 날이 지나면 표기가 저절로 지워져요.</p>
 
       <details class="extra">
         <summary>시간표 배정·메모 (선택) ▾</summary>
@@ -1769,7 +1786,7 @@
     if (hits.length > 1){ var t = hits.filter(function(r){ return r.teacher === c.teacher; }); if (t.length === 1) return t[0]; }
     return null;
   }
-  function ttAppend(nm, c){   // 한 반 명단에 붙이기 — 이미 있으면 통과 (값 그대로일 때만 씀)
+  function ttAppend(nm, c, tok){   // 한 반 명단에 붙이기 — 이미 있으면 통과 (값 그대로일 때만 씀). tok = 실제로 넣을 토큰('이름(12/3부터)'), 없으면 이름
     return sbx('GET','/tt_classes?book=eq.'+encodeURIComponent(c.book)+'&class_id=eq.'+encodeURIComponent(c.class_id)+'&select=roster')
       .then(function(rows){
         if (!rows || !rows.length) throw new Error('반을 찾을 수 없어요');
@@ -1777,25 +1794,48 @@
         var plain = function(t){ return String(t).replace(/^\s*\([^)]*\)\s*/,'').replace(/\(.*\)$/,''); };
         if (toks.some(function(t){ return plain(t) === nm; })) return 'had';
         return sbx('PATCH','/tt_classes?book=eq.'+encodeURIComponent(c.book)+'&class_id=eq.'+encodeURIComponent(c.class_id)+
-                   '&roster=eq.'+encodeURIComponent(old), { roster: (old.trim() ? old.trim()+' ' : '') + nm },
+                   '&roster=eq.'+encodeURIComponent(old), { roster: (old.trim() ? old.trim()+' ' : '') + (tok || nm) },
                    { 'Prefer':'return=representation' })
           .then(function(r){ if (!r || !r.length) throw new Error('다른 저장과 겹쳤어요'); return 'ok'; });
       });
   }
-  function ttAssign(nm, picks){
-    var okL = [], failL = [], chain = Promise.resolve();
+  /* ── 입학 예정자 (2026-11-29 원장님 "신입 슈스 입력에 입학 예정자 기능을 넣어줘") ──
+   * 등록은 지금 하되 등원은 뒤에 시작하는 학생. 리포트 CLAUDE.md 표준("등원 시작 전 신입 = 특이사항 'M/D부터' 표기")대로
+   * 시간표 명단 토큰을 '이름(12/3부터)'로 넣는다 — 슈국 스케쥴이 그 날까지 파란 칩으로 보여 주고, 날이 지나면 noteSweep 이 표기를 지운다.
+   * '(입학예정)' 같은 등록 전 표기는 쓰지 않는다(그 표기는 학생정보와 잇지 않는 규칙 — 여기서는 이미 등록한 학생). */
+  function fPendSync(){
+    var on = $('f-pending').checked, d = $('f-start'), note = $('f-pend-note');
+    d.disabled = !on;
+    if (!on){ d.value = ''; note.className = 'pend-note'; note.textContent = "바로 등원하는 학생은 비워 두세요. 입학 예정이면 첫 등원 날짜를 고르면 시간표 명단에 '이름(M/D부터)'로 들어가고, 그 날이 지나면 표기가 저절로 지워져요."; return; }
+    if (!d.min) d.min = todayYmdKST();
+    var v = fStartYmd();
+    if (!d.value){ note.className = 'pend-note'; note.textContent = '첫 등원 날짜를 골라 주세요.'; return; }
+    if (!v){ note.className = 'pend-note err'; note.textContent = '등원 시작일은 오늘보다 뒤여야 합니다. 오늘부터 등원하면 체크를 풀어 주세요.'; return; }
+    note.className = 'pend-note';
+    note.textContent = fStartMd(v) + '부터 등원 — 시간표 명단에 \u2018이름(' + fStartMd(v) + '부터)\u2019로 들어가고, 신입 안내 알림톡의 첫 수업도 그 날부터 잡아요.';
+  }
+  function fStartYmd(){   // 입학 예정이고 날짜가 오늘보다 뒤일 때만 'yyyy-MM-dd', 그 밖은 ''
+    if (!$('f-pending') || !$('f-pending').checked) return '';
+    var v = String($('f-start').value || '');
+    return /^\d{4}-\d{2}-\d{2}$/.test(v) && v > todayYmdKST() ? v : '';
+  }
+  function fStartMd(ymd){ return parseInt(ymd.slice(5, 7), 10) + '/' + parseInt(ymd.slice(8, 10), 10); }
+  function fStartTok(nm, ymd){ return ymd ? nm + '(' + fStartMd(ymd) + '부터)' : nm; }   // 명단 토큰
+  function ttAssign(nm, picks, startYmd){
+    var okL = [], failL = [], chain = Promise.resolve(), tok = fStartTok(nm, startYmd);
+    var reason = '신입 등록' + (startYmd ? ' · ' + fStartMd(startYmd) + '부터 등원' : '');
     picks.forEach(function(c){
       if (!c) return;
       chain = chain.then(function(){
-        return ttAppend(nm, c).then(function(){
+        return ttAppend(nm, c, tok).then(function(){
           okL.push(c.name);
           sbx('POST','/tt_log', { kind:'추가', student:nm, book:c.book, to_class_id:c.class_id, to_class:c.name,
-              reason:'신입 등록' }, { 'Prefer':'return=minimal' }).catch(function(){});
+              reason:reason }, { 'Prefer':'return=minimal' }).catch(function(){});
           fetch(ENDPOINT, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
-            body: JSON.stringify({ action:'timetableAdd', pw:SERVER_PW, book:c.book, student:nm, toId:c.class_id }) })
+            body: JSON.stringify({ action:'timetableAdd', pw:SERVER_PW, book:c.book, student:tok, toId:c.class_id, reason:reason }) })
             .catch(function(){});
           var tw = ttTwinCls(c);
-          return tw ? ttAppend(nm, tw).then(function(){}, function(){}) : null;
+          return tw ? ttAppend(nm, tw, tok).then(function(){}, function(){}) : null;
         }, function(e){ console.warn('시간표 배정 실패', c.name, e); failL.push(c.name); });
       });
     });
@@ -1814,17 +1854,23 @@
     if(pp1.length<8 || pp1.length>11){ setReg('학부모님1 휴대폰 번호를 확인해 주세요. (숫자 8~11자리)','err'); return; }
     if(pp2 && (pp2.length<8 || pp2.length>11)){ setReg('학부모님2 휴대폰 번호를 확인해 주세요. (없으면 비워두세요)','err'); return; }
     var sid=pp1.slice(-8), sphone=pstu.slice(-8);
+    // 입학 예정이면 등원 시작일이 꼭 있어야 하고 오늘보다 뒤여야 한다
+    var startYmd = fStartYmd();
+    if ($('f-pending').checked && !startYmd){ fPendSync(); setReg('입학 예정 학생은 등원 시작일을 오늘보다 뒤 날짜로 골라 주세요. 오늘부터 등원하면 체크를 풀어 주세요.','err'); return; }
     hideWarn();
     // 반 선택 → 학생정보에는 종전처럼 '요일+시작' 시간 문구로 저장 (예: 토6:00)
     var pA=ttPick('f-classA'), pB=ttPick('f-classB'), pP=ttPick('f-progress'), pC=ttPick('f-checkup');
     var slot=function(c){ return c ? String(c.day)+String(c.start_time) : ''; };
+    // 등원 시작일은 메모에도 남긴다(반을 안 골랐으면 명단 표기가 없어 이것만 남는다) — 80자 안에 들 때만
+    var memo=$('f-memo').value.trim();
+    if (startYmd){ var tag='등원 '+fStartMd(startYmd)+'부터'; var m2 = memo ? memo+' · '+tag : tag; if (m2.length <= 80 && memo.indexOf(tag) < 0) memo = m2; }
     var btn=$('regBtn'); btn.disabled=true; setReg('등록하는 중…');
     fetch(ENDPOINT, {
       method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
       body: JSON.stringify({
         action:'addStudent', pw:SERVER_PW, force: force ? '1' : '',
         name:name, school:school, grade:grade, sid:sid, sphone:sphone,
-        teacher:$('f-teacher').value.trim(), memo:$('f-memo').value.trim(),
+        teacher:$('f-teacher').value.trim(), memo:memo,
         classA:slot(pA), classB:slot(pB),
         progress:slot(pP), checkup:slot(pC),
         // 연락처 전체 번호 — 어댑터(PRE.addStudent)가 students에 직접 저장, 백엔드는 무시
@@ -1842,7 +1888,7 @@
         return;
       }
       if(!d || d.result!=='success'){ setReg('등록 실패: '+((d&&d.message)||'오류'),'err'); return; }
-      try { if (window.shuegukActivity) shuegukActivity('신입 등록', '등록', name + ' (' + school + ' ' + grade + ')', '', true); } catch (e) {}
+      try { if (window.shuegukActivity) shuegukActivity('신입 등록', '등록', name + ' (' + school + ' ' + grade + ')', startYmd ? '입학 예정 · ' + fStartMd(startYmd) + '부터 등원' : '', true); } catch (e) {}
       setReg('');
       LINKS = null;   // 슈스 링크 탭이 새 학생을 반영하도록 캐시 비움
       loadNewList();   // 이번 달 신입 목록에 방금 등록한 학생 반영
@@ -1867,16 +1913,17 @@
       })(0);
       // 고른 반이 있으면 전체 시간표 명단에도 넣는다 (등록된 이름 기준 — 동명이인 접미사 포함)
       var picks = [pA, pB, pP, pC].filter(Boolean);
-      nwOpen({ name: String(d.name || name).trim(), token: d.token, picks: picks, pstu: pstu, pp1: pp1, pp2: pp2, grade: fGradeNow(grade) });
+      nwOpen({ name: String(d.name || name).trim(), token: d.token, picks: picks, pstu: pstu, pp1: pp1, pp2: pp2, grade: fGradeNow(grade), start: startYmd });
       var tEl = $('doneTT');
       if (picks.length && tEl){
         tEl.textContent = '시간표에 넣는 중…'; tEl.className = 'status';
-        ttAssign(String(d.name || name).trim(), picks).then(function(r){
-          tEl.textContent = (r.ok.length ? '✓ 시간표 배정 완료: ' + r.ok.join(', ') : '') +
+        ttAssign(String(d.name || name).trim(), picks, startYmd).then(function(r){
+          tEl.textContent = (r.ok.length ? '✓ 시간표 배정 완료: ' + r.ok.join(', ') +
+              (startYmd ? ' — 명단에 \u2018' + fStartTok(String(d.name || name).trim(), startYmd) + '\u2019로 들어갔습니다. ' + fStartMd(startYmd) + '이 지나면 표기가 저절로 지워져요.' : '') : '') +
             (r.fail.length ? ' — 실패: ' + r.fail.join(', ') + ' (전체 시간표에서 [학생 추가]로 넣어주세요)' : '');
           tEl.className = 'status' + (r.fail.length ? ' err' : ' ok');
         });
-      } else if (tEl){ tEl.textContent = ''; }
+      } else if (tEl){ tEl.textContent = startYmd ? '입학 예정 · ' + fStartMd(startYmd) + '부터 등원 (반을 고르지 않아 시간표에는 넣지 않았습니다)' : ''; tEl.className = 'status'; }
     })
     .catch(function(){ btn.disabled=false; setReg('연결 실패 — 인터넷을 확인해 주세요. (재배포 전이면 아직 사용할 수 없어요)','err'); });
   }
@@ -1906,8 +1953,9 @@
   }
   function nwYmd(d){ return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2); }
   function nwWed(d){ return new Date(d.getTime() + (2 - (d.getUTCDay() + 6) % 7) * 864e5); }
-  function nwFirstClass(picks, periods, grade){
-    var t = todayYmdKST(), base = new Date(t + 'T00:00:00Z');
+  /* startYmd(입학 예정 등원 시작일, 2026-11-29)가 오늘보다 뒤면 그 날부터 찾는다 — 그 날은 아직 시작 전이라 그 날 수업도 첫 수업이 된다 */
+  function nwFirstClass(picks, periods, grade, startYmd){
+    var t = todayYmdKST(), fromToday = !(startYmd && startYmd > t), base = new Date((fromToday ? t : startYmd) + 'T00:00:00Z');
     var kst = new Date(Date.now() + 9 * 3600e3), nowM = kst.getUTCHours() * 60 + kst.getUTCMinutes();
     var once = grade === '중3' || grade === '고3', P = periods || {};
     for (var i = 0; i < 28; i++){
@@ -1919,7 +1967,7 @@
         if (String(c.day || '').charAt(0) !== dayCh) return;
         if (!once && periods && c.book && c.book !== bk) return;
         var m = nwMins(c.start_time);
-        if (i === 0 && m <= nowM) return;
+        if (fromToday && i === 0 && m <= nowM) return;
         if (!best || m < best.m) best = { m: m, c: c };
       });
       if (best){
@@ -1938,12 +1986,12 @@
   function nwOpen(o){
     NW = o; var box = $('nwBox'); if (!box) return;
     var setF = function(periods){
-      var f = nwFirstClass(o.picks, periods, o.grade);
+      var f = nwFirstClass(o.picks, periods, o.grade, o.start);
       $('nwFirst').value = f ? f.text : ''; $('nwPlace').value = f ? f.place : ''; nwPreview();
     };
     $('nwFirst').dataset.typed = '';
     setF(null);
-    var t0 = new Date(todayYmdKST() + 'T00:00:00Z');
+    var t0 = new Date(((o.start && o.start > todayYmdKST()) ? o.start : todayYmdKST()) + 'T00:00:00Z');
     sbx('GET', '/tt_period?select=week_wednesday,book,overrides&week_wednesday=gte.' + nwYmd(nwWed(t0)) + '&week_wednesday=lte.' + nwYmd(new Date(t0.getTime() + 35 * 864e5)))
       .then(function(rows){
         if (NW !== o) return;
@@ -2022,6 +2070,7 @@
   function resetForm(){
     ['f-name','f-school','f-grade','f-pstu','f-pp1','f-pp2','f-teacher','f-memo','f-classA','f-classB','f-progress','f-checkup']
       .forEach(function(id){ $(id).value=''; });
+    $('f-pending').checked = false; fPendSync();
     fClassMode();
     $('copyStatus').textContent=''; if($('doneWait')) $('doneWait').textContent='';
     $('doneCard').style.display='none';
