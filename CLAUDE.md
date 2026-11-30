@@ -1283,6 +1283,7 @@ clasp update-deployment -d "설명" <DEPLOYMENT_ID>   # 기존 배포 새 버전
 
 ## wkly shueguk 주간 학습지 — 097 (2026-11-29 원장님)
 - 표 `wkly_issues`(year·grade·no 유일 — week·title·slots jsonb·hw jsonb·teacher·print_date·school·updated_by_name), 교사 전용(045 규칙), 공개 키 차단, 090 누가 기록(audit_attach). **2026-11-29 실제 적용**(두 번 실행 — authenticated SELECT/INSERT/UPDATE/DELETE 만, 공개 키 401). 화면은 허브 wkly.html(허브 CLAUDE.md 같은 절).
+- **098 — 교재 PDF 버킷**(2026-11-30 원장님): 비공개 버킷 `wkly-files`(50MB, authenticated 만 — 공개 키 없음). wkly 수업교재 칸의 스캔 PDF(허브 CLAUDE.md 같은 절). 2026-11-30 실제 적용(두 번).
 
 ## H WORK 배정 마감일 고치기 — assignSetDue (2026-11-25 원장님 "오늘까지 마감인 미제출 과제의 기한을 27금요일로")
 - 백엔드 POST `assignSetDue{pw, rowIndex, tool, item, due}` — '배정' 탭 F열(마감)만 고친다(도구·항목이 그 행과 같을 때만, 글자 서식). 배정일·순서는 그대로. 미러 `assignments`는 같은 seq 줄의 due 를 함께 PATCH 할 것(밤 점검이 시트 기준으로 맞추므로 시트가 먼저). 화면 버튼은 아직 없다 — 원장님이 요청하면 클로슈가 부른다. **리포트 배포 @165**(이 배포에 졸업·H WORK 별 중지 백엔드 변경도 함께 올라갔다).
