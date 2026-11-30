@@ -2617,6 +2617,7 @@ function doPost(e) {
     if (data && data.action === 'addAssignment')    { return addAssignment(data); }
     if (data && data.action === 'deleteAssignment') { return deleteAssignment(data); }
     if (data && data.action === 'assignSetDue')     { return assignSetDue(data); }
+    if (data && data.action === 'assignSetTarget')  { return assignSetTarget(data); }
 
     // (10) 지필고사 분석지 배정 관리 (analyses.html) — 지난 분석지에 학생 배정/해제
     if (data && data.action === 'setAnalysisAssign')    { return setAnalysisAssign(data); }
@@ -5345,6 +5346,25 @@ function assignSetDue(data) {
     sh.getRange(rowIndex, 6).setNumberFormat('@').setValue(due);
     dropTab_(TAB_ASSIGN);
     return json({ result:'success', due: due });
+  });
+}
+
+// 배정 대상(E열)만 고친다 (2026-11-27 원장님 "윤태영 H work 배정 삭제" — 여럿을 묶은 배정에서 한 학생만 뺄 때)
+//   { pw, rowIndex, tool, item, target } — 도구·항목이 그 행과 같을 때만. 배정일·마감·순서는 그대로(주차 표시가 배정일을 쓴다).
+function assignSetTarget(data) {
+  if (String(data.pw||'') !== TEACHER_PW) return json({ result:'error', message:'unauthorized' });
+  var rowIndex = parseInt(data.rowIndex, 10), target = String(data.target||'').trim();
+  if (!rowIndex || rowIndex < 2) return json({ result:'error', message:'잘못된 행입니다.' });
+  if (!target) return json({ result:'error', message:'대상이 비면 배정을 지워 주세요(deleteAssignment).' });
+  return withLock_(function () {
+    var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TAB_ASSIGN);
+    if (!sh || rowIndex > sh.getLastRow()) return json({ result:'error', message:'존재하지 않는 행입니다.' });
+    var cur = sh.getRange(rowIndex, 2, 1, 2).getValues()[0];
+    if (String(cur[0]||'').trim() !== String(data.tool||'').trim() || String(cur[1]||'').trim() !== String(data.item||'').trim())
+      return json({ result:'error', message:'목록이 변경되었습니다. 새로고침 후 다시 시도하세요.' });
+    sh.getRange(rowIndex, 5).setNumberFormat('@').setValue(target);
+    dropTab_(TAB_ASSIGN);
+    return json({ result:'success', target: target });
   });
 }
 
