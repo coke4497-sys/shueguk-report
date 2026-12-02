@@ -1284,6 +1284,12 @@ clasp update-deployment -d "설명" <DEPLOYMENT_ID>   # 기존 배포 새 버전
 ## wkly shueguk 주간 학습지 — 097 (2026-11-29 원장님)
 - 표 `wkly_issues`(year·grade·no 유일 — week·title·slots jsonb·hw jsonb·teacher·print_date·school·updated_by_name), 교사 전용(045 규칙), 공개 키 차단, 090 누가 기록(audit_attach). **2026-11-29 실제 적용**(두 번 실행 — authenticated SELECT/INSERT/UPDATE/DELETE 만, 공개 키 401). 화면은 허브 wkly.html(허브 CLAUDE.md 같은 절).
 
+### WKLY SHUEGUK 주간지 → Shuefit 독서·문학 (2026-12-02 원장님 "고3 1주차 과제를 단원별로 슈핏에 넣어줘")
+- 원본 = 드라이브 「wkly shueguk 고N」 폴더의 `WKLY SHUEGUK 고N n주차.json`(표준 JSON v1 — passages·blocks·answer_key) + 같은 폴더 `… - 교사용.dc.html`. **지문 하나 = Shuefit 단원 하나**: 독서는 subject '독서'·level '공통' code '00'(원 기출 탭), 문학은 subject '문학'·level '교과서' code '13'·sec_name 'WKLY 문항'(LIT_TYPES 13 자리 — 탭 이름이 'WKLY 문항', 시험지 묶음에 들어감). id `wkly-고3-1-교재01`·`wkly-고3-1-D02문1`·`D02독1`, kind 'WKLY', srcname 'WKLY SHUEGUK 고3 1주차 · DAY02 문학', review '완료', data.wkly {grade,week,label,no}. 독서 문단 앞 번호('1㉠…')는 떼고(화면이 문단 번호를 붙임), 이름표 '(다) 글…'은 나눔, 문학은 '- 작가, <제목>' 줄 = src, 현대시는 행을 <br>로 묶고 [A] 묶음은 bracket.
+- 절차(스크래치에서, 파일은 저장소에 두지 않음): `python3 -I tools/wkly/conv.py 고N.json out.json` → `python3 -I tools/wkly/fix_expl_html.py out.json 교사용.dc.html` → `python3 -I tools/wkly/fix_expl_passage.py out.json` → 남은 빈자리 손으로 → `python3 -I tools/reading_load.py check|put out.json`.
+- **원본 JSON 의 해설·제목에서 꺾쇠 낱말(<보기>·<노자>·<경국대전> 등)이 지워져 있다**(지문·발문·선지는 온전). fix_expl_html 이 교사용 HTML 의 같은 해설에서, fix_expl_passage 가 지문 글에서 되살리고, 둘 다 못 찾은 곳(인쇄본에도 빠짐)은 문맥으로 채운다 — '그러므로 에서'·'① 의' 꼴이 남았는지 꼭 찾아볼 것. 제목은 conv.py TITLE_FIX.
+- 고3 1주차(2026-12-02 올림): 지문 22개(수업교재 7 · DAY02~06 문학 2 + 독서 1) · 98문항. DAY05 독서 85번(4번째 문항) 해설은 원본에서 86번 해설이 복사돼 있어 비워 두었다. DAY01 어휘·문법 블록은 넣지 않았다(문법은 Shuefit 문법 은행 몫 — 원장님 결정 대기).
+
 ## H WORK 배정 마감일 고치기 — assignSetDue (2026-11-25 원장님 "오늘까지 마감인 미제출 과제의 기한을 27금요일로")
 - 백엔드 POST `assignSetDue{pw, rowIndex, tool, item, due}` — '배정' 탭 F열(마감)만 고친다(도구·항목이 그 행과 같을 때만, 글자 서식). 배정일·순서는 그대로. 미러 `assignments`는 같은 seq 줄의 due 를 함께 PATCH 할 것(밤 점검이 시트 기준으로 맞추므로 시트가 먼저). 화면 버튼은 아직 없다 — 원장님이 요청하면 클로슈가 부른다. **리포트 배포 @165**(이 배포에 졸업·H WORK 별 중지 백엔드 변경도 함께 올라갔다).
 - 2026-11-25 처리: 11/25 마감 배정 43줄 중 미제출 학생이 있는 35줄을 2026-11-27 로(모두 낸 8줄은 그대로).
