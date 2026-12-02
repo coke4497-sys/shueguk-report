@@ -1323,3 +1323,7 @@ clasp update-deployment -d "설명" <DEPLOYMENT_ID>   # 기존 배포 새 버전
 
 ## H WORK 완료한 과제 정답지 — 094 (2026-11-26 원장님 "완료된 과제는 정답지 보기가 가능하게")
 - `hwork_retry_state` = 078 본문 + `all_ans`(완료 = review_at·hwork_fix_done_·check_done 중 하나면 모든 문항 정답, 아니면 null). `hwork_sub_find(p {key|student, teacher, code})`(anon) = 학생 확인(review_me_) 뒤 이름(끝 알파벳 뗌)·학년 숫자·학교 줄임 이름이 맞는 그 과제의 가장 최근 제출 id·retry_key — 학교가 다르면 잇지 않는다. s.html 낸 과제 링크에 `&k=`/`&st=`(`hwDoneHref`). **2026-11-26 실제 적용**(적용 전 hwork_retry_state 가 078 본문과 같음 확인, 두 번 실행, 실제 완료 제출 3건으로 찾기·all_ans 확인). **064·065·070·074·078 의 hwork_retry_state 를 다시 돌리면 094 도.** 화면은 H WORK CLAUDE.md 같은 절. 검증 hwork-retest-list-e2e(19).
+
+## H WORK 사진 제출 문항 — 098 (2026-12-02 원장님 — 백지 테스트·문법 개념 필사)
+- 표 `hwork_answer_photos`(제출 × 문항 한 줄 — sub_id cascade·q·photo data URL ≤ 200만 자, 교사 전용 045 규칙, audit_attach) + `hwork_meta`(068 본문 + 문항마다 photo 표시 — **068 을 다시 돌리면 098 도**) + 학생 함수 `hwork_photo_put(p {id, key, q, photo})`(제출 열쇠 hwork_row_, 그 과제 data.items[q].photo 가 참인 문항만, 덮어씀)·`hwork_photo_get(p {id, key})`. 출제 형식은 `{type:'essay', photo:true}` — 채점 규칙 그대로. 보관 기간은 원장님 추후 결정(지금은 제출을 지우면 함께 지워질 뿐). 화면은 H WORK CLAUDE.md 같은 절.
+- 검증: `PGHOST=/home/pgtest PGPORT=5499 PGUSER=postgres bash tools/hwork-photo-sql-test.sh`(18건). **적용 상태: 실제 수파베이스 적용 전**(관리 API sbp_ 토큰 필요 — 적용 전에는 사진 문항 표시가 학생 화면에 안 나와 보통 서술형 칸으로 보인다).
