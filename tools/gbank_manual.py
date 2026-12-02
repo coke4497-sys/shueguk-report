@@ -22,6 +22,60 @@ import gbank_load as G  # noqa: E402
 
 CHS = '①②③④⑤'
 QTYPES = ('choice5', 'ox', 'short')
+# 품사·문장 성분 칸 채우기(type 'grid' — 2026-12-02 원장님 "어휘 문법은 간단히 버튼을 눌러 해결") — 은행에는 qtype 'short'
+#   (답 글 = 어절마다 '[품사 품사]성분', 줄은 ' | ')로 두고, HTML 의 data-grid 에 정답 없는 짜임을 싣는다.
+#   Shuefit 문법이 H WORK 으로 낼 때 단답(text) + grid 로 바꿔 학생은 버튼으로 칸을 채운다(hwork.html).
+#   원문 줄 = '아기[[명]]가[[조]][[주]]웃는다[[동]][[서]]' — 단어 뒤 [[품사]], 바로 이어진 [[성분]]이 어절을 닫는다.
+GRID_P = [['명', '명사'], ['대', '대명사'], ['수', '수사'], ['동', '동사'], ['형', '형용사'], ['관', '관형사'],
+          ['부', '부사'], ['감', '감탄사'], ['조', '조사'], ['접', '접사']]
+GRID_S = [['주', '주어'], ['목', '목적어'], ['보', '보어'], ['서', '서술어'], ['관', '관형어'], ['부', '부사어'], ['독', '독립어']]
+GTOK = re.compile(r'([^\[\]]*)\[\[(.)\]\](?:\[\[(.)\]\])?')
+
+
+def grid_parse(lines):
+    """원문 줄 → (짜임 lines[[{w:[단어], e:0|1}]], 값 vals[[{p:[품사], e:성분}]])"""
+    L, V = [], []
+    for line in lines:
+        rest, cur, cv, row, rv = line.strip(), None, None, [], []
+        pos = 0
+        for m in GTOK.finditer(rest):
+            if m.start() != pos:
+                raise SystemExit('문법 칸 원문을 읽지 못했습니다: ' + line)
+            pos = m.end()
+            if cur is None:
+                cur, cv = {'w': [], 'e': 0}, {'p': [], 'e': ''}
+            cur['w'].append(m.group(1).strip()); cv['p'].append(m.group(2))
+            if m.group(3):
+                cur['e'], cv['e'] = 1, m.group(3)
+                row.append(cur); rv.append(cv); cur = None
+        if pos != len(rest):
+            raise SystemExit('문법 칸 원문 끝을 읽지 못했습니다: ' + line)
+        if cur is not None:
+            row.append(cur); rv.append(cv)
+        L.append(row); V.append(rv)
+    for x in [p for r in V for e in r for p in e['p']]:
+        if x not in [a for a, _ in GRID_P]:
+            raise SystemExit('모르는 품사 줄임말 ' + x)
+    for x in [e['e'] for r in V for e in r if e['e']]:
+        if x not in [a for a, _ in GRID_S]:
+            raise SystemExit('모르는 성분 줄임말 ' + x)
+    return L, V
+
+
+def grid_answer(V):
+    return ' | '.join(' '.join('[' + ' '.join(e['p']) + ']' + e['e'] for e in r) for r in V)
+
+
+def grid_html(L):
+    g = json.dumps({'lines': L, 'P': GRID_P, 'S': GRID_S}, ensure_ascii=False).replace('&', '&amp;').replace('"', '&quot;')
+    rows = ''
+    for r in L:
+        rows += '<div class="gl">' + ''.join(
+            '<div class="ej"><div class="ws">' + ''.join(
+                f'<div class="wd"><span class="wt">{w}</span><span class="gc"></span></div>' for w in e['w'])
+            + '</div>' + ('<span class="gc s"></span>' if e['e'] else '') + '</div>' for e in r) + '</div>'
+    return f'<div class="gg" data-grid="{g}">{rows}</div>'
+
 # 옛한글 — 조합형 자모(첫·가·끝소리, 확장 A·B)와 방점
 OH = re.compile('[ᄀ-ᇿꥠ-꥿ힰ-퟿〮〯]+')
 
@@ -41,6 +95,8 @@ def render(it):
     if it.get('box2'):
         h += box(it['box2'], '보기 2')
     t = it['type']
+    if t == 'grid':
+        return h + grid_html(grid_parse(it['lines'])[0])
     if t == 'ox':
         h += '<div class="oxr"><span class="cn" data-d="O">O</span><span class="cn" data-d="X">X</span></div>'
     elif t == 'short':
@@ -66,12 +122,14 @@ def build(src, out):
             ans, answer = int(it['ans']), CHS[int(it['ans']) - 1]
         elif t == 'ox':
             ans, answer = (1 if it['answer'] == 'O' else 2), it['answer']
+        elif t == 'grid':
+            ans, answer = 0, grid_answer(grid_parse(it['lines'])[1])
         else:
             ans, answer = 0, it['answer']
         html = render(it)
         items.append({'id': s['id_from'] + k, 'area': s['area'], 'lvl': it.get('lvl') or s['lvl'],
                       'src': f'{s["src"]} · {it["no"]}번', 'kind': s['kind'], 'year': s.get('year', ''), 'pid': '',
-                      'ord': 900000 + s['id_from'] % 100000 + k, 'html': html, 'qtype': t, 'ans': ans,
+                      'ord': 900000 + s['id_from'] % 100000 + k, 'html': html, 'qtype': 'short' if t == 'grid' else t, 'ans': ans,
                       'answer': answer, 'good': oh(it.get('good', '')),
                       'bad': [oh(b) for b in it.get('bad', [])], 'plain': G.plain(html)[:600]})
     data = {'src': s['src'], 'items': items, 'passages': []}
@@ -79,7 +137,7 @@ def build(src, out):
     if bad:
         raise SystemExit('검사 실패:\n' + '\n'.join(bad))
     json.dump(data, open(out, 'w', encoding='utf-8'), ensure_ascii=False)
-    print(f'문항 {len(items)} ({", ".join(f"{q} {sum(1 for i in items if i["qtype"] == q)}" for q in QTYPES)}) → {out}')
+    print(f'문항 {len(items)} ({", ".join(f"{q} {sum(1 for i in items if i["qtype"] == q)}" for q in QTYPES)}, 그중 칸 채우기 {sum(1 for i in items if 'class="gg"' in i['html'])}) → {out}')
 
 
 def problems(d):
@@ -94,7 +152,8 @@ def problems(d):
             out.append(f'{i}: 5지선다 정답·선지 수')
         if t == 'ox' and (it['ans'] not in (1, 2) or it['answer'] not in ('O', 'X')):
             out.append(f'{i}: OX 정답')
-        if t == 'short' and (it['ans'] != 0 or not it['answer'].strip() or '<span class="sat"></span>' not in it['html']):
+        if t == 'short' and (it['ans'] != 0 or not it['answer'].strip()
+                             or ('<span class="sat"></span>' not in it['html'] and 'class="gg"' not in it['html'])):
             out.append(f'{i}: 단답 정답·답 칸')
         if it['lvl'] not in G.LVL_ORDER:
             out.append(f'{i}: 난도 {it["lvl"]!r}')
