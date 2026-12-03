@@ -9,7 +9,8 @@
   python3 -I tools/gbank_manual.py put <out.json>                # 올리기(같은 번호 덮어씀, 같은 출처에서 빠진 번호는 숨김)
 
 src.json = {set, src, area, lvl, kind, year, id_from, items:[{no, type, stem, answer|ans, box?, boxlabel?, box2?,
-            opts?[5] | head?[칸 이름] + rows?[5][칸], good, bad?[]}]} — 글은 HTML(<u>·<b>), 옛한글은 그대로 적으면
+            opts?[5] | head?[칸 이름] + rows?[5][칸], good, bad?[],
+            hw?'text'(단답 자동 채점) · btns?[버튼 말] (short 만)}]} — 글은 HTML(<u>·<b>), 옛한글은 그대로 적으면
             <span class="oh"> 로 감싼다(oh.js 와 같은 모양).
 """
 import json
@@ -100,7 +101,14 @@ def render(it):
     if t == 'ox':
         h += '<div class="oxr"><span class="cn" data-d="O">O</span><span class="cn" data-d="X">X</span></div>'
     elif t == 'short':
-        h += '<div class="sa"><span class="sal">답</span><span class="sat"></span></div>'
+        # H WORK 자동 채점(2026-12-03 원장님 — 단답 1~4번 · 버튼 고르기): hw 'text' 면 예시 답 비교(서술형) 대신 단답 채점,
+        # btns 가 있으면 그 말을 버튼으로(누른 말이 곧 답 글). 허브 shufit_grammar.html hwItem 이 이 표시를 읽는다.
+        attr = ''
+        if it.get('hw') == 'text' or it.get('btns'):
+            attr = ' data-hw="text"'
+            if it.get('btns'):
+                attr += ' data-btns="' + '|'.join(str(x).replace('"', '&quot;').replace('|', '／') for x in it['btns']) + '"'
+        h += f'<div class="sa"{attr}><span class="sal">답</span><span class="sat"></span></div>'
     elif it.get('rows'):
         head = ''.join(f'<th>{oh(c)}</th>' for c in it['head'])
         body = ''.join(f'<tr><td class="cc"><span class="cn" data-d="{k + 1}">{CHS[k]}</span></td>'
