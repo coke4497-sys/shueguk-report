@@ -1636,6 +1636,7 @@
     if (extra) F_GRADE_EXTRA = extra;
     var sel = $('f-grade'), cur = sel.value, y = wtNowYear(), list = [], seen = {};
     [y, y + 1].forEach(function(yr){
+      [4, 5, 6].forEach(function(n){ list.push(yr + ' 초등 ' + n + '학년'); });   // 초4~초6 등록(2026-12-03 원장님 "2026 초4·초5·초6 학년 선택 필요")
       ['중등', '고등'].forEach(function(lv){ [1, 2, 3].forEach(function(n){ list.push(yr + ' ' + lv + ' ' + n + '학년'); }); });
     });
     F_GRADE_EXTRA.concat(cur ? [cur] : []).forEach(function(g){ if (g && list.indexOf(g) < 0) list.push(g); });
@@ -1655,12 +1656,12 @@
   /* ── 재원 현황: 학년별 막대 + 학교별 인원(많은 순) ── */
   function shortGrade(g){
     g = String(g||'').replace(/\s+/g,'');
-    var lv = /중/.test(g) ? '중' : (/고/.test(g) ? '고' : '');
-    var m = g.match(/([1-3])학년/) || g.match(/[고중]([1-3])/);
+    var lv = /중/.test(g) ? '중' : (/고/.test(g) ? '고' : (/초/.test(g) ? '초' : ''));
+    var m = g.match(/([1-6])학년/) || g.match(/[고중초]([1-6])/);
     return (lv && m) ? lv + m[1] : (g || '기타');
   }
   function gradeOrder(k){
-    var i = ['초5','초6','중1','중2','중3','고1','고2','고3'].indexOf(k);
+    var i = ['초4','초5','초6','중1','중2','중3','고1','고2','고3'].indexOf(k);
     return i >= 0 ? i : 99;
   }
   var STAT = { gmap:{}, gsmap:{}, gkeys:[], sel:null };
@@ -1735,7 +1736,7 @@
   function ttClsGrade(nm){ var m = /([중고])\s*([1-3])/.exec(String(nm || '')); return m ? m[1] + m[2] : ''; }
   /* 학년 칸 값('2026 중등 3학년') → '중3' */
   /* 반 고르기·주 1회 판정은 지금(2026) 학년 기준 — '2027 중등 3학년'은 지금 중2라 중2 반이 나온다 (2026-11-10 원장님 "지금은 2026 기준") */
-  function fGradeRaw(v){ var m = /(\d{4})?\s*(중|고)등\s*([1-3])학년/.exec(v || ''); return m ? { y: m[1] ? +m[1] : 0, g: m[2] + m[3] } : null; }
+  function fGradeRaw(v){ var m = /(\d{4})?\s*(초|중|고)등\s*([1-6])학년/.exec(v || ''); return m && (m[2] === '초' || +m[3] <= 3) ? { y: m[1] ? +m[1] : 0, g: m[2] + m[3] } : null; }
   function fGradeNow(v){ var r = fGradeRaw(v); if (!r) return ''; return r.y ? wtNowGrade(r.g, r.y) : r.g; }
   function fGradeKey(){ return fGradeNow($('f-grade').value); }
   /* 중3·고3은 주 1회 등원 — 정규 반 하나만 고르고(내신 짝 반은 자동), 나 반·내신 칸은 숨긴다 (2026-11-10 원장님) */
