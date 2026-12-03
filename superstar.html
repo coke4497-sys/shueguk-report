@@ -3508,7 +3508,7 @@
     return new Blob(parts.concat(cen, [end]));
   }
   // 학년별·학교별 거르기(2026-10-29 원장님 "학년별 학교별로 볼 수 있어야") — 대기 중인 줄에 있는 학년·학교만 알약으로, 둘을 함께 걸 수 있다. 슈톡 명단 보기와 같은 규칙.
-  var WT_GRADES = ['초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3'];
+  var WT_GRADES = ['초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3'];
   // 대기 상태(2026-10-30 원장님 "대기생의 상태를 대기, 입학, 입테탈락, 블랙, 회신없음, 의사없음 으로") — 예비 슈스 줄의 상태 드롭다운.
   // 재원(반 이동 대기)은 종전대로 대기 · 완료(이동 완료) · 취소. 옛 '완료'·'취소' 줄은 그대로 보이고 다시 고를 수 있다(허브 마이그레이션 202610300001).
   var WT_STATUS = ['대기', '입학', '입테탈락', '블랙', '회신없음', '의사없음'];
@@ -3537,7 +3537,7 @@
       try { if (window.shuegukActivity) shuegukActivity('대기 슈스', '삭제', r.name + (r.school ? ' (' + r.school + ')' : ''), wtStLabel(r, r.status), false); } catch (e) {}
       wtRender();
     }).catch(function(e){ alert('지우지 못했어요: ' + e.message); });
-  }   // 초5·초6 = 2027 초6처럼 이른 대기(2026-10-29 원장님)
+  }   // 초4~초6 = 이른 대기(2026-10-29 원장님 초5·초6, 2026-12-03 초4 추가)
   function wtGradeOf(r){ return String(r.grade || '').trim() || '미정'; }
   function wtSchoolOf(r){ return String(r.school || '').trim() || '학교 미상'; }
   // 찾기 — 공백을 빼고 이름·학교에서 찾는다. 숫자만 4자리 이상이면 학부모님 연락처에서도 찾는다.
@@ -3573,7 +3573,7 @@
     if (!wait.length){ card.style.display = 'none'; return; }
     var gmap = {}, gsmap = {};
     wait.forEach(function(r){ var g = wtGradeOf(r), sc = wtSchoolOf(r); gmap[g] = (gmap[g] || 0) + 1; (gsmap[g] = gsmap[g] || {})[sc] = (gsmap[g][sc] || 0) + 1; });
-    // 막대는 초5~고3 전부 두고(0명도 자리 — 2026-10-30 원장님 "2027 고3·고2 대기생도": 고2·고3 자리가 없어 못 넣는 것처럼 보였다) 목록 밖 학년('미정')은 뒤에
+    // 막대는 초4~고3 전부 두고(0명도 자리 — 2026-10-30 원장님 "2027 고3·고2 대기생도": 고2·고3 자리가 없어 못 넣는 것처럼 보였다) 목록 밖 학년('미정')은 뒤에
     var gkeys = WT_GRADES.concat(Object.keys(gmap).filter(function(k){ return WT_GRADES.indexOf(k) < 0; }).sort(function(a, b){ return a.localeCompare(b, 'ko'); }));
     gkeys.forEach(function(k){ gmap[k] = gmap[k] || 0; });
     if (WT.fg && gmap[WT.fg]) WT.sg = WT.fg;
