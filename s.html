@@ -5124,8 +5124,8 @@ function smScoreText(e){
   return String(e.score_text || '').trim();
 }
 function smHubCard(){
-  // 고3은 이 메뉴를 쓰지 않는다(2026-10-21 원장님 — 옮겨 둔 기록·회차는 지우지 않고 학생 화면에만 안 보임)
-  if (!smGrade() || smGrade() === '고3') return '';
+  // 고3도 쓴다(2026-12-04 원장님 "고3도 이제부터 씁니다" — 2026-10-21에는 고3을 뺐었다)
+  if (!smGrade()) return '';
   if (STATE.smock === undefined && !SM.loading) smRefresh(true);
   var d = STATE.smock;
   var ic = svg(ICON.chart);
