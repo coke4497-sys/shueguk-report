@@ -2530,7 +2530,8 @@
   }
   /* 반이름 → 학생정보 반영 종류 (백엔드 ttKind_와 같은 규칙) */
   function slotKind(cls){
-    var c = String(cls || '').trim();
+    // 끝 괄호는 떼고 본다 — 2027 고3 '고3 가(화정A)'·'고3 나(내신확인)'(2026-12-04 원장님)
+    var c = String(cls || '').trim().replace(/\s*\([^()]*\)\s*$/, '').trim();
     if (/논술/.test(c)) return '';
     if (/가$/.test(c)) return 'A';
     if (/나$/.test(c)) return 'B';
@@ -3426,7 +3427,7 @@
 <script>
 var ENDPOINT = "https://script.google.com/macros/s/AKfycbzhCncBwn-JlqXARC3wfrWUCuNHzlNK2df0bdhx-w78Xr8mzYUcIYZOJdRi9N4bHtsb/exec";
 var DAYS = ['월', '화', '수', '목', '금', '토', '일'];
-var TEACHER_ORDER = ['슈', '선주', '승연', '주혜', '현정', '연주', '현지', '지원', '덕기', '은지', '예솔'];
+var TEACHER_ORDER = ['슈', '선주', '승연', '주혜', '현정', '연주', '현지', '지원', '사명', '덕기', '한슬', '은지', '예솔'];   // 사명·한슬 = 2027 시간표부터
 /* 반이 없어도 늘 보이는 강사 칸 — 시간표 칸은 반이 있는 선생님만 생기므로 새 선생님은 여기에 둔다
  * (2026-11-27 원장님 "정리정독 박예솔 선생님 칸이 필요해요" → '빈 칸을 늘 보이게'). 반이 생기면 그대로 겹치지 않는다. */
 var EXTRA_COLS = [{ loc: '정리정독', teacher: '예솔' }];
@@ -6403,7 +6404,7 @@ function buildAllZoom(dname){
  * 확대: 그 요일이 센터 섹션으로 펼쳐지고(학생 칩·출석 기록 그대로), 나머지 요일은 옆에 가는 열.
  *       확대된 요일 머리글을 다시 누르면 개요로 복귀. */
 var weekZoomDay = null;   // null = 개요, '금' = 그 요일 확대
-var WK_LOC_ORDER = ['본원', '화정센터', '민트초코', '정리정독'];
+var WK_LOC_ORDER = ['본원', '화정센터', '민트초코', '정리정독', '도래울센터'];   // 도래울센터 = 2027 시간표(2026-12-14)부터
 /* 개요 카드·옆 요일 막대의 높이를 수업 길이에 비례시킨다 (2026-09-10 사용자 요청
  * "90분·120분·180분 수업 각각 수업 시간과 시간표 칸 높이가 비례하도록"). 확대·그리드 화면은
  * 원래 30분 눈금이라 비례하고, 개요 카드만 같은 높이였다. 분당 px — 90분 카드가 글자 두 줄(전체)·
@@ -7290,7 +7291,7 @@ function asClassOf(bk, cid){
 /* 학생이 그 시간표에서 듣는 두 수업을 진도/확인 칸으로 가른다.
  * 내신 = 진도반 / 확인반, 정규 = 가 / 나. 단일 수업(정리정독·고3 등)은 진도 칸. */
 function asSlotOf(bk, c){
-  var n = String(c.cls || '').replace(/\s+$/, '');
+  var n = String(c.cls || '').replace(/\s+$/, '').replace(/\s*\([^()]*\)$/, '');   // '고3 가(화정A)' — 끝 괄호 뗌
   if (bk === '내신') return (n.indexOf('확인') >= 0) ? 1 : 0;
   if (/나$/.test(n)) return 1;
   if (/가$/.test(n)) return 0;

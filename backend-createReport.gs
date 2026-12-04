@@ -3021,7 +3021,8 @@ function ttTime_(v) {
 }
 /** 반이름 → 학생정보 반영 종류: 'A'(정규가) / 'B'(정규나) / 'S'(단일→정규가) / ''(미반영) */
 function ttKind_(cls) {
-  var c = String(cls || '').trim();
+  // 끝 괄호는 떼고 본다 — 2027 고3 '고3 가(화정A)'·'고3 나(내신확인)'(2026-12-04 원장님)
+  var c = String(cls || '').trim().replace(/\s*\([^()]*\)\s*$/, '').trim();
   if (/논술/.test(c)) return '';
   if (/가$/.test(c)) return 'A';
   if (/나$/.test(c)) return 'B';
