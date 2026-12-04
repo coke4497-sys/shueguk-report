@@ -616,6 +616,14 @@
           <div><label>내신 진도반</label><select id="f-progress"><option value="">배정 안 함</option></select></div>
           <div><label>내신 확인반</label><select id="f-checkup"><option value="">배정 안 함</option></select></div>
         </div>
+        <!-- 2027 시간표 계획 반 (2026-12-04 박언호대표님 수정 요청 1197 — 고등학교 배정 전이라 중3으로 등록해도 2027 고1 반을 고르게) -->
+        <div id="f-p27" style="display:none">
+          <p class="opt" id="f-p27-note" style="margin:10px 0 2px;"></p>
+          <div class="row2">
+            <div><label id="f-p27g-l">2027 가 반</label><select id="f-p27g"><option value="">배정 안 함</option></select></div>
+            <div id="f-p27n-w"><label>2027 나 반</label><select id="f-p27n"><option value="">배정 안 함</option></select></div>
+          </div>
+        </div>
         <label>메모</label>
         <input type="text" id="f-memo" maxlength="80" placeholder="메모 (학생 페이지에는 안 보여요)" />
       </details>
@@ -643,6 +651,7 @@
       <p class="tip">📌 이 링크를 학생·학부모님께 보내주세요. 성적 확인은 부모님 8자리로 잠겨 있어요.<br>
       링크를 잃어버리면 티쳐스의 <b>'학생 페이지 링크'</b> 메뉴에서 언제든 다시 찾을 수 있습니다.</p>
       <div class="status" id="doneTT"></div>
+      <div class="status" id="doneP27"></div>
       <div class="status" id="doneWait"></div>
       <!-- 신입생 등록 안내 알림톡 (2026-11-10 원장님 "신입전용 알림톡을 연결해주세요") — 자동 발송 없음, 눌러서 보낸다 -->
       <div class="nw-box" id="nwBox" style="display:none">
@@ -1754,6 +1763,98 @@
     note.textContent = msg.join(' ');
     if (once) ['f-classB', 'f-progress', 'f-checkup'].forEach(function(id){ $(id).value = ''; });
     ttPickerFill();
+    p27Fill();
+  }
+  /* ── 2027 시간표 계획 반 고르기 (2026-12-04 박언호대표님 수정 요청 1197) ──
+   * 예비 고1 은 고등학교 배정 전이라 '2026 중등 3학년'으로 등록한다. 학년 칸을 2027 학년으로 바꿔
+   * 「2027 전체 시간표 계획」(tt_plan_config '27전체-정규')의 그 학년 반을 고르게 하고, 등록이 끝나면
+   * tt_plan_students 에 한 줄 넣는다(내신 계획 '27전체-내신'에 짝 반 'N'+id 가 있으면 그쪽도).
+   * 같은 이름이 다른 학교로 이미 있으면 넣지 않는다(학교가 다른 학생은 잇지 않는 규칙). */
+  var P27_YEAR = 2027, P27_PLAN = '27전체-정규', P27_NPLAN = '27전체-내신', P27C = null;
+  var P27_DAYS = ['월','화','수','목','금','토','일'];
+  function p27Load(){
+    if (P27C) return Promise.resolve(P27C);
+    return Promise.all([
+      sbx('GET','/tt_plan_config?plan=in.('+encodeURIComponent(P27_PLAN)+','+encodeURIComponent(P27_NPLAN)+')&select=plan,classes'),
+      sbx('GET','/tt_plan_students?plan=eq.'+encodeURIComponent(P27_PLAN)+'&excluded=is.false&select=ga,na&limit=10000')
+    ]).then(function(a){
+      var cfg = {}; (a[0]||[]).forEach(function(r){ cfg[r.plan] = (r.classes||[]).filter(function(c){ return c && c.id && c.id !== '__meta'; }); });
+      var cnt = {}; (a[1]||[]).forEach(function(r){ [r.ga, r.na].forEach(function(id){ if (id) cnt[id] = (cnt[id]||0) + 1; }); });
+      P27C = { reg: cfg[P27_PLAN] || [], ns: cfg[P27_NPLAN] || [], cnt: cnt };
+      return P27C;
+    });
+  }
+  function p27Grade(){   // 학년 칸 → 2027 학년('2026 중등 3학년' → 고1, '2027 고등 1학년' → 고1)
+    var raw = fGradeRaw($('f-grade').value); if (!raw) return '';
+    var i = WT_LADDER.indexOf(raw.g); if (i < 0) return '';
+    var j = i + (P27_YEAR - (raw.y || wtNowYear()));
+    return j >= 0 && j < WT_LADDER.length ? WT_LADDER[j] : '';
+  }
+  function p27IsGa(c){ return c.part === '가' || c.part === '문학' || c.part === '수업'; }
+  function p27Sort(a, b){
+    return String(a.center||'').localeCompare(String(b.center||''),'ko') ||
+      P27_DAYS.indexOf(a.day) - P27_DAYS.indexOf(b.day) ||
+      String(a.start||'').localeCompare(String(b.start||'')) || String(a.teacher||'').localeCompare(String(b.teacher||''),'ko');
+  }
+  function p27Fill(){
+    var box = $('f-p27'); if (!box) return;
+    var g = p27Grade();
+    if (!g){ box.style.display = 'none'; return; }
+    p27Load().then(function(P){
+      var list = P.reg.filter(function(c){ return c.grade === g; }).sort(p27Sort);
+      var ga = list.filter(p27IsGa), na = list.filter(function(c){ return !p27IsGa(c); });
+      if (!list.length){ box.style.display = 'none'; return; }
+      box.style.display = '';
+      var raw = fGradeRaw($('f-grade').value), now = fGradeNow($('f-grade').value);
+      $('f-p27-note').innerHTML = '<b>2027 시간표 계획</b>의 ' + esc(g) + ' 반입니다' +
+        (raw && (raw.y || wtNowYear()) < P27_YEAR ? ' (지금 ' + esc(now || raw.g) + ' → 2027 ' + esc(g) + ')' : '') +
+        '. 고르면 등록과 함께 「2027 전체 시간표 계획」에 들어가요. 지금 시간표에는 넣지 않아요.';
+      var gaWord = ga.length && ga.every(function(c){ return c.part === '수업'; }) ? '2027 수업 반' : '2027 가 반';
+      $('f-p27g-l').textContent = gaWord;
+      $('f-p27n-w').style.display = na.length ? '' : 'none';
+      var opt = function(c){
+        var n = P.cnt[c.id] || 0;
+        return '<option value="'+esc(c.id)+'">'+esc(c.center||'')+' · '+esc(c.name||'')+' · '+esc(c.day||'')+' '+esc(c.start||'')+
+          (c.teacher ? ' · '+esc(c.teacher)+'T' : '')+' · '+n+'명</option>';
+      };
+      [['f-p27g', ga], ['f-p27n', na]].forEach(function(p){
+        var el = $(p[0]), cur = el.value;
+        el.innerHTML = '<option value="">배정 안 함</option>' + p[1].map(opt).join('');
+        el.value = p[1].some(function(c){ return c.id === cur; }) ? cur : '';
+      });
+      if (!na.length) $('f-p27n').value = '';
+    }).catch(function(e){ box.style.display = 'none'; console.warn('2027 계획 반 목록 조회 실패 — 등록은 그대로 가능', e); });
+  }
+  function p27Picks(){ return { ga: ($('f-p27g') && $('f-p27g').value) || '', na: ($('f-p27n') && $('f-p27n').value) || '' }; }
+  function p27Save(nm, school, pk, who){
+    if (!pk.ga && !pk.na) return Promise.resolve('');
+    return p27Load().then(function(P){
+      var lbl = function(id){ var c = P.reg.filter(function(x){ return x.id === id; })[0]; return c ? (c.center+' '+c.name+' '+c.day+' '+c.start) : id; };
+      var nsHas = function(id){ return id && P.ns.some(function(x){ return x.id === 'N' + id; }) ? 'N' + id : ''; };
+      var rows = [{ plan: P27_PLAN, ga: pk.ga, na: pk.na }];
+      var nga = nsHas(pk.ga), nna = nsHas(pk.na);
+      if (nga || nna) rows.push({ plan: P27_NPLAN, ga: nga, na: nna });
+      var chain = Promise.resolve(), done = [];
+      rows.forEach(function(r){
+        chain = chain.then(function(){
+          return sbx('GET','/tt_plan_students?plan=eq.'+encodeURIComponent(r.plan)+'&student=eq.'+encodeURIComponent(nm)+'&select=id,school')
+            .then(function(ex){
+              var body = { plan: r.plan, student: nm, school: school, ga: r.ga, na: r.na, excluded: false,
+                           src: '신입 슈스 등록', author: '신입 슈스 등록' + (who ? ' · ' + who : '') };
+              if (ex && ex.length){
+                if (String(ex[0].school||'') && String(ex[0].school) !== school) throw new Error('같은 이름의 다른 학교(' + ex[0].school + ') 학생이 이미 계획에 있어요');
+                return sbx('PATCH','/tt_plan_students?id=eq.'+ex[0].id, { school: school, ga: r.ga, na: r.na, excluded: false, author: body.author, updated_at: new Date().toISOString() });
+              }
+              return sbx('POST','/tt_plan_students', body);
+            }).then(function(){ done.push(r.plan); });
+        });
+      });
+      return chain.then(function(){
+        P27C = null;
+        return '✓ 2027 시간표 계획에 넣었습니다: ' + [pk.ga, pk.na].filter(Boolean).map(lbl).join(', ') +
+          (done.indexOf(P27_NPLAN) >= 0 ? ' (내신 계획의 같은 반에도)' : '');
+      });
+    });
   }
   function ttPickerFill(){
     ttLoadClasses().then(function(rows){
@@ -1861,6 +1962,7 @@
     hideWarn();
     // 반 선택 → 학생정보에는 종전처럼 '요일+시작' 시간 문구로 저장 (예: 토6:00)
     var pA=ttPick('f-classA'), pB=ttPick('f-classB'), pP=ttPick('f-progress'), pC=ttPick('f-checkup');
+    var p27 = p27Picks();
     var slot=function(c){ return c ? String(c.day)+String(c.start_time) : ''; };
     // 등원 시작일은 메모에도 남긴다(반을 안 골랐으면 명단 표기가 없어 이것만 남는다) — 80자 안에 들 때만
     var memo=$('f-memo').value.trim();
@@ -1924,7 +2026,15 @@
             (r.fail.length ? ' — 실패: ' + r.fail.join(', ') + ' (전체 시간표에서 [학생 추가]로 넣어주세요)' : '');
           tEl.className = 'status' + (r.fail.length ? ' err' : ' ok');
         });
-      } else if (tEl){ tEl.textContent = startYmd ? '입학 예정 · ' + fStartMd(startYmd) + '부터 등원 (반을 고르지 않아 시간표에는 넣지 않았습니다)' : ''; tEl.className = 'status'; }
+      }
+      if (p27.ga || p27.na){
+        var pEl = $('doneP27');
+        if (pEl){ pEl.textContent = '2027 시간표 계획에 넣는 중…'; pEl.className = 'status'; }
+        giverName().then(function(who){ return p27Save(String(d.name || name).trim(), school, p27, who); })
+          .then(function(m){ if (pEl){ pEl.textContent = m; pEl.className = 'status ok'; } },
+                function(e){ if (pEl){ pEl.textContent = '2027 시간표 계획에는 넣지 못했습니다 — ' + (e && e.message || '오류') + ' (「2027 전체 시간표 계획」에서 넣어 주세요)'; pEl.className = 'status err'; } });
+      }
+      if (!picks.length && tEl){ tEl.textContent = startYmd ? '입학 예정 · ' + fStartMd(startYmd) + '부터 등원 (반을 고르지 않아 시간표에는 넣지 않았습니다)' : ''; tEl.className = 'status'; }
     })
     .catch(function(){ btn.disabled=false; setReg('연결 실패 — 인터넷을 확인해 주세요. (재배포 전이면 아직 사용할 수 없어요)','err'); });
   }
@@ -2069,11 +2179,11 @@
     }
   }
   function resetForm(){
-    ['f-name','f-school','f-grade','f-pstu','f-pp1','f-pp2','f-teacher','f-memo','f-classA','f-classB','f-progress','f-checkup']
+    ['f-name','f-school','f-grade','f-pstu','f-pp1','f-pp2','f-teacher','f-memo','f-classA','f-classB','f-progress','f-checkup','f-p27g','f-p27n']
       .forEach(function(id){ $(id).value=''; });
     $('f-pending').checked = false; fPendSync();
     fClassMode();
-    $('copyStatus').textContent=''; if($('doneWait')) $('doneWait').textContent='';
+    $('copyStatus').textContent=''; if($('doneWait')) $('doneWait').textContent=''; if($('doneP27')) $('doneP27').textContent='';
     $('doneCard').style.display='none';
     if ($('nwBox')) $('nwBox').style.display='none'; NW = null;
     $('formCard').style.display='block';
