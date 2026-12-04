@@ -35,6 +35,24 @@
   select{width:100%;padding:12px 13px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:15px;background:#fafbfa;color:var(--ink);}
   select:focus{outline:none;border-color:var(--accent);}
 
+  /* 시험 고르기 — 기간 → 학년 → 학교 카드 (2026-11-29 원장님 "이 선택방식 개선") */
+  .pk-lab{font-size:12.5px;color:var(--ink-soft);margin:2px 0 7px;}
+  .pk-row{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px;}
+  .pk-pill{border:none;background:#EEF3F0;color:var(--ink-soft);font:inherit;font-size:14px;padding:8px 15px;border-radius:999px;cursor:pointer;}
+  .pk-pill b{font-weight:400;font-size:12px;opacity:.75;margin-left:4px;}
+  .pk-pill.on{background:#3A6B5E;color:#fff;}
+  .pk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:9px;}
+  .pk-card{border:1.5px solid var(--line-soft);background:#fafbfa;border-radius:14px;padding:12px 13px;text-align:left;font:inherit;cursor:pointer;color:var(--ink);}
+  .pk-card:hover{border-color:#B9CFC6;}
+  .pk-card .sc{font-family:"Gowun Batang",serif;font-weight:700;font-size:1.08rem;line-height:1.3;}
+  .pk-card .sb{font-size:12.5px;color:var(--ink-soft);margin-top:2px;}
+  .pk-card .n{display:inline-block;margin-top:7px;font-size:12px;padding:2px 9px;border-radius:999px;background:#F0CFC7;color:#8E5147;}
+  .pk-card .n.zero{background:#EEF1EF;color:#8a958f;}
+  .pk-card.on{border-color:#3A6B5E;background:#EAF2EE;}
+  .pk-sel{display:none;align-items:center;gap:10px;margin-top:4px;padding:11px 13px;border-radius:12px;background:#EAF2EE;}
+  .pk-sel .t{flex:1;font-weight:700;}
+  .pk-sel button{border:none;background:#fff;color:var(--accent);font:inherit;font-size:13px;padding:6px 12px;border-radius:999px;cursor:pointer;}
+  .pk-empty{color:#9aa6a0;font-size:13.5px;padding:8px 0;}
   .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
   .chip{border:1.5px solid var(--line);background:#fff;font:inherit;font-size:13.5px;font-weight:700;padding:8px 14px;border-radius:20px;cursor:pointer;color:var(--ink-soft);}
   /* 지필 리포트 포인트 = 연핑크 (2026-08-22) */
@@ -45,6 +63,36 @@
   .tile .v{font-family:"Gowun Batang",serif;font-weight:700;font-size:1.35rem;color:var(--accent);line-height:1.3;}
   .tile .k{font-size:.74rem;color:var(--ink-soft);margin-top:2px;}
 
+  /* 리포트 세부 내용 · 학생 복기 펼치기 (2026-11-29 원장님 "여기서 리포트의 세부 내용 보여줘") */
+  details.rp{border-top:1px solid var(--line-soft);padding:10px 0;}
+  details.rp:first-of-type{border-top:0;}
+  details.rp > summary{cursor:pointer;font-weight:700;color:var(--accent);list-style:none;font-size:14.5px;}
+  details.rp > summary::-webkit-details-marker{display:none;}
+  details.rp > summary::before{content:'▸ ';color:#8FB3A7;}
+  details.rp[open] > summary::before{content:'▾ ';}
+  .rp-body{margin-top:10px;font-size:13.5px;line-height:1.8;}
+  .rp-body .sp-sec{margin-top:12px;} .rp-body .sp-sec:first-child{margin-top:0;}
+  .rp-body .sp-h,.rp-body .rv-h{font-weight:700;color:var(--accent);margin:14px 0 4px;}
+  .rp-body .sp-h:first-child,.rp-body .rv-h:first-child{margin-top:0;}
+  .rp-body .sp-li,.rp-body .rv-li{position:relative;padding-left:14px;margin:3px 0;}
+  .rp-body .sp-li::before,.rp-body .rv-li::before{content:'';position:absolute;left:3px;top:.72em;width:4px;height:4px;border-radius:50%;background:#8FB3A7;}
+  .rp-body p{margin:0 0 9px;}
+  .qt-wrap{overflow-x:auto;}
+  table.qt{width:100%;border-collapse:collapse;font-size:12.5px;min-width:560px;}
+  table.qt th{background:#EBF0ED;color:var(--accent);font-weight:700;padding:7px 5px;text-align:left;white-space:nowrap;}
+  table.qt td{padding:7px 5px;border-bottom:1px solid var(--line-soft);vertical-align:top;}
+  table.qt td.c{text-align:center;white-space:nowrap;}
+  table.qt tr.grp td{background:#F6F8F6;color:var(--ink-soft);font-size:12px;font-weight:700;}
+  table.qt .w{display:inline-block;min-width:58px;border-radius:10px;padding:1px 7px;font-weight:700;background:#F2F5F3;color:#5C6A64;}
+  table.qt .w.hi{background:#F7E2DE;color:#9A4F45;}
+  table.tb tr.sr{cursor:pointer;} table.tb tr.sr:hover td{background:#F6F9F7;}
+  table.tb tr.sr.on td{background:#EEF4F0;}
+  table.tb tr.sd td{background:#FAFBF9;padding:12px 10px 14px;}
+  .sd-h{font-weight:700;color:var(--accent);margin:10px 0 4px;font-size:13px;} .sd-h:first-child{margin-top:0;}
+  .sd-wq{background:#fff;border-radius:10px;padding:8px 11px;margin:5px 0;white-space:pre-wrap;font-size:13px;line-height:1.7;}
+  .sd-t{white-space:pre-wrap;font-size:13px;line-height:1.7;}
+  .sd-none{color:var(--ink-soft);font-size:12.5px;}
+  .sd-link{display:inline-block;margin-top:10px;font-size:12.5px;color:#5A4A6A;background:#EDE4F4;border-radius:999px;padding:4px 12px;text-decoration:none;}
   table.tb{width:100%;border-collapse:collapse;font-size:13.5px;}
   table.tb th{background:#EBF0ED;color:var(--accent);font-weight:700;padding:9px 6px;text-align:left;}
   table.tb td{padding:9px 6px;border-bottom:1px solid var(--line-soft);}
@@ -94,12 +142,14 @@
 
   <header>
     <p class="tagline">지필고사 제출 분석</p>
-    <p class="intro">시험을 고르면 제출 학생·점수·평균·많이 틀린 문항을 보여드려요. 학교·학년으로 걸러 볼 수 있습니다.</p>
+    <p class="intro">시험 기간과 학년을 고르고 학교 카드를 누르면 제출 학생·점수·많이 틀린 문항과 리포트 내용(시험 범위·총평·문항별 분석)을 보여 드립니다. 카드의 숫자는 제출한 학생 수예요.</p>
   </header>
 
   <section class="card">
     <h2><span class="dot"></span>시험 선택</h2>
-    <select id="examSel"><option value="">불러오는 중…</option></select>
+    <select id="examSel" style="display:none;"><option value="">불러오는 중…</option></select>
+    <div id="picker"><div class="pk-empty">시험 목록을 불러오는 중…</div></div>
+    <div class="pk-sel" id="pkSel"><span class="t" id="pkSelT"></span><button type="button" id="pkChange">다른 시험 고르기</button></div>
     <div class="chips" id="chips" style="display:none;"></div>
   </section>
 
@@ -113,8 +163,14 @@
       </div>
     </section>
 
+    <section class="card" id="rpCard" style="display:none;">
+      <h2><span class="dot"></span>리포트 내용</h2>
+      <div id="rpBox"></div>
+    </section>
+
     <section class="card">
       <h2><span class="dot"></span>제출 학생 · 점수</h2>
+      <p class="sd-none" style="margin:-4px 0 10px;">학생 줄을 누르면 그 학생의 틀린 문항·반성, 다짐, 선생님 한 마디가 펼쳐집니다.</p>
       <div id="stuTable"></div>
     </section>
   </div>
@@ -295,7 +351,7 @@
         review: String(e.review || '').split(/\n\s*\n/).map(function(s){ return s.trim(); }).filter(Boolean),
         questions: rs[1].map(function(x){
           return { no: x.no, area: x.area, type: x.qtype, lv: x.lv, txt: x.txt,
-                   detail: x.detail, group: x.grp, multi: !!x.multi };
+                   detail: x.detail, group: x.grp, multi: !!x.multi, pts: Number(x.pts) || 0 };
         }) });
     });
   }
@@ -501,10 +557,17 @@
         var gh = GETS[qs.get('action')];
         if (gh) job = gh(qs);
       }
-      else if (qs.get('list')) job = sbGet('/exams?order=at,report_id&select=report_id,title,school,grade')
-        .then(function(rows){
-          return ok({ reports: rows.map(function(r){
-            return { id: r.report_id, title: r.title, school: r.school, grade: r.grade };
+      else if (qs.get('list')) job = Promise.all([
+          sbGet('/exams?order=at,report_id&select=report_id,title,school,grade'),
+          // 시험마다 제출 수 — 시험 고르기 카드에 보인다(2026-11-29). 못 읽어도 목록은 그대로.
+          sbGet('/submissions?select=exam').catch(function(){ return null; })
+        ]).then(function(rs){
+          var cnt = null;
+          if (rs[1]){ cnt = {}; rs[1].forEach(function(x){ var k = String(x.exam || '').trim(); cnt[k] = (cnt[k] || 0) + 1; }); }
+          return ok({ reports: rs[0].map(function(r){
+            var o = { id: r.report_id, title: r.title, school: r.school, grade: r.grade };
+            if (cnt) o.n = (cnt[String(r.title || '').trim()] || 0) + (r.report_id !== r.title ? (cnt[String(r.report_id || '').trim()] || 0) : 0);
+            return o;
           }) });
         });
       else if (qs.get('results')) job = loadResults(String(qs.get('results')).trim());
@@ -539,7 +602,7 @@
   }
   $('lockInput').addEventListener('keydown', function(e){ if(e.key==='Enter') checkLock(); });
 
-  var inited=false, SUBS=[], FILTER='';   // FILTER = '학교|학년' 또는 ''(전체)
+  var inited=false, SUBS=[], FILTER='', SUBS_ID='', EXAM=null, OPEN={};   // FILTER = '학교|학년' 또는 ''(전체)
   function init(){
     if(inited) return; inited=true;
     fetch(ENDPOINT+'?list=1&t='+Date.now())
@@ -551,15 +614,108 @@
         }
         sel.innerHTML='<option value="">시험을 선택하세요</option>'
           + d.reports.map(function(r){ return '<option value="'+esc(r.id)+'">'+esc(r.title||r.id)+'</option>'; }).join('');
+        pkInit(d.reports);
       })
-      .catch(function(){ $('examSel').innerHTML='<option value="">목록을 불러오지 못했어요</option>'; });
+      .catch(function(){ $('examSel').innerHTML='<option value="">목록을 불러오지 못했어요</option>'; $('picker').innerHTML='<div class="pk-empty">시험 목록을 불러오지 못했어요. 새로고침해 주세요.</div>'; });
     $('examSel').addEventListener('change', function(){ if(this.value) loadResults(this.value); });
+    $('picker').addEventListener('click', pkClick);
+    $('pkChange').addEventListener('click', function(){ pkShow(true); });
+  }
+
+  /* ── 시험 고르기: 기간 알약 → 학년 알약 → 학교 카드 (2026-11-29 원장님 "이 선택방식 개선") ──
+   * 제목 규칙 '26-2-중간-화정고1-공통국어2'에서 기간·학교·학년·과목을 읽는다. 규칙 밖 제목은 '기간 없음'. */
+  var PK = { list:[], per:'', gr:'', id:'' };
+  var GR_ORDER = ['중1','중2','중3','고1','고2','고3'];
+  function pkParse(r){
+    var t = String(r.title || r.id || '').trim();
+    var m = t.match(/^(\d{2})-([12])-(중간|기말)-(.+)$/);
+    var o = { id:r.id, title:t, n:r.n, per:'', perLbl:'기간 없음', school:'', grade:'', subj:'' };
+    if (m){
+      o.per = m[1]+'-'+m[2]+'-'+m[3];
+      o.perLbl = m[2]+'학기 '+m[3]+'고사'; o.yr = '20'+m[1];
+      var rest = m[4], g = rest.match(/^(.*?)([고중])\s*([1-3])[\s-]*(.*)$/);
+      if (g){ o.school = g[1]+g[2]; o.grade = g[2]+g[3]; o.subj = g[4].trim(); }
+      else o.school = rest;
+    } else o.school = t;
+    if (!o.grade){
+      var sg = String(r.grade||'').replace(/[^0-9]/g,''), ss = String(r.school||'');
+      if (sg) o.grade = (/중/.test(ss) ? '중' : '고') + sg;
+    }
+    return o;
+  }
+  function pkPerKey(p){ return p ? p.replace('중간','1').replace('기말','2') : '00'; }   // 26-2-기말 → 26-2-2 (기말이 중간보다 뒤), 기간 없음은 맨 뒤
+  function pkInit(reports){
+    PK.list = reports.map(pkParse);
+    var pers = {}; PK.list.forEach(function(x){ pers[x.per] = x.perLbl; });
+    var keys = Object.keys(pers).sort(function(a,b){ return pkPerKey(b).localeCompare(pkPerKey(a)); });
+    var saved = ''; try { saved = sessionStorage.getItem('st_pk_per') || ''; } catch(e){}
+    PK.per = (saved && pers.hasOwnProperty(saved)) ? saved : (keys[0] || '');
+    try { PK.gr = sessionStorage.getItem('st_pk_gr') || ''; } catch(e){}
+    pkDraw();
+  }
+  function pkDraw(){
+    var yrs = {}; PK.list.forEach(function(x){ if (x.yr) yrs[x.yr] = 1; });
+    var manyYr = Object.keys(yrs).length > 1;   // 해가 둘 이상일 때만 기간 이름에 연도를 붙인다
+    var pers = {}, order = [];
+    PK.list.forEach(function(x){ if (!pers.hasOwnProperty(x.per)){ pers[x.per] = { lbl: x.perLbl + (manyYr && x.yr ? ' (' + x.yr + ')' : ''), n:0 }; order.push(x.per); } pers[x.per].n++; });
+    order.sort(function(a,b){ return pkPerKey(b).localeCompare(pkPerKey(a)); });
+    var inPer = PK.list.filter(function(x){ return x.per === PK.per; });
+    var grs = {}; inPer.forEach(function(x){ var g = x.grade || '기타'; grs[g] = (grs[g]||0) + 1; });
+    var gk = Object.keys(grs).sort(function(a,b){ var i=GR_ORDER.indexOf(a), j=GR_ORDER.indexOf(b); return (i<0?99:i)-(j<0?99:j); });
+    if (PK.gr && !grs[PK.gr]) PK.gr = '';
+    var show = inPer.filter(function(x){ return !PK.gr || (x.grade || '기타') === PK.gr; });
+    show.sort(function(a,b){
+      var i=GR_ORDER.indexOf(a.grade), j=GR_ORDER.indexOf(b.grade);
+      return (i<0?99:i)-(j<0?99:j) || a.school.localeCompare(b.school,'ko') || a.subj.localeCompare(b.subj,'ko');
+    });
+    var h = '<div class="pk-lab">시험 기간</div><div class="pk-row">'
+      + order.map(function(p){ return '<button type="button" class="pk-pill'+(p===PK.per?' on':'')+'" data-per="'+esc(p)+'">'+esc(pers[p].lbl)+'<b>'+pers[p].n+'</b></button>'; }).join('')
+      + '</div>';
+    if (gk.length > 1){
+      h += '<div class="pk-lab">학년</div><div class="pk-row">'
+        + '<button type="button" class="pk-pill'+(!PK.gr?' on':'')+'" data-gr="">전체<b>'+inPer.length+'</b></button>'
+        + gk.map(function(g){ return '<button type="button" class="pk-pill'+(g===PK.gr?' on':'')+'" data-gr="'+esc(g)+'">'+esc(g)+'<b>'+grs[g]+'</b></button>'; }).join('')
+        + '</div>';
+    }
+    h += '<div class="pk-lab">학교 · 과목 — 눌러서 열기</div><div class="pk-grid">'
+      + show.map(function(x){
+          var sub = [x.grade, x.subj].filter(Boolean).join(' · ');
+          var n = (x.n == null) ? '' : '<span class="n'+(x.n?'':' zero')+'">'+(x.n ? '제출 '+x.n+'명' : '아직 제출 없음')+'</span>';
+          return '<button type="button" class="pk-card'+(x.id===PK.id?' on':'')+'" data-id="'+esc(x.id)+'" title="'+esc(x.title)+'">'
+            + '<div class="sc">'+esc(x.school || x.title)+'</div>'
+            + (sub ? '<div class="sb">'+esc(sub)+'</div>' : '') + n + '</button>';
+        }).join('')
+      + '</div>';
+    $('picker').innerHTML = h;
+  }
+  function pkClick(e){
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-per')){ PK.per = b.getAttribute('data-per'); PK.gr = ''; try{ sessionStorage.setItem('st_pk_per', PK.per); sessionStorage.removeItem('st_pk_gr'); }catch(_){} pkDraw(); return; }
+    if (b.hasAttribute('data-gr')){ PK.gr = b.getAttribute('data-gr'); try{ sessionStorage.setItem('st_pk_gr', PK.gr); }catch(_){} pkDraw(); return; }
+    if (b.hasAttribute('data-id')){
+      var id = b.getAttribute('data-id'), x = PK.list.find(function(y){ return y.id === id; });
+      PK.id = id; $('examSel').value = id;
+      $('pkSelT').textContent = x ? [x.perLbl.replace(/ \(20\d\d\)$/,''), x.school, [x.grade, x.subj].filter(Boolean).join(' ')].filter(Boolean).join(' · ') : id;
+      pkShow(false);
+      loadResults(id);
+    }
+  }
+  function pkShow(open){
+    $('picker').style.display = open ? '' : 'none';
+    $('pkSel').style.display = open ? 'none' : 'flex';
+    if (open) pkDraw();
   }
 
   function loadResults(id){
     $('result').style.display='none'; $('emptyBox').style.display='none';
     $('chips').style.display='none';
     $('examSel').disabled=true;
+    EXAM=null; OPEN={}; $('rpCard').style.display='none';
+    var myId=id;
+    fetch(ENDPOINT+'?id='+encodeURIComponent(id)+'&t='+Date.now())
+      .then(function(r){ return r.json(); })
+      .then(function(d){ if(myId!==PK.id && myId!==$('examSel').value) return; EXAM=(d && d.result==='success')?d:null; if(SUBS_ID===myId) render(); })
+      .catch(function(){});
     fetch(ENDPOINT+'?results='+encodeURIComponent(id)+'&t='+Date.now())
       .then(function(r){ return r.json(); })
       .then(function(d){
@@ -569,6 +725,7 @@
         var byKey={};
         rows.forEach(function(s){ byKey[(s.name||'')+'|'+(s.school||'')]=s; });
         SUBS=Object.keys(byKey).map(function(k){ return byKey[k]; });
+        SUBS_ID=id;
         FILTER='';
         buildChips();
         render();
@@ -598,9 +755,91 @@
     };
   }
 
+  /* ── 리포트 세부 내용 (2026-11-29 원장님 "여기서 리포트의 세부 내용 보여줘") ──
+   * 시험 범위·총평·문항별 분석(배점·내용 + 이 화면 학생 중 틀린 수). s.html scopeHtml·reviewHtml 과 같은 읽기 규칙. */
+  var SCOPE_LABELS = ['교과서 내 범위','교과서 외 범위','추가 자료','교과서'];
+  function rpScope(text){
+    var secs=[], cur=null;
+    String(text==null?'':text).split('\n').forEach(function(raw){
+      var line=raw.trim(); if(!line) return; var head='';
+      for(var i=0;i<SCOPE_LABELS.length;i++){ var L=SCOPE_LABELS[i]; if(line.indexOf(L+':')===0){ head=L; line=line.slice(L.length+1).trim(); break; } }
+      if(head){ cur={h:head,items:[]}; secs.push(cur); if(line) cur.items.push(line); }
+      else if(cur) cur.items.push(line); else { cur={h:'',items:[line]}; secs.push(cur); }
+    });
+    if(!secs.some(function(x){ return !!x.h; })) return '<p style="white-space:pre-wrap;">'+esc(text)+'</p>';
+    return secs.map(function(x){ return '<div class="sp-sec">'+(x.h?'<div class="sp-h">'+esc(x.h)+'</div>':'')+x.items.map(function(t){ return '<div class="sp-li">'+esc(t)+'</div>'; }).join('')+'</div>'; }).join('');
+  }
+  function rpReview(paras){
+    return (paras||[]).map(function(p){
+      var lines=String(p==null?'':p).split('\n'), h='';
+      if(lines.length && /^##\s+/.test(lines[0])) h=lines.shift().replace(/^##\s+/,'').trim();
+      else if(lines.length===1 && /^\d{1,2}\.\s*\S/.test(lines[0].trim()) && lines[0].trim().length<=60) h=lines.shift().trim();
+      var out=h?'<div class="rv-h">'+esc(h)+'</div>':'', buf=[];
+      function flush(){ if(buf.length){ out+='<p>'+esc(buf.join(' '))+'</p>'; buf=[]; } }
+      lines.forEach(function(raw){ var t=raw.trim(); if(!t){ flush(); return; }
+        if(/^[-·•]\s+/.test(t)){ flush(); out+='<div class="rv-li">'+esc(t.replace(/^[-·•]\s+/,''))+'</div>'; } else buf.push(t); });
+      flush(); return out;
+    }).join('');
+  }
+  function wrongNos(s){
+    var out={};
+    String(s.wrongText||'').split(/\n\s*\n/).forEach(function(bk){
+      var m=bk.trim().match(/^\[\s*([0-9]+[^·\]\s]*)\s*번/); if(m) out[m[1]]=1;
+    });
+    return out;
+  }
+  function rpHtml(subs){
+    var e=EXAM, h='';
+    var qs=e.questions||[], cnt={};
+    subs.forEach(function(s){ var w=wrongNos(s); Object.keys(w).forEach(function(no){ cnt[no]=(cnt[no]||0)+1; }); });
+    var ptsSum=qs.reduce(function(a,q){ return a+(q.pts||0); },0);
+    var areas={}; qs.forEach(function(q){ var a=q.area||'기타'; areas[a]=(areas[a]||0)+1; });
+    h+='<div class="sd-none" style="margin-bottom:8px;">'+esc(e.title||'')+' · 문항 '+qs.length+'개'
+      +(Object.keys(areas).length?' ('+Object.keys(areas).map(function(a){ return esc(a)+' '+areas[a]; }).join(' · ')+')':'')
+      +(ptsSum?' · 배점 합 '+(Math.round(ptsSum*10)/10)+'점':' · 배점 미입력(문항당 균등)')+'</div>';
+    h+='<details class="rp"'+(e.scope?'':'')+'><summary>시험 범위</summary><div class="rp-body">'
+      +(String(e.scope||'').trim()?rpScope(e.scope):'<span class="sd-none">시험 범위가 없습니다.</span>')+'</div></details>';
+    h+='<details class="rp"><summary>시험 총평</summary><div class="rp-body">'
+      +((e.review&&e.review.length)?rpReview(e.review):'<span class="sd-none">총평이 없습니다.</span>')+'</div></details>';
+    if(qs.length){
+      var n=subs.length, lastG='';
+      h+='<details class="rp" open><summary>문항별 분석 · 틀린 학생 수</summary><div class="rp-body"><div class="qt-wrap"><table class="qt"><tr><th>번호</th><th>영역 · 세부</th><th>유형</th><th>난도</th><th>배점</th><th>문항 내용</th><th>틀린 학생</th></tr>'
+        +qs.map(function(q){
+          var g=String(q.group||'').trim(), row='';
+          if(g && g!==lastG) row+='<tr class="grp"><td colspan="7">'+esc(g)+'</td></tr>';
+          lastG=g;
+          var c=cnt[String(q.no)]||0, pct=n?Math.round(c/n*100):0;
+          row+='<tr><td class="c"><b>'+esc(q.no)+'</b></td>'
+            +'<td>'+esc([q.area,q.detail].filter(Boolean).join(' · '))+'</td>'
+            +'<td class="c">'+esc(q.type||'')+(q.multi?' · 복수':'')+'</td>'
+            +'<td class="c">'+esc(q.lv||'')+'</td>'
+            +'<td class="c">'+(q.pts?esc(q.pts)+'점':'—')+'</td>'
+            +'<td style="white-space:pre-wrap;">'+esc(q.txt||'')+'</td>'
+            +'<td class="c"><span class="w'+(n&&pct>=50?' hi':'')+'">'+(n?c+'명 · '+pct+'%':'—')+'</span></td></tr>';
+          return row;
+        }).join('')+'</table></div></div></details>';
+    }
+    return h;
+  }
+  function stuDetail(s){
+    var h='', blocks=String(s.wrongText||'').split(/\n\s*\n/).map(function(b){ return b.trim(); }).filter(Boolean);
+    h+='<div class="sd-h">틀린 문항 · 반성 ('+(s.wrongCount||0)+'개)</div>'
+      +(blocks.length?blocks.map(function(b){ return '<div class="sd-wq">'+esc(b)+'</div>'; }).join(''):'<div class="sd-none">적은 내용이 없습니다.</div>');
+    h+='<div class="sd-h">다음 시험을 위한 다짐</div>'+(String(s.vow||'').trim()?'<div class="sd-t">'+esc(s.vow)+'</div>':'<div class="sd-none">적은 내용이 없습니다.</div>');
+    h+='<div class="sd-h">선생님의 한 마디</div>'+(String(s.teacherNote||'').trim()?'<div class="sd-t">'+esc(s.teacherNote)+'</div>':'<div class="sd-none">아직 적지 않았습니다.</div>');
+    h+='<a class="sd-link" target="_blank" href="t.html">제출 결과에서 한 마디 쓰기 ↗</a>';
+    return h;
+  }
+
   function render(){
     var subs = FILTER ? SUBS.filter(function(s){ return cohortOf(s)===FILTER; }) : SUBS;
-    if(!subs.length){ $('result').style.display='none'; $('emptyBox').textContent='아직 이 시험의 제출이 없습니다.'; $('emptyBox').style.display='block'; return; }
+    if(!subs.length){
+      $('emptyBox').textContent='아직 이 시험의 제출이 없습니다.'; $('emptyBox').style.display='block';
+      if(EXAM){ $('rpBox').innerHTML=rpHtml(subs); $('rpCard').style.display='block'; $('tiles').innerHTML=''; $('wqBox').style.display='none'; $('stuTable').innerHTML='<div class="sd-none">제출한 학생이 없습니다.</div>'; $('result').style.display='block'; }
+      else $('result').style.display='none';
+      return;
+    }
+    $('wqBox').style.display='';
     $('emptyBox').style.display='none';
 
     // 점수 통계 (예상점수를 숫자로 적은 학생만)
@@ -650,13 +889,20 @@
     $('stuTable').innerHTML='<table class="tb"><tr><th>이름</th><th>학교·학년</th><th class="num">점수</th><th class="num">틀린 수</th><th class="num">제출일</th></tr>'
       + sorted.map(function(s){
           var sc=parseFloat(s.score);
-          return '<tr><td><b>'+esc(s.name)+'</b></td>'
+          var k=(s.name||'')+'|'+(s.school||''), on=!!OPEN[k];
+          return '<tr class="sr'+(on?' on':'')+'" data-k="'+esc(k)+'"><td><b>'+esc(s.name)+'</b></td>'
             + '<td>'+esc([s.school,s.grade].filter(Boolean).join(' '))+'</td>'
             + '<td class="num">'+(isNaN(sc)?'—':esc(s.score)+'점')+'</td>'
             + '<td class="num">'+esc(s.wrongCount||0)+'</td>'
-            + '<td class="num">'+esc(String(s.submittedAt||'').slice(5,10))+'</td></tr>';
+            + '<td class="num">'+esc(String(s.submittedAt||'').slice(5,10))+'</td></tr>'
+            + (on ? '<tr class="sd"><td colspan="5">'+stuDetail(s)+'</td></tr>' : '');
         }).join('')
       + '</table>';
+    $('stuTable').onclick=function(e){
+      var tr=e.target.closest('tr.sr'); if(!tr || e.target.closest('a')) return;
+      var k=tr.getAttribute('data-k'); if(OPEN[k]) delete OPEN[k]; else OPEN[k]=1; render();
+    };
+    if(EXAM){ $('rpBox').innerHTML=rpHtml(subs); $('rpCard').style.display='block'; }
 
     $('result').style.display='block';
   }

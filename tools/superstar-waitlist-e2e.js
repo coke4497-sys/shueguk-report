@@ -40,7 +40,7 @@ function serve(){
     { id: 14, kind: '예비', name: '지난완료', year: 2026, grade: '중2', school: '서정중', phone_parent: '', student_id: null, want_book: '', want_class_id: '', want_class_name: '', cap: null, memo: '', started_on: '2026-09-01', status: '완료', done_at: '2026-09-20T01:00:00Z', done_by_name: '고희주', done_note: '신입 등록 전환', author_name: '고희주', created_at: '2026-09-01T01:00:00Z', updated_at: '2026-09-20T01:00:00Z', updated_by_name: '고희주' }];
   let nwReady = true; const alims = [];
   let wlMissing = false, nextId = 100;
-  const posts = [], patches = [], regs = [], acts = [], dels = []; let dialogs = [], promptAnswer = '', confirmNo = false;
+  const posts = [], patches = [], regs = [], acts = [], dels = [], ttPatches = [], ttLogs = [], ttAdds = []; let dialogs = [], promptAnswer = '', confirmNo = false;
   const pg = await (await br.newContext({ viewport: { width: 1100, height: 900 } })).newPage();
   let perr = 0; pg.on('pageerror', e => { perr++; console.log('  ✗ pageerror', e.message); });
   pg.on('dialog', d => { dialogs.push(d.message()); d.type() === 'prompt' ? d.accept(promptAnswer) : (confirmNo && d.type() === 'confirm' ? d.dismiss() : d.accept()); });
@@ -53,7 +53,12 @@ function serve(){
     if (/\/rest\/v1\/teacher_accounts/.test(u)) return j([{ display_name: '김현지', login_id: 'hj' }]);
     if (/\/rest\/v1\/students/.test(u)) return j(STU);
     if (/\/rest\/v1\/tt_period/.test(u)) return j([]);
-    if (/\/rest\/v1\/tt_classes/.test(u)) return j(/not\.like\.w/.test(u) ? TT.filter(c => !/^w/.test(c.class_id)) : TT);
+    if (/\/rest\/v1\/tt_log/.test(u) && m === 'POST'){ ttLogs.push(JSON.parse(rt.request().postData())); return rt.fulfill({ status: 201, body: '' }); }
+    if (/\/rest\/v1\/tt_classes/.test(u)){
+      if (m === 'PATCH'){ ttPatches.push([u, JSON.parse(rt.request().postData())]); return j([{ ok: 1 }]); }
+      if (/select=roster/.test(u)){ const id = decodeURIComponent((/class_id=eq\.([^&]+)/.exec(u) || [])[1] || ''); const c = TT.find(x => x.class_id === id); return j(c ? [{ roster: c.roster }] : []); }
+      return j(/not\.like\.w/.test(u) ? TT.filter(c => !/^w/.test(c.class_id)) : TT);
+    }
     if (/\/rest\/v1\/student_waitlist/.test(u)){
       if (wlMissing) return j({ code: 'PGRST205', message: "Could not find the table 'public.student_waitlist' in the schema cache" }, 404);
       if (m === 'POST'){ const b = JSON.parse(rt.request().postData()); posts.push(b); const row = Object.assign({ id: nextId++, status: '대기', done_at: null, done_by_name: '', done_note: '', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), updated_by_name: '' }, b); WL.push(row); return j([row], 201); }
@@ -68,6 +73,7 @@ function serve(){
       if (m === 'POST'){
         const b = JSON.parse(rt.request().postData());
         if (b.action === 'addStudent'){ regs.push(b); return j({ result: 'success', name: b.name, token: 'tok-' + regs.length }); }
+        if (b.action === 'timetableAdd'){ ttAdds.push(b); return j({ result: 'success' }); }
         if (b.action === 'alimSend'){ alims.push(b); return j({ result: 'success', okCount: b.items.length, sent: b.items.map(it => ({ student: it.student, who: it.who, ok: true })) }); }
         return j({ result: 'success' });
       }
@@ -105,13 +111,13 @@ function serve(){
     sl: document.getElementById('wtSlTitle').textContent, rows: [...document.querySelectorAll('#wtSchList .srow')].map(e => e.querySelector('.sn').textContent + ':' + e.querySelector('.sc2').textContent),
     one: document.querySelector('#wtSchList .wt-one .t') ? document.querySelector('#wtSchList .wt-one .t').textContent : '', chips: [...document.querySelectorAll('#wtSchList .wt-one .chip')].map(e => e.textContent),
     filt: [...document.querySelectorAll('#wtFilt .wt-filt button')].map(b => b.textContent.replace(/\s+/g, ' ').trim()).join('|'), sel: [...document.querySelectorAll('#wtFilt select[data-f="fs"] option')].map(o => o.textContent).join('|') }));
-  ok('대기 현황 그래프 — 제목에 연도(2027 예비 슈스)·대기 2명·학년 막대는 초5~고3 전부(고2·고3도 0으로 자리) · 고1 2명(선택)', r.shown === 'block' && r.title === '2027 예비 슈스 대기 현황' && r.total === '2' && r.bars.join(',') === '초5:0,초6:0,중1:0,중2:0,중3:0,고1:2명*,고2:0,고3:0', JSON.stringify(r));
+  ok('대기 현황 그래프 — 제목에 연도(2027 예비 슈스)·대기 2명·학년 막대는 초4~고3 전부(고2·고3도 0으로 자리) · 고1 2명(선택)', r.shown === 'block' && r.title === '2027 예비 슈스 대기 현황' && r.total === '2' && r.bars.join(',') === '초4:0,초5:0,초6:0,중1:0,중2:0,중3:0,고1:2명*,고2:0,고3:0', JSON.stringify(r));
   ok('고른 학년의 학교별 — 2명 이상은 막대 줄(없음), 1명인 학교는 상자에 칩으로(백양고·화수고, 가나다)', /^2027 고1 학교별 대기 인원/.test(r.sl) && r.rows.length === 0 && /1명인 학교 2곳/.test(r.one) && r.chips.join(',') === '백양고,화수고', JSON.stringify([r.rows, r.one, r.chips]));
   ok('학년 거르기 = 칩(전체 + 대기 줄의 학년·인원) · 학교 = 드롭다운(전체 학교 n곳 + 학교 · n명)', r.filt === '전체|고12' && r.sel === '전체 학교 (2곳)|백양고 · 1명|화수고 · 1명', r.filt + ' / ' + r.sel);
   let g = await pg.evaluate(() => ({ opts: [...document.querySelectorAll('#wt-grade option')].map(o => o.value + '=' + o.textContent), hint: document.getElementById('wtYearHint').textContent, year: document.getElementById('wt-year').value }));
-  ok('학년 선택지 = 연도(2027) 기준 + 지금 학년(고2 · 지금 고1, 고3 · 지금 고2, 중1 · 지금 초6) · 묶음 제목 안내', g.year === '2027' && g.opts.join('|') === '=미정|초5=초5 · 지금 초4|초6=초6 · 지금 초5|중1=중1 · 지금 초6|중2=중2 · 지금 중1|중3=중3 · 지금 중2|고1=고1 · 지금 중3|고2=고2 · 지금 고1|고3=고3 · 지금 고2' && /2027 학년도 기준 — 예\) 2027 고2 = 지금 고1, 2027 고3 = 지금 고2/.test(g.hint), JSON.stringify(g));
+  ok('학년 선택지 = 연도(2027) 기준 + 지금 학년(고2 · 지금 고1, 고3 · 지금 고2, 중1 · 지금 초6) · 묶음 제목 안내', g.year === '2027' && g.opts.join('|') === '=미정|초4=초4 · 지금 초3|초5=초5 · 지금 초4|초6=초6 · 지금 초5|중1=중1 · 지금 초6|중2=중2 · 지금 중1|중3=중3 · 지금 중2|고1=고1 · 지금 중3|고2=고2 · 지금 고1|고3=고3 · 지금 고2' && /2027 학년도 기준 — 예\) 2027 고2 = 지금 고1, 2027 고3 = 지금 고2/.test(g.hint), JSON.stringify(g));
   await pg.fill('#wt-year', '2026');
-  g = await pg.evaluate(() => ({ opts: [...document.querySelectorAll('#wt-grade option')].map(o => o.textContent).slice(6, 9).join('|'), hint: document.getElementById('wtYearHint').textContent }));
+  g = await pg.evaluate(() => ({ opts: [...document.querySelectorAll('#wt-grade option')].map(o => o.textContent).slice(7, 10).join('|'), hint: document.getElementById('wtYearHint').textContent }));
   ok('연도를 2026(지금 학년도)으로 바꾸면 지금 학년 표기 없이 고1|고2|고3 · 안내 "지금 학년 그대로"', g.opts === '고1|고2|고3' && /2026 학년도 기준 — 지금 학년 그대로/.test(g.hint), JSON.stringify(g));
   await pg.fill('#wt-year', '2027');
   await pg.click('#wtSchList [data-s="백양고"]');
@@ -224,7 +230,7 @@ function serve(){
 
   // ⑥ 재원 슈스 반 이동 대기
   await pg.click('#wtKinds button[data-kind="재원"]');
-  r = await pg.evaluate(() => ({ year: document.getElementById('wt-year').value, g: [...document.querySelectorAll('#wt-grade option')].map(o => o.textContent).slice(6, 9).join('|') }));
+  r = await pg.evaluate(() => ({ year: document.getElementById('wt-year').value, g: [...document.querySelectorAll('#wt-grade option')].map(o => o.textContent).slice(7, 10).join('|') }));
   ok('재원 종류로 바꾸면 연도 = 지금 학년도(2026) · 학년 표기 그대로', r.year === '2026' && r.g === '고1|고2|고3', JSON.stringify(r));
   r = await pg.evaluate(() => ({ title: document.getElementById('wtListTitle').textContent, stu: document.getElementById('wtStuRow').style.display, names: [...document.querySelectorAll('#wtList .wt-row .wt-l1 b')].map(e => e.textContent),
     l2: document.querySelector('#wtList .wt-row[data-id="13"] .wt-info').textContent, can: document.querySelector('#wtList .wt-row[data-id="13"]').classList.contains('can'), opts: [...document.querySelectorAll('#wtStuList option')].map(o => o.value) }));
@@ -328,6 +334,43 @@ function serve(){
   await pg.waitForFunction(() => document.querySelectorAll('#wtList .wt-row').length >= 2, null, { timeout: 5000 });   // 탭을 다시 열면 새로 받는다
   r = await pg.evaluate(() => [...document.querySelectorAll('#wtList .wt-row:not(.done) .wt-l1 b')].map(e => e.textContent));
   ok('대기 슈스로 돌아오면 전환한 학생은 대기 명단에서 빠짐', r.join(',') === '새대기,늦은대기', r.join(','));
+
+  // ⑦-10 입학 예정자(2026-11-29 원장님 "신입 슈스 입력에 입학 예정자 기능") — 등원 시작일을 고르면 명단 토큰 '이름(M/D부터)' + 알림톡 첫 수업도 그 날부터
+  await pg.evaluate(() => { showTab('new'); resetForm(); });
+  r = await pg.evaluate(() => ({ chk: document.getElementById('f-pending').checked, dis: document.getElementById('f-start').disabled, note: document.getElementById('f-pend-note').textContent }));
+  ok('입학 예정 칸 — 기본은 꺼짐·날짜 잠김·안내', !r.chk && r.dis && /바로 등원하는 학생은 비워 두세요/.test(r.note), JSON.stringify(r));
+  await pg.fill('#f-name', '예정학생'); await pg.fill('#f-school', '화정고'); await pg.selectOption('#f-grade', '2026 고등 1학년');
+  await pg.fill('#f-pstu', '01077778888'); await pg.fill('#f-pp1', '01012345678'); await pg.fill('#f-memo', '소개로 옴');
+  await pg.waitForFunction(() => [...document.getElementById('f-classA').options].some(o => o.value === 'r001'));
+  await pg.selectOption('#f-classA', 'r001');
+  await pg.check('#f-pending');
+  r = await pg.evaluate(() => ({ dis: document.getElementById('f-start').disabled, min: document.getElementById('f-start').min, note: document.getElementById('f-pend-note').textContent }));
+  ok('체크하면 날짜 칸이 열리고 오늘이 최소 날짜', !r.dis && r.min === today && /첫 등원 날짜를 골라/.test(r.note), JSON.stringify(r));
+  await pg.click('#regBtn');
+  ok('날짜 없이 등록하면 막힘', regs.length === 1 && /등원 시작일을 오늘보다 뒤/.test(await pg.textContent('#regStatus')));
+  await pg.fill('#f-start', today); await pg.evaluate(() => fPendSync());
+  ok('오늘 날짜는 거절(오늘부터면 체크를 풀라는 안내)', await pg.evaluate(() => fStartYmd() === '' && /오늘보다 뒤여야/.test(document.getElementById('f-pend-note').textContent)));
+  const stDay = new Date(new Date(today + 'T00:00:00Z').getTime() + 10 * 864e5), stYmd = stDay.toISOString().slice(0, 10), stMd = stDay.getUTCMonth() + 1 + '/' + stDay.getUTCDate();
+  await pg.fill('#f-start', stYmd); await pg.evaluate(() => fPendSync());
+  ok('뒤 날짜를 고르면 안내에 M/D부터 · 토큰 표기', new RegExp(stMd + '부터 등원').test(await pg.textContent('#f-pend-note')) && await pg.evaluate(() => fStartYmd()) === stYmd);
+  ttPatches.length = 0; ttLogs.length = 0; ttAdds.length = 0;
+  await pg.click('#regBtn');
+  await pg.waitForFunction(() => /시간표 배정 완료/.test(document.getElementById('doneTT').textContent), null, { timeout: 8000 });
+  await pg.waitForFunction(() => document.getElementById('nwFirst').value, null, { timeout: 5000 });
+  for (let w = 0; w < 40 && !(ttLogs.length && ttAdds.length); w++) await pg.waitForTimeout(100);   // 기록 요청은 화면 안내보다 조금 늦게 올 수 있다
+  r = await pg.evaluate(() => ({ tt: document.getElementById('doneTT').textContent, first: document.getElementById('nwFirst').value }));
+  const reg2 = regs[regs.length - 1], rp = ttPatches[0];
+  ok('등록 본문 — 메모에 "등원 M/D부터"가 붙음(쓴 메모 뒤)', reg2 && reg2.name === '예정학생' && reg2.memo === '소개로 옴 · 등원 ' + stMd + '부터', JSON.stringify(reg2 && reg2.memo));
+  ok('명단 토큰 = 예정학생(M/D부터) — r001 명단 끝에 붙음', rp && /class_id=eq\.r001/.test(rp[0]) && rp[1].roster === TT[0].roster + ' 예정학생(' + stMd + '부터)', JSON.stringify(rp));
+  ok('tt_log 사유 "신입 등록 · M/D부터 등원" · 백엔드 timetableAdd 도 같은 토큰', ttLogs.length === 1 && ttLogs[0].student === '예정학생' && ttLogs[0].reason === '신입 등록 · ' + stMd + '부터 등원' && ttAdds.length === 1 && ttAdds[0].student === '예정학생(' + stMd + '부터)' && ttAdds[0].book === '정규', JSON.stringify([ttLogs, ttAdds]));
+  ok('등록 완료 안내에 토큰 표기와 자동 삭제 설명', new RegExp('예정학생\\(' + stMd + '부터\\)').test(r.tt) && /저절로 지워져요/.test(r.tt), r.tt);
+  const firstMd = (/^(\d{1,2})\/(\d{1,2})\(/.exec(r.first) || []), fDay = firstMd[1] && new Date(Date.UTC(stDay.getUTCFullYear() + (+firstMd[1] < stDay.getUTCMonth() + 1 ? 1 : 0), +firstMd[1] - 1, +firstMd[2]));
+  ok('신입 안내 알림톡 첫 수업은 등원 시작일 이후 첫 금요일 수업', fDay && fDay.getTime() >= stDay.getTime() && fDay.getTime() < stDay.getTime() + 7 * 864e5 && /\(금\) 5:30 고1 가$/.test(r.first), r.first);
+  ok('활동 기록에 입학 예정 표시', await (async () => { await pg.waitForTimeout(800); return acts.some(b => JSON.stringify(b).includes('입학 예정 · ' + stMd + '부터 등원')); })(), JSON.stringify(acts.slice(-1)));
+  await pg.evaluate(() => resetForm());
+  ok('새 학생 등록으로 돌아오면 입학 예정 칸이 비워짐', await pg.evaluate(() => !document.getElementById('f-pending').checked && document.getElementById('f-start').disabled && document.getElementById('f-start').value === ''));
+  await pg.click('#tabWaitBtn');
+  await pg.waitForFunction(() => document.querySelectorAll('#wtList .wt-row').length >= 2, null, { timeout: 5000 });
 
   // ⑦-9 학년(·학교)으로 거른 학생 전부의 학부모님 연락처를 엑셀로(2026-11-06 원장님 — 고르기 칸 없이 거른 학생 모두)
   r = await pg.evaluate(() => ({ bar: document.getElementById('wtSelBar').textContent, ck: document.querySelectorAll('#wtList input[type=checkbox]').length, rows: document.querySelectorAll('#wtList .wt-row:not(.done)').length }));
