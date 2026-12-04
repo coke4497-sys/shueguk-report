@@ -103,11 +103,14 @@ def build():
             b = '정규' if c['class_id'][0] == 'r' else '내신'
             nmax[b] = max(nmax[b], int(m.group(1)))
     new, slots, unreg, warn = [], {}, [], []
+    noclass = []
     for book, plan in PLANS.items():
         cfg = rest('GET', '/tt_plan_config?plan=eq.%s&select=classes,cap' % q(plan))[0]
         dcap = cfg.get('cap') or None
         cls = [c for c in cfg['classes'] if c.get('id') != '__meta']
         sts = [s for s in rest('GET', '/tt_plan_students?plan=eq.%s&select=student,school,ga,na,excluded&limit=3000' % q(plan)) if not s.get('excluded')]
+        if book == '내신':
+            noclass = sorted(s['student'] for s in sts if not s.get('ga') and not s.get('na'))
         idmap = {}
         pre = 'r' if book == '정규' else 'n'
         for c in sorted(cls, key=lambda x: ('수목금토일월화'.find(x.get('day', '')), x.get('start', ''), x.get('center', ''), x.get('teacher', ''))):
@@ -141,7 +144,35 @@ def build():
                     n['_roster'].append(tok)
     for n in new:
         n['roster'] = ' '.join(n['_roster'])
-    return olds, new, slots, unreg, warn, stu
+    # 미리 알려 주는 확인 세 가지 (2026-12-05 원장님 — 닫은 #767 move_2027.py 에서 옮김)
+    def key(t):
+        return re.sub(r'A$', '', plain(t))
+    newset = {key(t) for n in new for t in n['_roster']}
+    gone = {}
+    for c in olds:
+        for t in (c.get('roster') or '').split():
+            if key(t) and key(t) not in newset:
+                gone.setdefault(plain(t), []).append(c['name'])
+    wk = [c for c in cur if str(c['class_id']).startswith('w') and ('20' + c['class_id'][1:7]) >= DAY.replace('-', '')]
+    logs = all_rows('/tt_log?apply_date=gte.%s&kind=in.(%s)&select=id,kind,student,apply_date,to_class,from_class&order=apply_date'
+                    % (DAY, ','.join(q(k) for k in ('1회', '주간추가', '주간빼기', '주간반추가', '주간반이동', '주간반보강', '주간반휴강'))))
+    chk = {'gone': gone, 'noclass': noclass, 'week': wk, 'logs': logs}
+    return olds, new, slots, unreg, warn, stu, chk
+
+
+def checks(chk):
+    g = chk['gone']
+    print('\n[확인 1] 지금 시간표에 있는데 새 시간표에 없는 학생 %d명 — 12/14부터 시간표에서 빠집니다' % len(g))
+    for nm in sorted(g):
+        print('   - %s (%s)' % (nm, ', '.join(sorted(set(g[nm])))))
+    print('[확인 2] 내신 계획에서 반이 없는 학생: %s' % (', '.join(chk['noclass']) or '없음'))
+    print('[확인 3] 12/14 뒤로 미리 잡아 둔 \'이 주만\' 기록 — 옛 반을 가리키면 새 반에서 다시 잡아야 합니다')
+    for c in chk['week']:
+        print('   - 이 주만 반 %s %s %s %s' % (c['class_id'], c['name'], c['day'], c['start_time']))
+    for l in chk['logs']:
+        print('   - %s %s %s %s→%s (%s)' % (l['apply_date'], l['kind'], l.get('student') or '', l.get('from_class') or '', l.get('to_class') or '', l['id']))
+    if not chk['week'] and not chk['logs']:
+        print('   - 없음')
 
 
 def summary(olds, new, slots, unreg, warn):
@@ -216,8 +247,9 @@ def main():
     a = sys.argv[1:]
     if len(a) < 2 or a[0] not in ('plan', 'apply'):
         raise SystemExit(__doc__)
-    olds, new, slots, unreg, warn, _ = build()
+    olds, new, slots, unreg, warn, _, chk = build()
     summary(olds, new, slots, unreg, warn)
+    checks(chk)
     if a[0] == 'plan':
         os.makedirs(a[1], exist_ok=True)
         with open(os.path.join(a[1], 'tt_2027_plan.json'), 'w', encoding='utf-8') as f:
