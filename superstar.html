@@ -1639,7 +1639,7 @@
       .catch(function(){});
   }
 
-  /* 신입 슈스 학년 드롭다운 — 이번 학년도(3월 시작)·다음 학년도 중1~고3 + 명단에 있는 다른 값, 지금 고른 값은 그대로 */
+  /* 신입 슈스 학년 드롭다운 — 이번 학년도(12월 둘째 월요일 시작)·다음 학년도 중1~고3 + 명단에 있는 다른 값, 지금 고른 값은 그대로 */
   var F_GRADE_EXTRA = [];
   function fGradeFill(extra){
     if (extra) F_GRADE_EXTRA = extra;
@@ -3310,10 +3310,11 @@
   var WT_ERR_MISSING = /sb 404|PGRST205|42P01|does not exist/;
   var WT_LEFT = /^(퇴원|n|no|off|x|중단|비재원|졸업)$/i;   // 어댑터 스크립트의 LEFT_RE·tr_·stuActive 는 다른 script 블록이라 여기서 다시 둔다
   function wtTr(v){ return String(v == null ? '' : v).trim(); }
-  // 대기 연도 기본값 = 다음 학년도(2026-10-29 원장님 "2027로" — 대기는 다음 해 등록을 기다리는 것). 3월부터는 내년, 1·2월은 올해(한국 날짜). 슈톡 wtmDefaultYear 와 같은 규칙.
-  function wtDefaultYear(){ var y = todayYmdKST(); var yr = +y.slice(0, 4), m = +y.slice(5, 7); return m >= 3 ? yr + 1 : yr; }
-  // 지금 학년도(3월 시작) — 학년 칸은 적은 연도의 학년이라 '2027 고2 = 지금 고1'을 함께 보여 준다(2026-10-30 원장님 "2027 고3·고2 대기생도 입력 가능하게").
-  function wtNowYear(){ var y = todayYmdKST(); var yr = +y.slice(0, 4), m = +y.slice(5, 7); return m >= 3 ? yr : yr - 1; }
+  // 대기 연도 기본값 = 다음 학년도(2026-10-29 원장님 "2027로" — 대기는 다음 해 등록을 기다리는 것).
+  function wtDefaultYear(){ return wtNowYear() + 1; }
+  // 지금 학년도 — 학년 칸은 적은 연도의 학년이라 '2027 고2 = 지금 고1'을 함께 보여 준다(2026-10-30 원장님 "2027 고3·고2 대기생도 입력 가능하게").
+  // 학원 학년도 = 12월 둘째 월요일에 바뀐다(2026-12-04 원장님 "해마다 12월 둘째 주" — 그날 학년 승급, 옛 기준은 3월)
+  function wtNowYear(){ var y = todayYmdKST(); var yr = +y.slice(0, 4); var d1 = new Date(Date.UTC(yr, 11, 1)).getUTCDay(), mon2 = 1 + (8 - d1) % 7 + 7; return y.slice(5) >= '12-' + (mon2 < 10 ? '0' : '') + mon2 ? yr + 1 : yr; }
   var WT_LADDER = ['초1', '초2', '초3', '초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3'];
   function wtNowGrade(g, year){   // 연도 year 의 학년 g 가 지금(올해 학년도)은 몇 학년인지 — 사다리 밖이면 ''
     var i = WT_LADDER.indexOf(g), d = (parseInt(year, 10) || wtNowYear()) - wtNowYear();

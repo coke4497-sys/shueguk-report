@@ -1347,3 +1347,7 @@ clasp update-deployment -d "설명" <DEPLOYMENT_ID>   # 기존 배포 새 버전
 
 ## 겨울 눈 효과 (2026-12-04 원장님 — 12/25까지)
 - s.html `<head>`에 허브 `assets/snow.js` 한 줄. 메뉴 카드 위 쌓인 눈(`data-caps`)은 같은 날 원장님 "쌓인 눈 적용 취소"로 뺐다. 기간·끄기 버튼·제외 규칙은 허브 CLAUDE.md '겨울 눈 효과' 절. 교사 페이지는 teacher-gate.js 가 붙여서 이 저장소에서 따로 할 일 없음.
+
+## 학원 학년도 = 12월 둘째 월요일 · 학년 승급 (2026-12-04 원장님 "12/14부터 학년을 승급합니다" → "해마다 12월 둘째 주")
+- 학원 학년도는 3월이 아니라 **12월 둘째 월요일**에 바뀐다(2026 = 12/14, 2027 = 12/13). 화면 계산 세 곳을 이 규칙으로 바꿨다 — superstar.html `wtNowYear`/`wtDefaultYear`(신입 학년 드롭다운·대기 슈스·'2027 고1은 지금 중3' 안내), 허브 messenger.html `wtmNowYear`/`wtmDefaultYear`, 허브 wkly.html `nowSchoolYear`. 고치면 세 벌. 학교 시험 학기 계산(지필 시즌·내신 기간 `crNsPeriods`)은 실제 학교 학년도라 3월 그대로.
+- **승급 = `python3 tools/grade_promote.py plan [표.csv]` → `apply`**: 재원생(재원·빈 값)의 '2026 중등 2학년' → '2027 중등 3학년', 중3 → '2027 고등 1학년', 고1 → 고2, 고2 → 고3. 졸업·퇴원·고3·이미 2027 표기는 그대로. 원본 students 는 grade=eq.옛 값 조건 PATCH(두 번 돌려도 한 번), 시트 사본은 백엔드 `studentGradeSet{pw, items:[{code, grade, from}]}`(D열, from 대조 — **재배포해야 동작**). apply 는 기준일(한국 날짜) 전에는 --force 없이 거절. 2026-12-04 plan: 415명(고1 145·고2 132·중2 50·중3 88).
