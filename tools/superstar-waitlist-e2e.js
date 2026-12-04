@@ -40,7 +40,7 @@ function serve(){
     { id: 14, kind: '예비', name: '지난완료', year: 2026, grade: '중2', school: '서정중', phone_parent: '', student_id: null, want_book: '', want_class_id: '', want_class_name: '', cap: null, memo: '', started_on: '2026-09-01', status: '완료', done_at: '2026-09-20T01:00:00Z', done_by_name: '고희주', done_note: '신입 등록 전환', author_name: '고희주', created_at: '2026-09-01T01:00:00Z', updated_at: '2026-09-20T01:00:00Z', updated_by_name: '고희주' }];
   let nwReady = true; const alims = [];
   let wlMissing = false, nextId = 100;
-  const posts = [], patches = [], regs = [], acts = [], dels = [], ttPatches = [], ttLogs = [], ttAdds = []; let dialogs = [], promptAnswer = '', confirmNo = false;
+  const p27Rows = [], p27Notes = []; const posts = [], patches = [], regs = [], acts = [], dels = [], ttPatches = [], ttLogs = [], ttAdds = []; let dialogs = [], promptAnswer = '', confirmNo = false;
   const pg = await (await br.newContext({ viewport: { width: 1100, height: 900 } })).newPage();
   let perr = 0; pg.on('pageerror', e => { perr++; console.log('  ✗ pageerror', e.message); });
   pg.on('dialog', d => { dialogs.push(d.message()); d.type() === 'prompt' ? d.accept(promptAnswer) : (confirmNo && d.type() === 'confirm' ? d.dismiss() : d.accept()); });
@@ -53,6 +53,14 @@ function serve(){
     if (/\/rest\/v1\/teacher_accounts/.test(u)) return j([{ display_name: '김현지', login_id: 'hj' }]);
     if (/\/rest\/v1\/students/.test(u)) return j(STU);
     if (/\/rest\/v1\/tt_period/.test(u)) return j([]);
+    if (/\/rest\/v1\/tt_plan_config/.test(u)){
+      if (m === 'PATCH'){ p27Notes.push([u, JSON.parse(rt.request().postData())]); return j([{ ok: 1 }]); }
+      return j([{ plan: '27전체-정규', updated_at: 'T0', classes: [{ id: 'hj-g01', grade: '고1', part: '가', name: '고1 가', day: '수', start: '5:30', center: '화정센터', teacher: '지원' },
+        { id: 'hj-n01', grade: '고1', part: '나', name: '고1 나', day: '토', start: '11:00', center: '화정센터', teacher: '사명' },
+        { id: 'n006', grade: '고3', part: '문학', name: '고3 화수A(창비 화언)', day: '수', start: '5:30', center: '본원', teacher: '현정' }, { id: '__meta' }] },
+        { plan: '27전체-내신', updated_at: 'T0', classes: [{ id: 'Nhj-g01', grade: '고1', part: '가', name: '고1 가', day: '수', start: '5:30', center: '화정센터', teacher: '지원' }] }]);
+    }
+    if (/\/rest\/v1\/tt_plan_students/.test(u)){ if (m === 'POST') p27Rows.push(JSON.parse(rt.request().postData())); return j(m === 'GET' ? [] : [{ id: 1 }]); }
     if (/\/rest\/v1\/tt_log/.test(u) && m === 'POST'){ ttLogs.push(JSON.parse(rt.request().postData())); return rt.fulfill({ status: 201, body: '' }); }
     if (/\/rest\/v1\/tt_classes/.test(u)){
       if (m === 'PATCH'){ ttPatches.push([u, JSON.parse(rt.request().postData())]); return j([{ ok: 1 }]); }
@@ -336,7 +344,7 @@ function serve(){
   ok('대기 슈스로 돌아오면 전환한 학생은 대기 명단에서 빠짐', r.join(',') === '새대기,늦은대기', r.join(','));
 
   // ⑦-10 입학 예정자(2026-11-29 원장님 "신입 슈스 입력에 입학 예정자 기능") — 등원 시작일을 고르면 명단 토큰 '이름(M/D부터)' + 알림톡 첫 수업도 그 날부터
-  await pg.evaluate(() => { showTab('new'); resetForm(); });
+  await pg.evaluate(() => { P27_START = '2999-01-01'; showTab('new'); resetForm(); });   // 개강 전 날짜로(오늘+10일이 개강일 뒤일 수 있어서)
   r = await pg.evaluate(() => ({ chk: document.getElementById('f-pending').checked, dis: document.getElementById('f-start').disabled, note: document.getElementById('f-pend-note').textContent }));
   ok('입학 예정 칸 — 기본은 꺼짐·날짜 잠김·안내', !r.chk && r.dis && /바로 등원하는 학생은 비워 두세요/.test(r.note), JSON.stringify(r));
   await pg.fill('#f-name', '예정학생'); await pg.fill('#f-school', '화정고'); await pg.selectOption('#f-grade', '2026 고등 1학년');
@@ -369,6 +377,23 @@ function serve(){
   ok('활동 기록에 입학 예정 표시', await (async () => { await pg.waitForTimeout(800); return acts.some(b => JSON.stringify(b).includes('입학 예정 · ' + stMd + '부터 등원')); })(), JSON.stringify(acts.slice(-1)));
   await pg.evaluate(() => resetForm());
   ok('새 학생 등록으로 돌아오면 입학 예정 칸이 비워짐', await pg.evaluate(() => !document.getElementById('f-pending').checked && document.getElementById('f-start').disabled && document.getElementById('f-start').value === ''));
+  // ⑦-11 개강일(12/14) 뒤 입학 예정자는 2027 개강 시간표에서 반 고르기(2026-12-04 원장님)
+  await pg.evaluate(() => { P27_START = todayYmdKST() < '2026-12-14' ? '2026-12-14' : todayYmdKST(); });
+  const p27Day = await pg.evaluate(() => { var d = new Date(P27_START + 'T00:00:00Z'); d = new Date(d.getTime() + 2 * 864e5); return d.toISOString().slice(0, 10); });
+  await pg.fill('#f-name', '개강학생'); await pg.fill('#f-school', '화정중'); await pg.selectOption('#f-grade', '2026 중등 3학년');
+  await pg.fill('#f-pstu', '01066667777'); await pg.fill('#f-pp1', '01012340000');
+  await pg.check('#f-pending'); await pg.fill('#f-start', p27Day); await pg.evaluate(() => fPendSync());
+  await pg.waitForFunction(() => [...document.getElementById('f-classA').options].some(o => o.value === 'P|정규|hj-g01'), null, { timeout: 5000 });
+  r = await pg.evaluate(() => ({ a: [...document.getElementById('f-classA').options].map(o => o.value), b: [...document.getElementById('f-classB').options].map(o => o.value), l: document.getElementById('f-classA-l').textContent, note: document.getElementById('f-once-note').textContent, pn: document.getElementById('f-pend-note').textContent }));
+  ok('개강 뒤 등원 → 2027 계획 반(2027 학년도 고1만) · 가/나 칸 · 안내', r.a.join() === ',P|정규|hj-g01' && r.b.join() === ',P|정규|hj-n01' && /2027 정규 가/.test(r.l) && /2027 학년도 고1/.test(r.note) && /2027 개강 시간표/.test(r.pn), JSON.stringify(r));
+  await pg.selectOption('#f-classA', 'P|정규|hj-g01'); await pg.selectOption('#f-classB', 'P|정규|hj-n01');
+  ttPatches.length = 0;
+  await pg.click('#regBtn');
+  await pg.waitForFunction(() => /2027 개강 시간표 배정 완료/.test(document.getElementById('doneTT').textContent), null, { timeout: 8000 });
+  const reg3 = regs[regs.length - 1], pr = p27Rows[0];
+  ok('2027 반은 계획에 한 줄(ga·na) · 지금 시간표는 안 건드림 · 학생정보 시간 칸은 계획 반 요일+시작', pr && pr.plan === '27전체-정규' && pr.student === '개강학생' && pr.ga === 'hj-g01' && pr.na === 'hj-n01' && ttPatches.length === 0 && reg3.classA === '수5:30' && reg3.classB === '토11:00', JSON.stringify([pr, ttPatches.length, reg3 && reg3.classA]));
+  ok('계획 특이사항에 "신입 등록 · M/D부터 등원"', p27Notes.some(x => JSON.stringify(x[1]).includes('신입 등록 · ')), JSON.stringify(p27Notes.slice(-1)));
+  await pg.evaluate(() => { P27_START = '2026-12-14'; resetForm(); });
   await pg.click('#tabWaitBtn');
   await pg.waitForFunction(() => document.querySelectorAll('#wtList .wt-row').length >= 2, null, { timeout: 5000 });
 

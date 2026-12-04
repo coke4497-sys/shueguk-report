@@ -1892,7 +1892,7 @@
         rows.forEach(function(g){
           var sp = specOf(g.reason), d = String(g.apply_date || '');
           if (!sp || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
-          (byId[g.from_class_id] = byId[g.from_class_id] || []).push({ d: d, before: sp.before || null, after: sp.after || null, end: !!sp.end, snap: sp.snap || null });
+          (byId[g.from_class_id] = byId[g.from_class_id] || []).push({ d: d, before: sp.before || null, after: sp.after || null, end: !!sp.end, start: !!sp.start, snap: sp.snap || null });
         });
         window.__ttSpans[book] = byId;
         return byId;
@@ -6415,6 +6415,8 @@ function spanAt(list, dstr){
   var cur = null;
   list.forEach(function(sp){ if (sp.d <= dstr) cur = sp; });
   if (cur) return cur.end ? { hide: true } : { fields: cur.after || {}, d: cur.d };
+  // 새로 여는 반(start — 2027 개강 시간표 옮기기, 2026-12-04): 변경일 전 날짜에는 없다
+  if (list[0].start) return { hide: true };
   return { fields: list[0].before || {}, d: list[0].d, before: true };
 }
 function spanApply(c, st, key){
@@ -6462,8 +6464,9 @@ function classesOn(dstr){
   Object.keys(m).forEach(function(id){
     if (seen[book + '|' + id]) return;
     var ls = m[id], st = spanAt(ls, dstr);
-    if (st.hide || !st.before) return;
-    var sp = ls[0]; if (!sp.snap) return;
+    // 지운 반은 끝(end) 전까지 보인다 — 앞서 담당만 바꾼 기록(before/after)이 있어도 그 날짜의 담당으로(2026-12-04 2027 개강 옮기기)
+    if (st.hide) return;
+    var sp = ls.filter(function(x){ return x.snap; }).pop(); if (!sp) return;
     if (have[sp.snap.name + '|' + sp.snap.day + '|' + sp.snap.start]) return;   // 같은 수업이 이미 있으면 겹쳐 그리지 않는다
     out.push(spanApply(spanSnapClass(book, id, sp.snap), st, book + '|' + id));
   });
