@@ -1344,4 +1344,4 @@ clasp update-deployment -d "설명" <DEPLOYMENT_ID>   # 기존 배포 새 버전
 - 2026-12-03 테스트용 가상 학생 **박보검**(슈국고 · 2026 고등 2학년 · 접근코드 zdhawhn67e · 학생ID 00000000 · 연락처 없음) — wkly 고3 1호 17과제를 박보검에게만 배정해 확인. 시험이 끝나면 아웃 처리.
 
 ## 겨울 눈 효과 (2026-12-04 원장님 — 12/25까지)
-- s.html `<head>`에 허브 `assets/snow.js` 한 줄(`data-caps="#menu > .card"` — 메뉴 카드 위에 쌓인 눈). 기간·끄기 버튼·제외 규칙은 허브 CLAUDE.md '겨울 눈 효과' 절. 교사 페이지는 teacher-gate.js 가 붙여서 이 저장소에서 따로 할 일 없음.
+- s.html `<head>`에 허브 `assets/snow.js` 한 줄. 메뉴 카드 위 쌓인 눈(`data-caps`)은 같은 날 원장님 "쌓인 눈 적용 취소"로 뺐다. 기간·끄기 버튼·제외 규칙은 허브 CLAUDE.md '겨울 눈 효과' 절. 교사 페이지는 teacher-gate.js 가 붙여서 이 저장소에서 따로 할 일 없음.
