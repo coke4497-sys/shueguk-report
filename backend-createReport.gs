@@ -3058,6 +3058,8 @@ function ttTwinCtx_(ss, book) {
 /** 원본 시간표의 row(0-based)에 해당하는 짝 반 행. 없거나 못 가리면 -1 */
 function ttTwinRowOf_(t, v, row) {
   if (row < 0) return -1;
+  // 2026-12-14부터 2027 시간표 — 고3·중3도 정규·내신을 따로 둔다(원장님 "내신 정규반을 분리합니다")
+  if (Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd') >= '2026-12-14') return -1;
   var cls = String(v[row][6] || '').trim(), day = String(v[row][1] || '').trim();
   var start = ttTime_(v[row][2]), teacher = String(v[row][5] || '').trim();
   if (!cls || !day || !start) return -1;

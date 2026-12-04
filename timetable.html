@@ -1408,6 +1408,9 @@
   @media (max-width:760px){
     .as-cn{min-width:94px;}
   }
+.seat{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;font-size:11px;line-height:17px;background:#E6F1EA;color:#3D6B52;white-space:nowrap}
+.seat.full{background:#EDE4F4;color:#5A4A6A}.seat.over{background:#F7E2DE;color:#9B4A3E}.seat.none{background:#F2F5F3;color:#5C6A64}
+.seat[data-cap]{cursor:pointer}
 </style>
 <!-- 알림톡 기록의 보낸 사람 — 아래 교사 인증 조각이 fetch 를 바꾸기 전에 실행돼야 한다 -->
 <script src="teacher-name.js"></script>
@@ -1874,6 +1877,7 @@
   }
   function logKeep(book, ids){ return function(g){ return g.book === book || !!ids[g.from_class_id] || !!ids[g.to_class_id]; }; }
   var CLS_COLS = 'class_id,day,start_time,end_time,location,teacher,name,roster';
+  var capCol = true;   // tt_classes.cap(099) — 400이면 false
   /* 적용일 변경(2026-11-01 원장님 — 정연주T 반을 11/7부터 슈T로, 고3파이널은 11/7부터 없음. 그 전 날짜의
    * 시간표는 그대로 보여야 한다). tt_log kind '적용일변경' — from_class_id = 반ID, apply_date = 새 상태가
    * 시작하는 날, reason 끝 '\n#spec {json}' = { before:{teacher,location}, after:{teacher,location} | end:true,
@@ -1915,6 +1919,14 @@
                    kind: String(r.kind || '').trim(),
                    students: String(r.roster || '').trim().split(/\s+/).filter(String) };
         });
+      })
+      .then(function(rows){   // 정원(099, 2026-12-04 원장님 "실제 시간표에 정원칸 도입") — 열이 없는 DB면 정원 없이
+        if (!capCol) return rows;
+        return sbGet('/tt_classes?book=eq.' + q(book) + '&select=class_id,cap').then(function(cs){
+          var m = {}; cs.forEach(function(x){ if (x.cap) m[x.class_id] = +x.cap; });
+          rows.forEach(function(r){ if (m[r.id]) r.cap = m[r.id]; });
+          return rows;
+        }, function(e){ if (/sb 400/.test(String(e && e.message))) capCol = false; return rows; });
       })
       .then(function(rows){ return spP.then(function(){ return rows; }); });
   }
@@ -2498,7 +2510,8 @@
    * 같은 이름·시간의 병렬 반이 둘 이상일 때 가려내는 데만 쓴다. 못 가리면 건드리지 않는다. */
   function twinBookOf(book){ return bookOf(book) === '내신' ? '정규' : '내신'; }
   function twinOf(src, twinClasses){
-    if (!src) return null;
+    // 2026-12-14부터 2027 시간표 — 고3·중3도 정규·내신을 따로 둔다(원장님 "내신 정규반을 분리합니다"). 짝 반 없음
+    if (!src || todayStr() >= '2026-12-14') return null;
     var hits = (twinClasses || []).filter(function(c){
       return !c.wk && c.cls === src.cls && c.day === src.day && c.start === src.start;
     });
@@ -2801,6 +2814,15 @@
     },
     /* '이 주만' 반의 수업 종류 바꾸기 — 직전보강 표시 붙이기/지우기 (2026-09-20).
      * 명단·기록은 건드리지 않고 kind 열만 고친다. 열이 없는 DB면 안내만. */
+    /* 정원(099, 2026-12-04 원장님 "실제 시간표에 정원칸 도입") — cap 열만 바꾼다. 누가 바꿨는지는 090 누가 기록이 남긴다 */
+    timetableSetCap: function(b){
+      var book = bookOf(b.book), id = String(b.classId || '').trim(), cap = b.cap == null || b.cap === '' ? null : parseInt(b.cap, 10);
+      if (!id) return Promise.resolve({ result:'error', message:'반ID가 필요합니다.' });
+      if (cap !== null && !(cap >= 1 && cap <= 99)) return Promise.resolve({ result:'error', message:'정원은 1~99명으로 적어 주세요.' });
+      if (!capCol) return Promise.resolve({ result:'error', message:'정원 칸이 아직 준비되지 않았어요(DB 마이그레이션 099).' });
+      return sbWrite('PATCH', '/tt_classes?book=eq.' + q(book) + '&class_id=eq.' + q(id), { cap: cap })
+        .then(function(){ return ok({ id: id, cap: cap }); });
+    },
     timetableWeekClassKind: function(b){
       var book = bookOf(b.book), id = String(b.classId || '').trim(), k = String(b.kind || '').trim();
       if (!id) return Promise.resolve({ result:'error', message:'반ID가 필요합니다.' });
@@ -4476,7 +4498,7 @@ function scopeTargetsOf(rows){
   var by = {}, order = ['중1','중2','중3','고1','고2','고3'];
   (rows || []).forEach(function(r){
     var cls = String(r.name || r.cls || ''), id = r.class_id || r.id;
-    if (!cls || !id || /^w/.test(id) || CR_ALWAYS_REG.test(cls) || /확인/.test(cls)) return;
+    if (!cls || !id || /^w/.test(id) || crAlwaysReg(cls) || /확인/.test(cls)) return;
     var key = crScopeKey(cls, id), m = cls.match(/^([중고][1-3])\s+([가-힣]+)/);
     var grade = m ? m[1] : ((cls.match(/(중[1-3]|고[1-3])/) || [])[1] || '');
     if (!by[key]) by[key] = { key: key, grade: grade, school: m ? m[2] : '', label: m ? m[1] + ' ' + m[2] : cls.replace(/\(.*\)\s*$/, '').trim(), book: '', cls: [], ns: [], total: 0, teachers: [], shared: /^공유:/.test(key) };
@@ -5061,6 +5083,29 @@ function fmtT(t){
 /* 그 날 실제 인원 표기 — '원래 인원(나간 학생 제외)+1회 이동 온 인원'.
  * 원래 인원을 그대로 두고 변동만 붙인다 — 14명 반에 1명 오면 '14+1명', 1명 빠지면 '14-1명', 1명 빠지고 2명 오면 '14-1+2명'.
  * 전체 시간표(주차 무관)는 원래 명단 그대로. */
+/* 정원·여석 알약(2026-12-04 원장님 "실제 시간표에 정원칸 도입") — 정원 = tt_classes.cap(099), 인원 = 명단 수.
+ * 전체 시간표(edit=true)에서는 누르면 정원을 고친다(data-cap). 정원이 없으면 전체 시간표에만 '정원 정하기'. */
+function seatHtml(c, edit){
+  if (!c || c.wk) return '';
+  var cap = +c.cap || 0, n = (c.students || []).length, d = cap - n;
+  var attr = edit ? ' data-cap="' + esc(c.id) + '" role="button" title="정원 바꾸기"' : '';
+  if (!cap) return edit ? ' <span class="seat none"' + attr + '>정원 정하기</span>' : '';
+  var cls = d > 0 ? 'ok' : (d === 0 ? 'full' : 'over');
+  var t = d > 0 ? '여석 ' + d : (d === 0 ? '마감' : '정원 초과 ' + (-d));
+  return ' <span class="seat ' + cls + '"' + attr + ' title="정원 ' + cap + '명' + (edit ? ' · 누르면 바꾸기' : '') + '">' + t + '</span>';
+}
+function capEdit(cid){
+  var c = classes.find(function(x){ return x.id === cid; }); if (!c) return;
+  var v = prompt(c.cls + ' (' + c.day + ' ' + c.start + ') 정원을 적어 주세요.\n지금 ' + (c.students || []).length + '명' + (c.cap ? ' · 정원 ' + c.cap + '명' : '') + '\n비우면 정원을 지웁니다.', c.cap || '');
+  if (v === null) return;
+  v = String(v).trim();
+  var cap = v === '' ? null : parseInt(v, 10);
+  if (v !== '' && !(cap >= 1 && cap <= 99)) { alert('1~99 사이 숫자로 적어 주세요.'); return; }
+  post({ action: 'timetableSetCap', book: cbook(c), classId: cid, cap: cap }, '정원 저장 중…', function(res){
+    if (!res || res.result !== 'success') { setStatus('정원 저장 실패: ' + ((res && res.message) || '오류'), 'err'); return; }
+    c.cap = cap || 0; setStatus(c.cls + ' — ' + (cap ? '정원을 ' + cap + '명으로 저장했어요.' : '정원을 지웠어요.'), 'ok'); render();
+  });
+}
 function countLabel(c, awayOf, temps){
   var out = Object.keys(awayOf || {}).length, inn = (temps || []).length;
   return c.students.length + (out ? '-' + out : '') + (inn ? '+' + inn : '') + '명';   // 나간 것 먼저, 온 것 나중
@@ -5171,7 +5216,7 @@ function blockEl(c, forList){
     ? '<div class="btns">' + (viewIsFuture() ? '' : '<button class="bbtn attall" title="기록 없는 학생을 모두 출석 처리">전체 출석</button>') +
       crBtnHtml(c) + '</div>'   // [검사 기록] 링크는 2026-10-01 원장님 "오늘의 시간표의 과제검사는 필요 없다"로 뺐다 — 검사는 [수업 기록] 창에서
     : '';   // 편집 기능은 상단 편집 도구줄에서
-  var cntLabel = (mode === 'today') ? countLabel(c, awayOf, temps) : (c.students.length + '명');
+  var cntLabel = ((mode === 'today') ? countLabel(c, awayOf, temps) : (c.students.length + '명')) + seatHtml(c, mode === 'all');
   var meta = esc(c.start)+'~'+esc(c.end)+
              (forList ? ' · '+esc(c.teacher)+'T'+(c.loc ? ' · '+esc(c.loc) : '') : '')+
              ' · '+cntLabel;
@@ -5877,7 +5922,7 @@ function weekBlockEl(c, dstr, forList){
   if (!chips) chips = '<span class="empty-note">비어 있음</span>';
   var meta = esc(c.start)+'~'+esc(c.end)+
              (forList ? ' · '+esc(c.teacher)+'T'+(c.loc ? ' · '+esc(c.loc) : '') : '')+
-             ' · '+countLabel(c, awayOf, temps);
+             ' · '+countLabel(c, awayOf, temps)+seatHtml(c);
   // 주차별에서도 [수업 기록] (2026-10-14 원장님 "주차별 시간표에서도 수업기록") — 앞날은 이번 주 일요일까지 (2026-11-04)
   var crRow = (dstr && dstr <= dayMaxYmd()) ? '<div class="btns">' + crWeekBtnHtml(c, dstr) + '</div>' : '';
   b.innerHTML = '<div class="bt"><span class="nm">'+esc(c.cls)+jbBadge(c)+(c.wk ? ' <em class="wkflag">이 주만</em>' : '')+'</span>'+
@@ -8785,6 +8830,8 @@ $('stu-q').addEventListener('input', searchStudent);
 /* ── 이동 ── */
 function labelOf(c){ return c.cls + ' (' + c.day + c.start + ' ' + c.teacher + 'T)'; }
 function onBlockClick(e, c){
+  var capEl = e.target.closest('[data-cap]');
+  if (capEl){ e.stopPropagation(); capEdit(capEl.getAttribute('data-cap')); return; }
   if (mode === 'today'){
     // 지난 날짜면 그 날 기록·출석을 따로 받아 여는 경로(classlog의 [이 수업 기록하기]와 같음) — 창 코드는 오늘 기준이라
     if (e.target.closest('.crbtn')){ if (viewIsToday()) openClassNote(c); else crOpenAt(cbook(c), c.id, viewYmd()); return; }
@@ -8890,6 +8937,10 @@ function crPrevWed(ymd){   // 가장 최근 수요일(오늘 포함) — 숙제 
 /* 중3·고3(고3파이널·정리정독 중3·논술)은 내신 기간에도 정규 수업이다(2026-10-01 사용자 "중3과 고3은 내신 기간에도 계속 정규 수업이에요").
  * 내신 시간표의 짝 반(n###)에서 열어도 수업 구분·과제 검사·시험범위는 정규 규칙으로 — 저장 book 은 그 반의 시간표 그대로. */
 var CR_ALWAYS_REG = /고3|중3|논술/;
+/* 2026-12-14부터 2027 시간표 — 고3·중3도 정규·내신을 나눈다(2026-12-04 원장님 "내신 정규반을 분리합니다").
+ * 그 날 전 수업(지난 수업 창 포함)만 옛 규칙. 짝 반(정규↔내신 명단 함께 고치기)도 같은 날 끝난다(twinOf). */
+var TWIN_END = '2026-12-14';
+function crAlwaysReg(n){ return (CRX ? CRX.ymd : todayStr()) < TWIN_END && CR_ALWAYS_REG.test(String(n || '')); }
 /* 내신 진도·확인 수업의 시험범위 연동(2026-10-26 원장님 "내신 시험 범위를 수정요청함에 받아 기록하고 내신 진도반, 확인반 기록에 활용"):
  * 저장된 시험범위(naeshin_records '범위' — 수정 요청함 [내신 시험 범위]로 받아 클로슈가 넣거나, 내신대비 피드백·이 창에서 적은 것)를 보여 준다.
  *  · 진도 수업 = 범위 항목에서 오늘 나간 단원 고르기(클리어 → 리포트 '수업 진도') + 오늘 진도·과제 칸. 범위가 없으면 수정 요청함으로 보내라는 안내.
@@ -8897,10 +8948,10 @@ var CR_ALWAYS_REG = /고3|중3|논술/;
  *  · 기간은 범위가 있는 쪽(기말이 있으면 기말, 없으면 중간, 둘 다 없으면 다가오는 시험) — 창 안 알약으로 바꿀 수 있다.
  * 2026-10-14~25는 "중간고사가 끝났으므로 연동하지 않음"으로 꺼 두었었다(false). 통째로 끄려면 false(정규처럼 오늘 진도·과제 칸만). */
 var CR_NS_SCOPE = true;
-function crRuleBook(c, bk){ return bk === '내신' && CR_ALWAYS_REG.test(String((c && c.cls) || '')) ? '정규' : bk; }
+function crRuleBook(c, bk){ return bk === '내신' && crAlwaysReg((c && c.cls) || '') ? '정규' : bk; }
 function crPartOf(c, bk){
   var n = String(c.cls || '').trim();
-  if (CR_ALWAYS_REG.test(n)) return '정규';   // 중3·고3 반 = '정규 수업' 표시(같은 날 사용자 "정규 수업 표시를 해주는 것")
+  if (crAlwaysReg(n)) return '정규';   // 중3·고3 반 = '정규 수업' 표시(같은 날 사용자 "정규 수업 표시를 해주는 것")
   bk = crRuleBook(c, bk);
   if (bk === '내신') return /확인/.test(n) ? '확인' : '진도';
   var m = n.replace(/\(.*\)\s*$/, '').trim().match(/(가|나)$/);
@@ -9520,7 +9571,7 @@ function crHwSc(scores, it){ return Math.max(0, Math.min(hwItemMax(it), parseInt
 function crTasksOf(t){ return String(t || '').split('\n').map(function(x){ return x.replace(/^\s*[-·•]\s*/, '').trim(); }).filter(Boolean); }
 function crHwSrcLoad(c, bk, ymd){
   // 중3·고3은 정규 규칙 — 지난주가 다른 기간이었으면 짝 반(정규 r### ↔ 내신 n###)에 적혀 있으므로 짝 반 기록도 같이 본다
-  if (CR_ALWAYS_REG.test(String(c.cls || ''))){
+  if (crAlwaysReg(c.cls)){
     var other = bk === '정규' ? '내신' : '정규';
     return crGet('/tt_classes?book=eq.' + encodeURIComponent(other) + '&class_id=not.like.w*&select=class_id,name,day,start_time,teacher')
       .catch(function(){ return []; })

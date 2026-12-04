@@ -111,9 +111,10 @@ DOW = '월화수목금토일'
 ALWAYS_REG = re.compile(r'고3|중3|논술')   # 중3·고3은 내신 기간에도 정규 수업(timetable crRuleBook 과 같은 규칙)
 
 
-def part_of(name, book):
+def part_of(name, book, ymd=''):
     n = str(name or '').strip()
-    if ALWAYS_REG.search(n):
+    # 2026-12-14부터 2027 시간표 — 고3·중3도 정규·내신을 나눈다(2026-12-04 원장님). 그 전 수업만 옛 규칙
+    if ALWAYS_REG.search(n) and (ymd or __import__('datetime').date.today().isoformat()) < '2026-12-14':
         return '정규'   # 중3·고3 반 = '정규 수업' 표시
     if book == '내신':
         return '확인' if '확인' in n else '진도'

@@ -1750,7 +1750,7 @@
   function fGradeKey(){ return fGradeNow($('f-grade').value); }
   /* 중3·고3은 주 1회 등원 — 정규 반 하나만 고르고(내신 짝 반은 자동), 나 반·내신 칸은 숨긴다 (2026-11-10 원장님) */
   function fClassMode(){
-    var g = fGradeKey(), once = g === '중3' || g === '고3';
+    var g = fGradeKey(), once = (g === '중3' || g === '고3') && todayYmdKST() < '2026-12-14';   // 12/14부터 정규·내신 분리 — 주 1회 반 하나 규칙 끝
     $('f-classA-l').textContent = once ? '정규 수업 반 (주 1회)' : '정규 가 반';
     $('f-classB-w').style.display = once ? 'none' : '';
     $('f-ns-row').style.display = once ? 'none' : '';
@@ -1881,7 +1881,7 @@
   }
   /* 중3·고3 짝 반 — 반이름+요일+시작 동일(timetable.html twinOf와 같은 규칙), 못 가리면 안 건드림 */
   function ttTwinCls(c){
-    if (!c) return null;
+    if (!c || todayYmdKST() >= '2026-12-14') return null;   // 12/14부터 고3·중3도 정규·내신 분리(2026-12-04 원장님)
     var other = (c.book === '정규') ? '내신' : '정규';
     var hits = (TTC||[]).filter(function(r){ return r.book === other && r.name === c.name && r.day === c.day && r.start_time === c.start_time; });
     if (hits.length === 1) return hits[0];
