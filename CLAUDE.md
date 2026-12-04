@@ -1342,3 +1342,6 @@ clasp update-deployment -d "설명" <DEPLOYMENT_ID>   # 기존 배포 새 버전
 ## H WORK 주차 — 12/16 주부터 '정규 n주차' · wkly 는 호의 주 (2026-12-03 원장님 "5주차 아니야 20261216 주차 · 정규")
 - 주차 번호는 그대로 이어 센다(11/24 주 = 4, 12/15 주 = 7). **7 이상은 '정규 (n−6)주차'로 표시**(2027 커리큘럼 1주차 = 12/16). wkly shueguk 과제('wkly shueguk 고3 1호 · …')는 배정한 날이 아니라 **그 호의 주(n호 = 정규 n주차)**로 센다. 규칙 두 벌 — s.html `hwWeekOf(date, code)`·`hwWeekName` · H WORK hw-alim.js `weekOf(ymd, code)`·`weekName`(제출 현황·채점·질문 확인 알약·주차 거르기). 같은 날 배정한 wkly 과제는 목록에서 DAY·단원 순서(`hwOldFirst`).
 - 2026-12-03 테스트용 가상 학생 **박보검**(슈국고 · 2026 고등 2학년 · 접근코드 zdhawhn67e · 학생ID 00000000 · 연락처 없음) — wkly 고3 1호 17과제를 박보검에게만 배정해 확인. 시험이 끝나면 아웃 처리.
+
+## 겨울 눈 효과 (2026-12-04 원장님 — 12/25까지)
+- s.html `<head>`에 허브 `assets/snow.js` 한 줄. 기간·끄기 버튼·제외 규칙은 허브 CLAUDE.md '겨울 눈 효과' 절. 교사 페이지는 teacher-gate.js 가 붙여서 이 저장소에서 따로 할 일 없음.
