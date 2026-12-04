@@ -17,7 +17,7 @@ for i, x in enumerate(L):
             parts = [q.strip() for q in t.split('¶')]
             items[-1].update(ansraw=parts[1], good=parts[2] if len(parts) > 2 else '', badraw=' ¶ '.join(parts[3:]), rawans=t)
         continue
-    if lv == 2 and re.match(r'^4-\d+\.', t): continue
+    if lv == 2 and re.match(r'^\d-\d+\.', t): continue
     if re.match(r'^\[(정답|이감)\]', t):
         parts = [p.strip() for p in t.split('¶')]
         cur['ansraw'] = parts[1]; cur['good'] = parts[2] if len(parts) > 2 else ''

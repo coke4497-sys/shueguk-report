@@ -1,7 +1,8 @@
 # 초안(d*.json) + 고침 → src.json (gbank_manual 형식)
 import json, re, sys
 def norm(s):
-    s = s.replace('<보기>', '〈보기〉').replace('&lt;보기&gt;', '〈보기〉')
+    s = s.replace('&lt;', '<').replace('&gt;', '>')
+    s = re.sub(r'<(보기(?: \d)?|조건|학습 활동|자료)>', r'〈\1〉', s)
     s = re.sub(r'<u>([^<]*?)\s*</u>\s*것', lambda m: f'<b><u>{m.group(1)}</u></b> 것', s)
     return s
 def mk(draft, out, meta, patch, fixes):
