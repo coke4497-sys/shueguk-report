@@ -3461,7 +3461,7 @@ var attDate = null;    // 출석 모달이 다루는 날짜
 var dayYmd = null;     // 오늘의 시간표가 보는 날짜 — null = 오늘(실시간). 지난 날짜로 돌아갈 때만 값이 든다 (2026-10-11)
 var attendYmd = '';    // attend·todayOffs가 담고 있는 날짜 — 보는 날짜와 다르면(지난 날짜를 보다 탭을 옮겼다 돌아옴·자정 넘김) 다시 받는다
 var DAY_BACK_MAX = 28; // 오늘의 시간표에서 돌아갈 수 있는 최대 일수 — 4주 (2026-10-11 사용자 "이전 4주까지")
-// 앞날은 이번 주(월~일 달력 주) 일요일까지 미리 볼 수 있다 (2026-11-04 원장님 "다음날도 볼 수 있게 — 이번주까지") — dayMaxYmd()
+var DAY_FWD_MAX = 7;  // 앞날은 오늘부터 7일 뒤까지 미리 볼 수 있다 (2026-12-05 원장님 "7일 뒤까지 보게" — 처음 11/4엔 이번 주 일요일까지) — dayMaxYmd()
 var editMode = null;        // 'move' | 'add' | 'del' — 편집 도구줄에서 선택
 var multiMode = false;      // 오늘 보기 복수 선택 모드
 var multiSel = {};          // 선택된 학생: cid|이름 → {cid, nm}
@@ -3486,7 +3486,7 @@ function viewIsFuture(){ return !!dayYmd && dayYmd > todayStr(); }
 function viewDate(){ var y = viewYmd(); return new Date(+y.slice(0,4), +y.slice(5,7)-1, +y.slice(8,10)); }
 function viewDay(){ return ['일','월','화','수','목','금','토'][viewDate().getDay()]; }
 function dayMinYmd(){ var d = new Date(); d.setDate(d.getDate() - DAY_BACK_MAX); return ymdOf(d); }
-function dayMaxYmd(){ var d = weekStartOf(new Date()); d.setDate(d.getDate() + 4); return ymdOf(d); }   // 이번 주 일요일
+function dayMaxYmd(){ var d = new Date(); d.setDate(d.getDate() + DAY_FWD_MAX); return ymdOf(d); }   // 오늘부터 7일 뒤
 function dayLabelOf(y){
   var d = new Date(+y.slice(0,4), +y.slice(5,7)-1, +y.slice(8,10));
   return (d.getMonth()+1) + '/' + d.getDate() + ' (' + ['일','월','화','수','목','금','토'][d.getDay()] + ')';
@@ -3494,7 +3494,7 @@ function dayLabelOf(y){
 function setDay(y){
   var t = todayStr();
   if (!y){ dayYmd = null; }
-  else if (y > dayMaxYmd()){ setStatus('앞날 시간표는 이번 주 일요일까지만 미리 볼 수 있습니다.', 'err'); return; }
+  else if (y > dayMaxYmd()){ setStatus('앞날 시간표는 7일 뒤까지만 미리 볼 수 있습니다.', 'err'); return; }
   else if (y < dayMinYmd()){ setStatus('오늘의 시간표는 4주 전까지만 돌아갈 수 있습니다.', 'err'); return; }
   else dayYmd = (y === t) ? null : y;
   keepScroll = false;
@@ -3509,8 +3509,8 @@ function dayNavEl(){
   box.className = 'daynav';
   var cur = viewYmd(), minY = dayMinYmd(), maxY = dayMaxYmd(), t = todayStr();
   var opts = '';
-  var fut = [];   // 이번 주 일요일까지의 앞날 — 드롭다운 맨 위(먼 날부터)
-  for (var j = 1; j <= 7; j++){
+  var fut = [];   // 7일 뒤까지의 앞날 — 드롭다운 맨 위(먼 날부터)
+  for (var j = 1; j <= DAY_FWD_MAX; j++){
     var fd = new Date(); fd.setDate(fd.getDate() + j);
     var fy = ymdOf(fd);
     if (fy > maxY) break;
@@ -3525,8 +3525,8 @@ function dayNavEl(){
   }
   box.innerHTML =
     '<button type="button" class="dn-prev" onclick="shiftDay(-1)"' + (cur <= minY ? ' disabled' : '') + ' title="하루 전 시간표 (최대 4주 전까지)">‹ 전날</button>' +
-    '<select class="tsel dn-sel" id="dn-sel" onchange="setDay(this.value)" title="볼 날짜 — 4주 전부터 이번 주 일요일까지 고를 수 있어요">' + opts + '</select>' +
-    '<button type="button" class="dn-next" onclick="shiftDay(1)"' + (cur >= maxY ? ' disabled' : '') + ' title="하루 뒤 시간표 (이번 주 일요일까지)">다음날 ›</button>' +
+    '<select class="tsel dn-sel" id="dn-sel" onchange="setDay(this.value)" title="볼 날짜 — 4주 전부터 7일 뒤까지 고를 수 있어요">' + opts + '</select>' +
+    '<button type="button" class="dn-next" onclick="shiftDay(1)"' + (cur >= maxY ? ' disabled' : '') + ' title="하루 뒤 시간표 (7일 뒤까지)">다음날 ›</button>' +
     (viewIsToday() ? '' : '<button type="button" class="dn-today" onclick="setDay(\'\')">오늘로</button>');
   return box;
 }
@@ -5924,7 +5924,7 @@ function weekBlockEl(c, dstr, forList){
   var meta = esc(c.start)+'~'+esc(c.end)+
              (forList ? ' · '+esc(c.teacher)+'T'+(c.loc ? ' · '+esc(c.loc) : '') : '')+
              ' · '+countLabel(c, awayOf, temps)+seatHtml(c);
-  // 주차별에서도 [수업 기록] (2026-10-14 원장님 "주차별 시간표에서도 수업기록") — 앞날은 이번 주 일요일까지 (2026-11-04)
+  // 주차별에서도 [수업 기록] (2026-10-14 원장님 "주차별 시간표에서도 수업기록") — 앞날은 7일 뒤까지 (2026-12-05, 처음 11/4엔 이번 주 일요일까지)
   var crRow = (dstr && dstr <= dayMaxYmd()) ? '<div class="btns">' + crWeekBtnHtml(c, dstr) + '</div>' : '';
   b.innerHTML = '<div class="bt"><span class="nm">'+esc(c.cls)+jbBadge(c)+(c.wk ? ' <em class="wkflag">이 주만</em>' : '')+'</span>'+
                 '<small>'+meta+'</small></div>'+
@@ -9484,7 +9484,7 @@ function crUrlKick(){
 }
 function crOpenAt(bk, cid, ymd, fresh){   // fresh = 주차별 — 오늘이어도 그 날 기록을 따로 받는다(전역 attend 는 오늘의 시간표 것)
   if (bk !== '정규' && bk !== '내신') return;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd) || ymd > dayMaxYmd()){ setStatus('수업 기록은 이번 주 일요일 수업까지 미리 적을 수 있어요.', 'err'); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd) || ymd > dayMaxYmd()){ setStatus('수업 기록은 7일 뒤 수업까지 미리 적을 수 있어요.', 'err'); return; }
   if (!fresh && bk === book && ymd === todayStr()){
     var c0 = classes.find(function(x){ return x.id === cid; });
     if (c0) return openClassNote(c0);

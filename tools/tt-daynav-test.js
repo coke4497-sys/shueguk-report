@@ -23,8 +23,8 @@ const DAYK = ['일','월','화','수','목','금','토'];
 const dayOf = ymd => new Intl.DateTimeFormat('ko-KR', { weekday: 'narrow', timeZone: 'Asia/Seoul' }).format(new Date(ymd + 'T12:00:00+09:00'));
 const ago = n => KST(Date.now() - n * 864e5);
 const TS = ago(0), Y1 = ago(1), Y28 = ago(28), Y29 = ago(29);
-// 앞날은 이번 주(월~일) 일요일까지 — 오늘 요일에 따라 0~6일 (2026-11-04)
-const FUT = (7 - DAYK.indexOf(dayOf(TS))) % 7;
+// 앞날은 오늘부터 7일 뒤까지 (2026-12-05 원장님 — 처음 11/4엔 이번 주 일요일까지)
+const FUT = 7;
 const T1 = ago(-1), SUN = ago(-FUT);
 const label = y => (+y.slice(5,7)) + '/' + (+y.slice(8,10)) + ' (' + dayOf(y) + ')';
 // 요일마다 반 하나(지원T 본원) — 어느 날짜를 봐도 수업 카드가 있다
@@ -91,8 +91,8 @@ const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('  ✗ ' + n
              today: !!n.querySelector('.dn-today'), note: !!document.querySelector('.day-note') };
   });
   ok('① 날짜 줄이 있다', !!nav);
-  ok('① 드롭다운 = 이번 주 일요일 ~ 4주 전 · 오늘 줄 "· 오늘" · 마지막 "· 4주 전"', nav && nav.opts.length === 29 + FUT && /· 오늘$/.test(nav.opts[FUT]) && /· 4주 전$/.test(nav.opts[28 + FUT]) && nav.vals[0] === SUN && nav.vals[FUT] === TS && nav.vals[28 + FUT] === Y28 && nav.cur === TS && (FUT === 0 || /· 내일$/.test(nav.opts[FUT - 1])), nav && JSON.stringify([FUT, nav.opts[0], nav.opts[FUT], nav.opts[28 + FUT]]));
-  ok('① 오늘: [다음날]은 일요일만 잠김 · [전날] 열림 · [오늘로] 없음 · 안내 줄 없음', nav && nav.next === (FUT === 0) && !nav.prev && !nav.today && !nav.note, JSON.stringify(nav));
+  ok('① 드롭다운 = 7일 뒤 ~ 4주 전 · 오늘 줄 "· 오늘" · 마지막 "· 4주 전"', nav && nav.opts.length === 29 + FUT && /· 오늘$/.test(nav.opts[FUT]) && /· 4주 전$/.test(nav.opts[28 + FUT]) && nav.vals[0] === SUN && nav.vals[FUT] === TS && nav.vals[28 + FUT] === Y28 && nav.cur === TS && (FUT === 0 || /· 내일$/.test(nav.opts[FUT - 1])), nav && JSON.stringify([FUT, nav.opts[0], nav.opts[FUT], nav.opts[28 + FUT]]));
+  ok('① 오늘: [다음날] 열림 · [전날] 열림 · [오늘로] 없음 · 안내 줄 없음', nav && nav.next === (FUT === 0) && !nav.prev && !nav.today && !nav.note, JSON.stringify(nav));
   ok('① 오늘: ttBoot가 오늘 출석을 받았다', attReqDates().indexOf(TS) >= 0, JSON.stringify(attReqDates()));
 
   /* ② 전날 */
@@ -173,7 +173,7 @@ const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('  ✗ ' + n
   ok('⑤ 지난 날짜를 보다 주차별 → 오늘 탭: 오늘로 돌아오고 출석 기록도 오늘 것(어제 칩 없음)', r.ok === 0 && !r.note && r.ay === TS && r.dy === null, JSON.stringify(r));
   await page.close();
 
-  /* ⑦ 앞날 — 이번 주 일요일까지 (오늘이 일요일이면 건너뜀) */
+  /* ⑦ 앞날 — 7일 뒤까지 */
   if (FUT > 0){
     page = await open(wide);
     reqs.length = 0;
@@ -197,9 +197,9 @@ const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('  ✗ ' + n
     await page.waitForFunction(y => document.querySelector('#dn-sel').value === y, SUN, { timeout: 15000 });
     await page.waitForTimeout(400);
     r = await page.evaluate(() => ({ next: document.querySelector('.dn-next').disabled }));
-    ok('⑦ 이번 주 일요일: [다음날] 잠김', r.next, JSON.stringify(r));
+    ok('⑦ 7일 뒤: [다음날] 잠김', r.next, JSON.stringify(r));
     r = await page.evaluate(y => { setDay(y); return { st: document.querySelector('#status').textContent, sel: document.querySelector('#dn-sel').value }; }, ago(-FUT - 1));
-    ok('⑦ 다음 주 월요일은 거절(안내) · 일요일 그대로', /이번 주 일요일까지만/.test(r.st) && r.sel === SUN, JSON.stringify(r));
+    ok('⑦ 8일 뒤는 거절(안내) · 7일 뒤 그대로', /7일 뒤까지만/.test(r.st) && r.sel === SUN, JSON.stringify(r));
     await page.close();
   }
 
