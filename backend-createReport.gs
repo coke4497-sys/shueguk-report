@@ -2633,6 +2633,7 @@ function doPost(e) {
     if (data && data.action === 'updateStudent')   { return updateStudent(data); }
     if (data && data.action === 'studentRename')   { return studentRename(data); }
     if (data && data.action === 'studentEnrolledSet') { return studentEnrolledSet(data); }
+    if (data && data.action === 'studentGradeSet') { return studentGradeSet(data); }
     if (data && data.action === 'submissionBlankDelete') { return submissionBlankDelete(data); }
 
     // (12-1) 정규 시간표 (timetable.html) — 학생 반 이동/추가/빼기, 전체 교체(가져오기·재동기화)
@@ -2862,6 +2863,43 @@ function studentEnrolledSet(data) {
   }
 }
 
+/* 학생정보 '학년' 칸(D열)만 접근코드로 찾아 고친다 — 2026-12-04 원장님 "12/14부터 학년 승급, 해마다 12월 둘째 주".
+ * items = [{code, grade, from}] — from 이 있으면 지금 값이 from 일 때만 바꾼다(두 번 돌려도 한 번만 오름). 원본은 수파베이스 students. */
+function studentGradeSet(data) {
+  if (String(data.pw || '') !== TEACHER_PW) return json({ result: 'error', message: 'unauthorized' });
+  var items = Array.isArray(data.items) ? data.items : [];
+  if (!items.length || items.length > 200) return json({ result: 'error', message: '고칠 학생이 없거나 너무 많아요(200명까지).' });
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(TAB_STUDENTS);
+  if (!sh) return json({ result: 'error', message: "'" + TAB_STUDENTS + "' 탭이 없습니다." });
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(10000); } catch (e) { return json({ result: 'error', message: '잠시 후 다시 시도해 주세요.' }); }
+  try {
+    var v = sh.getDataRange().getValues();
+    var codeCol = findHeaderCol_(v[0], '접근코드', STU_CODE_COL);
+    var grCol = findHeaderCol_(v[0], '학년', 3);
+    var rowOf = {};
+    for (var i = 1; i < v.length; i++) { var c = String(v[i][codeCol] || '').trim(); if (c && rowOf[c] === undefined) rowOf[c] = i + 1; }
+    var done = [], missing = [], skipped = [];
+    items.forEach(function (it) {
+      var code = String(it && it.code || '').trim(), val = String(it && it.grade || '').trim(), from = String(it && it.from || '').trim();
+      if (!code || !val) return;
+      var row = rowOf[code];
+      if (!row) { missing.push(code); return; }
+      var cur = String(v[row - 1][grCol] || '').trim();
+      if (from && cur !== from) { skipped.push({ code: code, grade: cur }); return; }
+      var rg = sh.getRange(row, grCol + 1);
+      rg.setNumberFormat('@');
+      rg.setValue(val);
+      done.push({ code: code, name: String(v[row - 1][1] || '').trim(), grade: val });
+    });
+    if (done.length) dropTab_(TAB_STUDENTS);
+    return json({ result: 'success', done: done, missing: missing, skipped: skipped });
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+}
+
 /* '제출결과' 탭의 빈 줄(시험·이름이 모두 빈 줄)만 지운다 — 2026-10-29: 배포 직후 옛 버전이 받은 studentEnrolledSet 호출이 복기 제출 기본 분기로
  * 떨어져 생긴 줄을 치우려고. 실제 제출(시험이나 이름이 있는 줄)은 절대 건드리지 않는다. POST { pw } → { result, deleted:[{row, ts}] } */
 function submissionBlankDelete(data) {
@@ -2983,7 +3021,8 @@ function ttTime_(v) {
 }
 /** 반이름 → 학생정보 반영 종류: 'A'(정규가) / 'B'(정규나) / 'S'(단일→정규가) / ''(미반영) */
 function ttKind_(cls) {
-  var c = String(cls || '').trim();
+  // 끝 괄호는 떼고 본다 — 2027 고3 '고3 가(화정A)'·'고3 나(내신확인)'(2026-12-04 원장님)
+  var c = String(cls || '').trim().replace(/\s*\([^()]*\)\s*$/, '').trim();
   if (/논술/.test(c)) return '';
   if (/가$/.test(c)) return 'A';
   if (/나$/.test(c)) return 'B';
@@ -3020,6 +3059,8 @@ function ttTwinCtx_(ss, book) {
 /** 원본 시간표의 row(0-based)에 해당하는 짝 반 행. 없거나 못 가리면 -1 */
 function ttTwinRowOf_(t, v, row) {
   if (row < 0) return -1;
+  // 2026-12-14부터 2027 시간표 — 고3·중3도 정규·내신을 따로 둔다(원장님 "내신 정규반을 분리합니다")
+  if (Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd') >= '2026-12-14') return -1;
   var cls = String(v[row][6] || '').trim(), day = String(v[row][1] || '').trim();
   var start = ttTime_(v[row][2]), teacher = String(v[row][5] || '').trim();
   if (!cls || !day || !start) return -1;
