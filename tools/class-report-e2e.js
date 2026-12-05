@@ -1147,10 +1147,15 @@ const STUDENTS = [
     chips: [...document.querySelectorAll('.ah-row .crp-at')].map(x => x.className), months: [...document.querySelectorAll('.lh-month')].map(x => x.textContent),
     note: (document.querySelector('.ah-note') || {}).textContent || '', items: document.querySelectorAll('.rc').length, more: !!document.getElementById('ahMoreBtn') }));
   ok('출석 기록 요약 — 출석 2 · 지각 1 · 결석 2 · 출석률 60%', r.sum.join('/') === '2출석/1지각/2결석/60%출석률', JSON.stringify(r.sum));
-  ok('줄마다 날짜·시간·반·상태 칩(내신 표시·지운 반은 "수업")', r.rows.length === 4 && /^9\/30 \(수\)5:30 · 고2 가출석$/.test(r.rows[0]) && /4:00 · 고2 확인 · 내신지각/.test(r.rows[2]) && /^8\/29 \(토\)수업 · 내신/.test(r.rows[3]) &&
+  ok('줄마다 날짜·시간·반·상태 칩(내신 표시·지운 반은 "수업")', r.rows.length === 4 && /^9\/30 \(수\)5:30고2 가출석$/.test(r.rows[0]) && /4:00고2 확인내신지각/.test(r.rows[2]) && /^8\/29 \(토\)수업내신/.test(r.rows[3]) &&
      r.chips.join() === 'crp-at ok,crp-at abs,crp-at late,crp-at abs' && r.items === 0, JSON.stringify(r.rows));
   ok('결석은 보충 전/보충 완료 표시', /보충 전결석/.test(r.rows[1]) && /보충 완료결석/.test(r.rows[3]), JSON.stringify(r.rows));
   ok('달별 묶음·안내 문구·더 보기 버튼', r.months.join('|') === '2026년 9월|2026년 8월' && /선생님이 수업 시간표에 기록한 그대로/.test(r.note) && r.more, JSON.stringify(r));
+  r = await hp.evaluate(() => ({ n: [...document.querySelectorAll('.lh-month.ahm')].map(x => x.getAttribute('data-n')), sat: !!document.querySelector('.ah-row .d.sat'),
+    bar: (document.querySelector('.ah-sum .k-rate .bar i') || {}).style?.width, tm: document.querySelectorAll('.ah-row .c .tm').length, bk: document.querySelectorAll('.ah-row .c .bk').length,
+    chip: [...document.querySelectorAll('.ah-chips button')].map(x => x.textContent).join('|') }));
+  ok('디자인 — 달마다 n회·토요일 색·출석률 막대·시간 알약·내신 꼬리표·거르기 개수', r.n.join() === '3회,1회' && r.sat && r.bar === '60%' && r.tm === 3 && r.bk === 2 && r.chip === '전체|지각만1|결석만2', JSON.stringify(r));
+  if (SHOT){ await hp.setViewportSize({ width: 420, height: 900 }); await shot(hp, '8-출석기록'); await hp.setViewportSize({ width: 1100, height: 900 }); }
   await hp.click('.ah-chips button:nth-child(2)');
   r = await hp.evaluate(() => [...document.querySelectorAll('.ah-row')].map(x => x.textContent));
   ok('[지각만] 거르기', r.length === 1 && /고2 확인/.test(r[0]), JSON.stringify(r));
@@ -1237,7 +1242,7 @@ const STUDENTS = [
     await gp.evaluate(() => openLearnHist());
     await gp.waitForSelector('.ah-row', { timeout: 5000 });
     r = await gp.evaluate(() => [...document.querySelectorAll('.ah-row .c')].map(x => x.textContent));
-    ok('고3 — 내신 기간 기록도 "11:00 · 고3파이널E"로만(내신 표기 없음)', r.length === 2 && r.every(t => t === '11:00 · 고3파이널E'), JSON.stringify(r));
+    ok('고3 — 내신 기간 기록도 "11:00 · 고3파이널E"로만(내신 표기 없음)', r.length === 2 && r.every(t => t === '11:00고3파이널E'), JSON.stringify(r));
     await c6.close();
   }
 
