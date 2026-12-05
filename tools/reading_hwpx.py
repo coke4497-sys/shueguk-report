@@ -276,7 +276,7 @@ def convert(path, fname=None):
             cur['lines'].append(x)
     secs.append(cur)
     head = secs[0]['lines']
-    qi = next(i for i, x in enumerate(head) if re.match(r'^1\.\s', x.get('t', '')))
+    qi = next((i for i, x in enumerate(head) if re.match(r'^1\.\s', x.get('t', ''))), len(head))   # 원 기출이 없는 파일(교과서 화법 비문학형)
     pas = head[:qi]
     title = ''
     # 첫 줄이 제목이면(▣ 앞) 떼어 둔다
