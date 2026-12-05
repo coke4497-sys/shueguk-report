@@ -42,13 +42,19 @@ def build(hwp, hwpx, opt):
             analysis = s['notes']; continue
         items += [item(s['code'], NM.get(s['code'], s['name']), i, it) for i, it in enumerate(s.get('items', []))]
     P = d['passage']
+    notes = d['notes']
+    if not notes:   # '03-02 핵심정리' 머리글이 빠진 파일(3-(2)-2) — 지문 끝에 붙은 '[1문단] …'부터를 핵심정리로
+        k = next((k for k, b in enumerate(P['blocks']) if re.match(r'^\[1문단\]', RLD.plain(b.get('p', '')))), None)
+        if k is not None:
+            notes = [{'p': b['p']} for b in P['blocks'][k:] if b.get('p')]
+            P = dict(P, blocks=P['blocks'][:k])
     slug = re.sub(r'[^0-9A-Za-z가-힣]', '', opt['book'])[:20]
     unit = re.sub(r'[()]', '', opt['unit'])
     return {
         'id': '%s-%s-%s' % (opt['subject'], slug, unit), 'title': opt['title'], 'src': slug + opt['unit'],
         'srcname': '%s %s' % (opt['book'], opt['unit']), 'kind': '교과서', 'area': opt['area'], 'grade': '',
         'subject': opt['subject'], 'review': '검수 중', 'uploaded_by': opt.get('by', ''),
-        'data': {'passage': P, 'notes': d['notes'], 'analysis': analysis, 'blanks': None, 'keys': [],
+        'data': {'passage': P, 'notes': notes, 'analysis': analysis, 'blanks': None, 'keys': [],
                  'book': opt['book'], 'unit': opt['unit'], 'author': '', 'levels': ['교과서'],
                  'file': '국어공방 변형문제 화작형·비문학형'},
         'imgs': {}, 'plain': RLD.plain(opt['title'] + ' ' + ' '.join(b.get('p', '') for b in P['blocks'])),
