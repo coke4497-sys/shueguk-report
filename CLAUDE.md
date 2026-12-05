@@ -1358,3 +1358,10 @@ clasp update-deployment -d "설명" <DEPLOYMENT_ID>   # 기존 배포 새 버전
 - **고3·중3 정규·내신 분리**: 12/14부터 짝 반 끝(timetable `twinOf`·superstar `ttTwinCls`·백엔드 `ttTwinRowOf_` — 날짜 기준), 수업 기록 정규 규칙 `crAlwaysReg`(수업 날짜 < `TWIN_END`)·class_report `part_of`·sessions `bookOf`(12월 달부터)·s.html 출석 기록 '내신' 표기(반이름·날짜) 모두 12/13까지만. 신입 등록의 중3·고3 '주 1회 반 하나'도 12/14부터 없음.
 - **정원 칸 = 099** `tt_classes.cap`(1~99, 선택). 반 카드 인원 옆 '여석 n'·'마감'·'정원 초과 n'(`seatHtml`), 전체 시간표에서 누르면 고침(`capEdit` → 어댑터 `timetableSetCap`). 열이 없는 DB면 표시 없음(`capCol`). **적용 상태: 099 실제 적용 전(관리 토큰 필요).**
 - 2027 계획 정리(같은 날): 이소율(입학예정) → 이소율B(지도중), 예비 고1 36명 학교 = 지금 중학교, 퇴원 3명(김동건·이지훈·정효재) excluded. 캘린더 12/16 주 = 정규.
+
+## 오답각인 리포트 — 수업 리포트 셋째 탭 (2026-12-05 원장님, 100)
+원장님 "무원고2, 화정고2, 화수고2 슈 반 친구들의 오답각인 리포트 — 단원별 수행률, 오답률, 꼭 복습할 개념, 단원별 기억할 OX 15문항씩. 오류 문항 빼고" → "슈스 페이지 수업 리포트에 2학년 2학기 기말고사 오답각인 리포트로".
+- **DB(100)** `imprint_reports`(key·set_key·kind content|class|student·cls·student_code·data) + `imprint_list(p {key|student})`(anon, review_me_) — 내 student 줄 + 그 묶음의 content + 내 반 class 줄만. 학생 수치는 저장소에 두지 않는다. **2026-12-05 실제 적용**(두 번, anon 표 불가·함수 가능), 묶음 '26-2-기말-고2' 23줄(학생 20 · 반 3 · 개념·OX 1).
+- **도구** `python3 -I tools/imprint_load.py build tools/data/imprint-26-2-기말-고2.config.json out.json` → `put out.json [content.json]` (`get <set> <폴더>`로 내려받기). 수행률 = 기준일(cut, 12/4) 전 배정 과제 중 낸 것, 오답률 = 첫 제출 기준, 오류 문항(정답 '*'·교재 err·숨긴 은행 문항) 제외, 학교가 다르면 잇지 않음. 반 설정 `exclude_bank`(그 반 학교 수업에서 다루지 않은 문항 — 화정고2는 명사 파생 접미사 '-ᄋᆡ/-의' 문항 100810·100817·100819, 같은 날 원장님)·`content.concepts_replace`(그 반만 바꾼 개념 문장). content.json(개념·OX 90문항, 클로슈 작성)은 학생이 보는 글이라 저장소 밖 — DB content 줄이 원본, 다시 올릴 땐 `get` 으로 받아 쓴다. 수치를 새로 집계하려면 build → put(content 없이).
+- **화면**(s.html `IM`·`imRefresh`·`imRender`, 스타일 `.im-*`): 수업 리포트 탭 줄 셋째 `#lhTabImp`(이름 = content 제목, 내 줄이 있을 때만) — 머리 카드(단원별 수행률·오답률 막대·오답하기 끝냄 수 + 가장 많이 틀린/덜 낸 단원 한 줄) → 단원 카드(꼭 복습할 개념 · 내가 틀린 문항(과제별 번호 칩, 연녹 = 오답하기 끝냄) · 우리 반이 가장 많이 틀린 문항(이름 없음) · OX 15 — 이 기기에서만 채점, 틀린 문항만 해설, [정답·해설 보기][다시 풀기]). 함수가 없거나 줄이 없으면 탭 숨김.
+- 검증: `NODE_PATH=$(npm root -g) LC_ALL=C.UTF-8 node tools/imprint-e2e.js [캡처 폴더]`(16건) + class-report-e2e(253 — 탭 수 검사는 보이는 탭만).

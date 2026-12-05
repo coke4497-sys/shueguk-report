@@ -577,6 +577,57 @@
   .lh-tabs{display:flex;gap:6px;margin:0 0 12px;}
   .lh-tabs button{font:inherit;font-size:.86rem;border:0;border-radius:999px;padding:7px 14px;background:transparent;color:var(--ink-soft);cursor:pointer;}
   .lh-tabs button.on{background:#EDE4F4;color:#5A4A6A;font-weight:700;}
+  .lh-tabs{flex-wrap:wrap;}
+  /* 오답각인 리포트(2026-12-05, 100 imprint_list) — 단원별 수행률·오답률 · 꼭 복습할 개념 · 내가 틀린 문항 · OX 15 */
+  .im-head{background:#fff;border-radius:18px;padding:18px 18px 8px;margin:0 0 12px;}
+  .im-head h2{font-family:'Gowun Batang',serif;font-size:1.25rem;margin:0 0 4px;line-height:1.3;}
+  .im-head .im-meta{font-size:.8rem;color:#5C6A64;margin:0 0 10px;}
+  .im-row{display:grid;grid-template-columns:5.6em minmax(0,1fr) minmax(0,1fr);gap:4px 14px;align-items:center;padding:10px 0;border-top:1px solid #E5EDE8;}
+  .im-row:first-of-type{border-top:0;}
+  .im-row .u{font-family:'Gowun Batang',serif;font-weight:700;font-size:.98rem;}
+  .im-m .l{display:flex;justify-content:space-between;font-size:.74rem;color:#5C6A64;}
+  .im-m b{font-family:'Do Hyeon',sans-serif;font-weight:400;font-size:1.35rem;line-height:1.1;}
+  .im-bar{height:8px;border-radius:5px;background:#DCE8E5;overflow:hidden;margin-top:3px;}
+  .im-bar i{display:block;height:100%;border-radius:5px;background:#628C83;}
+  .im-bar.r i{background:#D98C8C;}
+  .im-row .fx{grid-column:2/4;font-size:.76rem;color:#5C6A64;}
+  .im-unit{background:#fff;border-radius:18px;padding:18px;margin:0 0 12px;}
+  .im-unit h3{font-family:'Gowun Batang',serif;font-size:1.2rem;margin:0 0 8px;}
+  .im-unit h4{font-family:'Gowun Batang',serif;font-size:.98rem;margin:16px 0 6px;}
+  .im-pills{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 6px;}
+  .im-pills span{font-size:.74rem;padding:3px 9px;border-radius:999px;background:#DCE8E5;color:#4F5C56;}
+  .im-pills span.r{background:#FBEEEB;}
+  .im-con{margin:0;padding-left:1.1em;font-size:.9rem;line-height:1.65;}
+  .im-con li{margin:0 0 6px;}
+  .im-wl{display:flex;flex-wrap:wrap;gap:5px;font-size:.8rem;}
+  .im-wl .g{width:100%;color:#4F5C56;font-weight:700;margin-top:4px;}
+  .im-wl span.q{padding:2px 8px;border-radius:8px;background:#FBEEEB;color:#8a3f35;}
+  .im-wl span.q.d{background:#EAF3ED;color:#3d6b55;}
+  .im-ms{list-style:none;margin:0;padding:0;font-size:.82rem;}
+  .im-ms li{padding:6px 0;border-top:1px solid #E5EDE8;}
+  .im-ms li:first-child{border-top:0;}
+  .im-ms .w{float:right;font-family:'Do Hyeon';color:#C46F6F;margin-left:6px;}
+  .im-ms .s{font-weight:700;}
+  .im-ms .t{display:block;color:#5C6A64;}
+  .im-oxh{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin:16px 0 4px;}
+  .im-oxh h4{margin:0;}
+  .im-oxh .c{display:flex;flex-wrap:wrap;gap:5px;align-items:center;}
+  .im-oxh button{font:inherit;font-size:.8rem;border:0;border-radius:999px;padding:8px 12px;background:#DCE8E5;color:#4F5C56;cursor:pointer;}
+  .im-oxh button.p{background:#EDE4F4;color:#5A4A6A;}
+  .im-oxh .sc{font-family:'Do Hyeon';color:#5A4A6A;}
+  .im-ox{list-style:none;margin:0;padding:0;counter-reset:n;}
+  .im-ox li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:4px 10px;align-items:start;padding:9px 0;border-top:1px solid #E5EDE8;font-size:.9rem;}
+  .im-ox li::before{counter-increment:n;content:counter(n);font-family:'Do Hyeon';color:#628C83;text-align:right;}
+  .im-ox .k{display:flex;gap:5px;}
+  .im-ox .k button{width:40px;height:38px;border-radius:10px;border:1px solid #E5EDE8;background:#fff;font:1.1rem 'Do Hyeon',sans-serif;color:#4F5C56;cursor:pointer;}
+  .im-ox .k button.on{background:#EDE4F4;border-color:#5A4A6A;color:#5A4A6A;}
+  .im-ox .x{grid-column:2/4;display:none;font-size:.8rem;color:#4F5C56;background:#EAF3ED;border-radius:8px;padding:5px 9px;}
+  .im-ox .x b{font-family:'Do Hyeon';font-weight:400;margin-right:5px;}
+  .im-unit.show .im-ox .x,.im-unit.gr .im-ox li.ng .x{display:block;}
+  .im-unit.gr .im-ox li.ng .x{background:#FBEEEB;}
+  .im-unit.gr .im-ox li.ok .k button.on{background:#EAF3ED;border-color:#628C83;color:#3d6b55;}
+  .im-unit.gr .im-ox li.ng .k button.on{background:#FBEEEB;border-color:#D98C8C;color:#8a3f35;}
+  @media(max-width:420px){.im-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}.im-row .u{grid-column:1/3;}.im-row .fx{grid-column:1/3;}.im-ox li{grid-template-columns:20px minmax(0,1fr);}.im-ox .k{grid-column:2;}}
   .ah-chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px;}
   .ah-chips button{font:inherit;font-size:.78rem;border:0;border-radius:999px;padding:4px 12px;background:#EEF1EF;color:#65726B;cursor:pointer;}
   .ah-chips button.on{background:#EDE4F4;color:#5A4A6A;font-weight:700;}
@@ -1048,7 +1099,7 @@
     <button class="gv-back" onclick="closeLearnHist()" id="lhBack"></button>
     <span class="gv-ttl">수업 리포트</span>
   </div>
-  <div class="lh-tabs" id="lhTabs"><button data-t="rep" onclick="lhTab('rep')">수업 리포트</button><button data-t="att" onclick="lhTab('att')">출석 기록</button></div>
+  <div class="lh-tabs" id="lhTabs"><button data-t="rep" onclick="lhTab('rep')">수업 리포트</button><button data-t="att" onclick="lhTab('att')">출석 기록</button><button data-t="imp" id="lhTabImp" onclick="lhTab('imp')" style="display:none">오답각인 리포트</button></div>
   <div id="lhSum"></div>
   <div id="lhList"></div>
   <footer><p>이수경국어 Shueguk · 학생용</p></footer>
@@ -2730,6 +2781,7 @@ function lhFlat(it){   // class_history 한 줄 → 카드에 쓰는 평평한 �
 }
 function lhRefresh(quiet){
   LH.loading = true;
+  imRefresh();
   ahRefresh(quiet);   // 출석 기록(041)도 함께 — 리포트가 아직 없는 학생도 출석 기록으로 카드가 열린다
   return rvRpc('class_history').then(function(r){
     LH.loading = false;
@@ -2795,6 +2847,75 @@ function ahRender(){
   h += '<p class="ah-note">출석·지각·결석은 선생님이 수업 시간표에 기록한 그대로입니다. 기록이 다르면 선생님께 말씀해 주세요.</p>';
   box.innerHTML = h;
 }
+/* ── 오답각인 리포트 (2026-12-05 원장님 "슈스 페이지 수업 리포트에 2학년 2학기 기말고사 오답각인 리포트로", 100 imprint_list)
+ * 내 줄이 있는 학생에게만 탭이 보인다. 내 수치(단원별 수행률·오답률·오답하기)·내가 틀린 문항, 반이 많이 틀린 문항(이름 없음),
+ * 단원별 꼭 복습할 개념·OX 15(이 기기에서만 채점 — 기록하지 않음). 자료는 tools/imprint_load.py 가 올린다. */
+var IM = { data: null };
+function imMine(){ return !!(IM.data && IM.data.stu); }
+function imRefresh(){
+  return rvRpc('imprint_list').then(function(r){
+    var it = (r && r.ok) ? (r.items || []) : [], stu = null, cont = null, cls = null;
+    it.forEach(function(x){ if (x.kind === 'student' && !stu) stu = x; });
+    if (stu) it.forEach(function(x){ if (x.set === stu.set){ if (x.kind === 'content') cont = x.data; if (x.kind === 'class') cls = x.data; } });
+    IM.data = stu ? { stu: stu.data, set: stu.set, cont: cont || { units: {} }, cls: cls || { tops: {} } } : null;
+    var b = $('lhTabImp');
+    if (b){ b.style.display = IM.data ? '' : 'none'; if (IM.data && IM.data.cont.title) b.textContent = IM.data.cont.title; }
+    if (!IM.data && LH.tab === 'imp') LH.tab = 'rep';
+    if ($('lhView').style.display === 'block') lhRender();
+  }).catch(function(){});
+}
+function imPct(a, b){ return b ? Math.round(100 * a / b) : null; }
+function imRender(){
+  var d = IM.data; $('lhSum').innerHTML = '';
+  if (!d){ $('lhList').innerHTML = '<div class="rv-empty">오답각인 리포트가 아직 없어요.</div>'; return; }
+  var s = d.stu, U = s.units || {}, names = Object.keys(U);
+  var rows = names.map(function(u){
+    var v = U[u], p = imPct(v.sub, v.asg), o = imPct(v.w, v.n);
+    return '<div class="im-row"><span class="u">' + esc(u) + '</span>' +
+      '<div class="im-m"><div class="l"><span>수행률</span><span>' + v.sub + '/' + v.asg + ' 과제</span></div><b>' + (p == null ? '—' : p + '%') + '</b><div class="im-bar"><i style="width:' + (p || 0) + '%"></i></div></div>' +
+      '<div class="im-m"><div class="l"><span>오답률</span><span>' + (v.n ? v.w + '/' + v.n + '문항' : '') + '</span></div><b>' + (o == null ? '—' : o + '%') + '</b><div class="im-bar r"><i style="width:' + (o || 0) + '%"></i></div></div>' +
+      '<span class="fx">' + (v.fixT ? '틀린 문항이 있는 과제 ' + v.fixT + '개 중 오답하기 끝냄 ' + v.fixD + '개' : (v.sub ? '틀린 문항이 없습니다' : '아직 낸 과제가 없습니다')) + '</span></div>';
+  }).join('');
+  var worst = names.filter(function(u){ return U[u].n; }).sort(function(a, b){ return U[b].w / U[b].n - U[a].w / U[a].n; })[0];
+  var low = names.filter(function(u){ return U[u].asg; }).sort(function(a, b){ return U[a].sub / U[a].asg - U[b].sub / U[b].asg; })[0];
+  var lede = worst ? '가장 많이 틀린 단원은 <b>' + esc(worst) + '</b>, 가장 덜 낸 단원은 <b>' + esc(low) + '</b>입니다. 두 단원부터 다시 보세요.' : '아직 낸 과제가 없습니다. 배정된 H WORK부터 풀어 주세요.';
+  var h = '<div class="im-head"><h2>' + esc(d.cont.title || '오답각인 리포트') + '</h2><p class="im-meta">' + esc(s.name) + ' · ' + esc(s.cls) + ' · H WORK 첫 제출 기준 · ' + esc(String(s.at || '').replace(/^\d{4}-0?(\d+)-0?(\d+)$/, '$1/$2')) + ' 집계</p>' +
+    '<p style="font-size:.88rem;margin:0 0 6px">' + lede + '</p>' + rows +
+    '<p class="im-meta" style="margin-top:8px">수행률 = 배정받은 과제 중 낸 과제 · 오답률 = 처음 낸 답에서 틀린 문항 · 정답 오류로 \'모두 정답\' 처리한 문항은 뺐어요.</p></div>';
+  names.forEach(function(u, ui){
+    var v = U[u], c = (d.cont.units || {})[u] || { concepts: [], ox: [] };
+    var rep = (((d.cls.content || {})[u]) || {}).concepts_replace || {};   // 그 반만 바꾼 개념(학교 수업 범위 — 예: 화정 '-ᄋᆡ/-의' 뺌)
+    var cons = (c.concepts || []).map(function(t){ for (var k in rep) if (t.indexOf(k) === 0) return rep[k]; return t; });
+    var wl = (s.wrong || {})[u] || [], by = {}, order = [];
+    wl.forEach(function(w){ if (!by[w.src]){ by[w.src] = []; order.push(w.src); } by[w.src].push(w); });
+    var wh = order.map(function(k){ return '<span class="g">' + esc(k) + '</span>' + by[k].map(function(w){ return '<span class="q' + (w.done ? ' d' : '') + '">' + esc(w.q) + '번</span>'; }).join(''); }).join('');
+    var tops = ((d.cls.tops || {})[u] || []).map(function(m){ return '<li><span class="w">' + m.w + '/' + m.n + '명</span><span class="s">' + esc(m.src) + '</span><span class="t">' + esc(m.stem) + '</span></li>'; }).join('');
+    var ox = (c.ox || []).map(function(x){ return '<li data-a="' + esc(x[1]) + '"><span>' + esc(x[0]) + '</span><span class="k"><button data-p="O">O</button><button data-p="X">X</button></span><span class="x"><b>' + esc(x[1]) + '</b>' + esc(x[2] || '') + '</span></li>'; }).join('');
+    h += '<section class="im-unit" data-u="' + ui + '"><h3>' + esc(u) + '</h3><div class="im-pills"><span>수행률 ' + (imPct(v.sub, v.asg) == null ? '—' : imPct(v.sub, v.asg) + '%') + '</span><span class="r">오답률 ' + (imPct(v.w, v.n) == null ? '—' : imPct(v.w, v.n) + '%') + '</span></div>' +
+      '<h4>꼭 복습할 개념</h4><ul class="im-con">' + cons.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
+      '<h4>내가 틀린 문항 <span style="font-size:.74rem;color:#5C6A64;font-family:inherit">연분홍 = 오답하기 남음 · 연녹 = 오답하기 끝냄</span></h4><div class="im-wl">' + (wh || '<span>틀린 문항이 없습니다.</span>') + '</div>' +
+      (tops ? '<h4>우리 반이 가장 많이 틀린 문항</h4><ul class="im-ms">' + tops + '</ul>' : '') +
+      '<div class="im-oxh"><h4>기억할 OX 15</h4><span class="c"><span class="sc"></span><button class="p" data-act="grade">채점하기</button><button data-act="show">정답·해설 보기</button><button data-act="reset">다시 풀기</button></span></div><ol class="im-ox">' + ox + '</ol></section>';
+  });
+  $('lhList').innerHTML = h;
+}
+document.addEventListener('click', function(e){
+  var box = e.target.closest && e.target.closest('#lhList .im-unit'); if (!box) return;
+  var k = e.target.closest('.im-ox .k button');
+  if (k){ var li = k.closest('li'), on = k.classList.contains('on'); li.querySelectorAll('.k button').forEach(function(b){ b.classList.remove('on'); }); if (!on) k.classList.add('on'); li.classList.remove('ok', 'ng'); return; }
+  var a = e.target.closest('[data-act]'); if (!a) return;
+  var lis = box.querySelectorAll('.im-ox li'), sc = box.querySelector('.sc');
+  if (a.dataset.act === 'grade'){
+    var ok = 0, done = 0;
+    lis.forEach(function(li){ var m = li.querySelector('.k button.on'); li.classList.remove('ok', 'ng'); if (!m) return; done++; if (m.dataset.p === li.dataset.a){ ok++; li.classList.add('ok'); } else li.classList.add('ng'); });
+    box.classList.add('gr'); sc.textContent = done ? ok + ' / ' + lis.length + (done < lis.length ? ' · ' + (lis.length - done) + '문항 안 고름' : '') : 'O·X를 먼저 골라 주세요';
+  } else if (a.dataset.act === 'show'){
+    box.classList.toggle('show'); a.textContent = box.classList.contains('show') ? '정답·해설 숨기기' : '정답·해설 보기';
+  } else {
+    box.classList.remove('gr', 'show'); sc.textContent = ''; box.querySelector('[data-act=show]').textContent = '정답·해설 보기';
+    lis.forEach(function(li){ li.classList.remove('ok', 'ng'); li.querySelectorAll('.k button').forEach(function(b){ b.classList.remove('on'); }); });
+  }
+});
 function lhTab(t){
   LH.tab = t;
   try { sessionStorage.setItem('lh_tab', t); } catch(e){}
@@ -2812,7 +2933,7 @@ function lhMore(){
 function openLearnHist(){
   hide('hubView'); $('lhView').style.display = 'block'; window.scrollTo(0, 0);
   var st = ''; try { st = sessionStorage.getItem('lh_tab') || ''; } catch(e){}
-  LH.tab = (st === 'att' || st === 'rep') ? st : ((STATE.lhist || []).length ? 'rep' : 'att');
+  LH.tab = (st === 'att' || st === 'rep' || (st === 'imp' && imMine())) ? st : ((STATE.lhist || []).length ? 'rep' : 'att');
   if (LH.tab === 'rep' && STATE.lhist && !STATE.lhist.length && ahTotal()) LH.tab = 'att';   // 리포트가 없으면 출석 기록부터
   $('lhBack').innerHTML = svg(ICON.back) + ' 메뉴';
   lhRender(); lhRefresh();
@@ -2988,6 +3109,7 @@ function lhItemHtml(it){   // 카드 모양은 rcCardHtml(timetable 미리보기
 function lhRender(){
   Array.prototype.forEach.call($('lhTabs').querySelectorAll('button'), function(b){ b.classList.toggle('on', b.getAttribute('data-t') === (LH.tab || 'rep')); });
   if (LH.tab === 'att') return ahRender();
+  if (LH.tab === 'imp') return imRender();
   var box = $('lhList'), items = STATE.lhist;
   if (items === undefined || (items === null && LH.loading)){ $('lhSum').innerHTML = ''; box.innerHTML = '<div class="rv-empty">불러오는 중…</div>'; return; }
   if (items === null){ $('lhSum').innerHTML = ''; box.innerHTML = '<div class="rv-empty">수업 리포트를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>'; return; }

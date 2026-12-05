@@ -1140,7 +1140,7 @@ const STUDENTS = [
   ok('이미 본 별은 다시 그려도 효과가 다시 나오지 않는다', await hp.evaluate(() => !document.querySelector('.lh-sb') && !document.querySelector('.lh-star1.popin') && !!document.querySelector('.lh-star1')));
   ok('[지난 수업 더 보기] — before=마지막 날짜로 이어 받고 버튼이 사라진다', hcalls.some(p => p.before === '2026-08-29') && !(await hp.$('#lhMoreBtn')), JSON.stringify(hcalls));
   // ⑧-1 출석 기록 탭(041 attendance_history — 사용자 "학습이력에 출석 지각 내역도 기록하고 싶어요")
-  ok('탭 두 개 — 수업 리포트(선택)·출석 기록', await hp.evaluate(() => [...document.querySelectorAll('#lhTabs button')].map(x => x.textContent + (x.classList.contains('on') ? '*' : '')).join('|') === '수업 리포트*|출석 기록'));
+  ok('탭 두 개 — 수업 리포트(선택)·출석 기록 (오답각인 리포트는 내 줄이 있을 때만)', await hp.evaluate(() => [...document.querySelectorAll('#lhTabs button')].filter(x => x.style.display !== 'none').map(x => x.textContent + (x.classList.contains('on') ? '*' : '')).join('|') === '수업 리포트*|출석 기록'));
   await hp.click('#lhTabs button[data-t="att"]');
   await hp.waitForSelector('.ah-row', { timeout: 5000 });
   r = await hp.evaluate(() => ({ sum: [...document.querySelectorAll('.lh-sum > div')].map(x => x.textContent), rows: [...document.querySelectorAll('.ah-row')].map(x => x.textContent),
