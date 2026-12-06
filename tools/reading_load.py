@@ -281,7 +281,7 @@ def check(res):
             warns.append('%s: 영역이 없습니다 (--area 로 넣으세요)' % tag)
         elif p['area'] and p['area'] not in AREAS:
             errs.append('%s: 영역 %s' % (tag, p['area']))
-        if not p['data']['passage']['blocks']:
+        if not p['data']['passage']['blocks'] and p['kind'] != '입학':   # 입학테스트 사고·문법 묶음은 지문 없이 문항 <보기>만(2026-12-06)
             errs.append('%s: 지문 비어 있음' % tag)
         for n in img_refs([p['data'], [i['data'] for i in p['items']]]):
             if n not in p['imgs']:
