@@ -344,6 +344,9 @@
 - 088 이후 '퇴원'은 학생 페이지가 닫히므로 새 값 **'졸업'**을 둔다. 재원 명단·랭킹·알림톡·배정·명단 화면의 퇴원류 거르기(`^(퇴원|n|no|off|x|중단|비재원|졸업)$` — 리포트·허브·H WORK·문법·어휘 화면, 백엔드 .gs, class_report.py)에 '졸업'을 더했고, **학생 페이지를 막는 쪽(s.html `LEFT_STU_RE`·DB 088 `student_bundle`)에는 넣지 않았다** — 졸업생은 자기 페이지를 계속 연다(배지 '졸업'). DB 함수의 동명이인·이름 대조(039·059 등)도 그대로라 졸업생 기록이 이어진다. 백엔드 .gs 는 재배포해야 시트 예비 경로에도 적용된다.
 - 2026-11-20 적용: 2026 고등 3학년 재원 62명 enrolled '졸업'(수파베이스 + 시트 사본 studentEnrolledSet), 김선우의 논술B 국어·수학 6개 반(r095·r107·r108·n108·n117·n118) 명단에서 빼고 tt_log '빼기'(사유 '고3 졸업(수능 끝)') — 시트 시간표 사본은 그대로(일일 점검은 보고만). 되돌리려면 enrolled 를 '재원'으로.
 
+## 학생 페이지 H WORK [다시 입력하기] (2026-12-06 원장님 — 선생님께 초기화 요청)
+- s.html H WORK 목록의 제출한 과제(낱개 카드·단원 카드 안 줄)마다 연보라 [다시 입력하기](`hwRedoHtml` — 카드가 통째로 링크라 `data-redo`를 문서 클릭(캡처 단계)에서 가로채 새 창, 주소 = `hwDoneHref`+`&re=1`). 그 뒤 요청·초기화 흐름은 H WORK 저장소 CLAUDE.md '다시 입력하기' 절. 검증: hwork-retest-list-e2e(21).
+
 ## 학생 화면 '← 내 페이지로' 링크 — me-back.js (2026-10-02)
 원장님 "지필고사 리포트에서 메인 페이지로 돌아가는 기능이 없었어요 — 다른 페이지도 확인" → 학생 페이지에서 여는 다른 페이지 6곳에 돌아가는 링크가 없었다(r.html·허브 omr.html·주말 signup.html·클리닉 index.html·어휘 test.html·H WORK hwork.html. 문법은 원래 '내 페이지로'가 있음). 공용 `me-back.js`(리포트 저장소): s.html이 `data-mode="remember"`로 자기 주소를 session/localStorage `shueguk_me`에 적고(모든 학생 화면이 coke4497-sys.github.io 한 출처라 공유된다), 다른 페이지는 `</body>` 앞 `<script src="https://coke4497-sys.github.io/shueguk-report/me-back.js">`가 body 맨 위에 링크를 넣는다(넘어온 주소가 s.html이면 그것이 먼저). 학생 페이지를 거치지 않았거나 `?preview=1`이면 넣지 않는다. **학생이 여는 새 페이지를 만들면 같은 한 줄을 넣을 것.**
 

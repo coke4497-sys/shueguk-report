@@ -650,6 +650,10 @@
   .rv-ios .ic{display:inline-block;width:15px;height:15px;vertical-align:-2px;}
   .hw-go{display:inline-flex;align-items:center;gap:5px;margin-top:12px;color:var(--accent);font-size:.84rem;font-weight:700;text-decoration:none;}
   .hw-go svg{width:15px;height:15px;}
+  /* 제출한 과제의 [다시 입력하기] — 선생님께 초기화 요청 (2026-12-06) */
+  .hw-redo{display:inline-flex;align-items:center;border:1px solid #D9CFE8;background:#F5F0FA;color:#5A4A6A;border-radius:20px;padding:3px 11px;font-size:.76rem;font-weight:700;white-space:nowrap;cursor:pointer;}
+  .hw-redo:hover{background:#ECE3F5;}
+  .hw-card .hw-act .hw-redo{margin-top:12px;}
   .hw-go:hover{opacity:.8;}
   .hw-re{margin-left:14px;font-weight:400;}
 
@@ -3538,6 +3542,16 @@ function hwDoneHref(href){
   var who = rvWho();
   return href + '&done=1' + (who.key ? '&k=' + encodeURIComponent(who.key) : who.student ? '&st=' + encodeURIComponent(who.student) : '');
 }
+/* [다시 입력하기] (2026-12-06 원장님) — 제출한 과제를 H WORK 결과 화면으로 열어 '선생님께 다시 입력하기 요청' 칸을 펼친다(&re=1).
+ * 학생이 직접 지우지 않고 선생님이 [제출 초기화]로 지워 준다. 카드 전체가 링크라 그 안에서 따로 연다. */
+function hwRedoHtml(url){
+  return '<span class="hw-redo" role="button" tabindex="0" data-redo="'+esc(url+'&re=1')+'">다시 입력하기</span>';
+}
+document.addEventListener('click', function(e){
+  var b = e.target.closest && e.target.closest('.hw-redo[data-redo]'); if(!b) return;
+  e.preventDefault(); e.stopPropagation();
+  window.open(b.getAttribute('data-redo'), '_blank', 'noopener');
+}, true);
 /* 클리어 뒤 '다음 챕터에 도전할까요?'(2026-11-19 원장님) — 아직 안 낸 과제를 교재 순서로, 이 과제 다음 것부터 최대 6개 */
 function hwNextOf(todo, h){
   var at = todo.indexOf(h);
@@ -3659,6 +3673,7 @@ function renderHomework(keepScroll){
       return '<a class="hw-part'+(h.done?' done':'')+'" href="'+esc(h.done ? hwDoneHref(href) : href)+'" target="_blank" rel="noopener">' +
         '<span class="pt">'+hwWeekPill(hwWeekOf(h.date, h.code))+esc(name)+(sub.length?'<small>'+esc(sub.join(' · '))+'</small>':'')+'</span>' +
         '<span class="ps">'+(h.done?'제출 완료':'아직 안 냄')+'</span>' +
+        (h.done ? hwRedoHtml(hwDoneHref(href)) : '') +
         '<span class="hw-go'+(h.done?' hw-re':'')+'">'+(h.done?'오답하기':'풀러 가기')+' '+svg(ICON.arrow)+'</span></a>';
     };
     var groupHtml = function(k){
@@ -3683,6 +3698,7 @@ function renderHomework(keepScroll){
       /* 카드 전체가 링크 — 어디를 눌러도 바로 풀러 가기·오답하기 (2026-11-22 원장님 "풀러가기 버튼이 불편해요") */
       var action = h.done
         ? '<span class="nchk-done">✓ 제출 완료 · 별 +1</span>' +
+          hwRedoHtml(hwDoneHref(href)) +
           '<span class="hw-go hw-re">오답하기 이어 하기 '+svg(ICON.arrow)+'</span>'
         : '<span class="hw-go">풀러 가기 '+svg(ICON.arrow)+'</span>';
       return '<a class="notice-item hw-card'+(h.done?' done':'')+'" href="'+esc(h.done ? hwDoneHref(href) : href)+'" target="_blank" rel="noopener">' +

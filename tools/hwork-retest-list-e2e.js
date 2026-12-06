@@ -89,6 +89,16 @@ const RT = [{ id: 5, teacher: '이현지', code: '[테스트] 문장 1회', n: 2
   ok('세부 문제지 — 구간 이름·제출 여부·바로 열기', g.parts.length === 3 && g.parts[0].t.startsWith('01 OX 쉬움') && g.parts[0].d && /&done=1&(k|st)=/.test(g.parts[0].h) && /hwork\.html\?c=/.test(g.parts[1].h), JSON.stringify(g.parts));
   ok('세부 문제지 줄 전체가 링크 (2026-11-22)', g.parts.every(p => p.whole), JSON.stringify(g.parts.map(p => p.whole)));
   ok('낱개 카드 전체가 링크 — 안 낸 과제는 풀러 가기, 낸 과제는 오답하기', g.cards.length === 2 && g.cards.every(c => c.whole && /hwork\.html\?c=/.test(c.h)) && g.cards.some(c => !c.done && !/&done=1/.test(c.h) && /풀러 가기/.test(c.t)) && g.cards.some(c => c.done && /&done=1/.test(c.h)) && !g.cards.some(c => c.inner), JSON.stringify(g.cards));
+  // 제출한 과제의 [다시 입력하기] (2026-12-06) — 낸 과제에만, 누르면 결과 화면을 &re=1 로 새 창에
+  const rd = await pg.evaluate(() => {
+    const redo = [...document.querySelectorAll('#homeworkList .hw-redo')];
+    const opened = []; const wo = window.open; window.open = (u) => { opened.push(u); return null; };
+    let followed = false; const a = redo[0] && redo[0].closest('a'); if (a) a.addEventListener('click', e => { if (!e.defaultPrevented) followed = true; e.preventDefault(); }, { once: true });
+    redo[0] && redo[0].click(); window.open = wo;
+    return { n: redo.length, inDone: redo.every(r => r.closest('.done')), url: opened[0] || '', followed };
+  });
+  ok('다시 입력하기 — 제출한 과제에만', rd.n === 2 && rd.inDone, JSON.stringify(rd));
+  ok('다시 입력하기 — 결과 화면을 &re=1 로 따로 열고 카드 링크는 따라가지 않음', /&done=1&(k|st)=[^&]+&re=1$/.test(rd.url) && !rd.followed, JSON.stringify(rd));
   // 안 낸 과제는 배정이 오래된 것부터 (2026-11-25 원장님)
   const ord = await pg.evaluate(() => {
     STATE.hwqa = []; STATE.hwrt = [];
