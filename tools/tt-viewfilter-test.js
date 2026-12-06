@@ -52,7 +52,7 @@ const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('  ✗ ' + n
   const locTxt = await page.$$eval('#vf-loc option', o => o.map(x => x.textContent));
   ok('오늘: 센터 드롭다운 = 모든 센터 + 센터 순서', JSON.stringify(locOpts) === JSON.stringify(['', '본원', '화정센터', '민트초코', '정리정독']), JSON.stringify(locOpts));
   ok('오늘: 민트초코는 민초센터로 표기', locTxt.indexOf('민초센터') >= 0, JSON.stringify(locTxt));
-  ok('오늘: 강사 드롭다운도 함께', (await page.$$('#vf-teacher option')).length === 6);
+  ok('오늘: 강사 드롭다운도 함께', (await page.$$('#vf-teacher option')).length === 7);   // 모든 강사 + 반 있는 5명 + 빈 열 강사 사명(EXTRA_COLS)
   ok('오늘: 처음엔 카드 4개', (await page.$$('.grid.fitgrid .blk')).length === 4);
   ok('오늘: 처음엔 [모두 보기] 없음', !(await page.$('.vfil-clear')));
 
@@ -62,7 +62,7 @@ const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('  ✗ ' + n
   let cids = await page.$$eval('.grid.fitgrid .blk', e => e.map(x => x.getAttribute('data-cid')).sort());
   let ths = await page.$$eval('.stickhead .thead b', e => e.map(x => x.textContent));
   ok('오늘: 본원 수업만 r01·r02', JSON.stringify(cids) === JSON.stringify(['r01', 'r02']), JSON.stringify(cids));
-  ok('오늘: 강사 열도 본원 강사만', JSON.stringify(ths.slice().sort()) === JSON.stringify(['승연', '은지']), JSON.stringify(ths));
+  ok('오늘: 강사 열도 본원 강사만', JSON.stringify(ths.slice().sort()) === JSON.stringify(['사명', '승연', '은지']), JSON.stringify(ths));   // 사명T = 본원 빈 열(EXTRA_COLS)
   ok('오늘: 드롭다운 on 표시', await page.$eval('#vf-loc', s => s.classList.contains('on')));
   ok('오늘: sessionStorage 저장', await page.evaluate(() => sessionStorage.getItem('tt_vloc')) === '본원');
   ok('오늘: [모두 보기] 버튼 생김', !!(await page.$('.vfil-clear')));
@@ -165,6 +165,35 @@ const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('  ✗ ' + n
   await page.waitForTimeout(400);
   const wtimes = await page.$$eval('.daylist .dl-time', e => e.map(x => x.textContent));
   ok('휴대폰 주차별 목록: 센터 제목 본원만', wtimes.length > 0 && wtimes.every(t => t === '본원'), JSON.stringify(wtimes));
+  await page.close();
+
+  /* ⓫ 수업이 없어도 세우는 강사 열 (2026-12-06 원장님 "본원과 정리정독에 김사명 선생님 라인을 추가") */
+  page = await open(wide, 'today');
+  let heads = await page.$$eval('.stickhead .thead', e => e.slice(1).map(x => {
+    const b2 = x.querySelector('b');
+    return b2.textContent + '|' + x.textContent.slice(b2.textContent.length).trim();
+  }));
+  ok('빈 열: 오늘 본원·정리정독에 사명T 열', heads.indexOf('사명|본원') >= 0 && heads.indexOf('사명|정리정독') >= 0, JSON.stringify(heads));
+  ok('빈 열: 다른 센터엔 사명T 열 없음', heads.filter(h => h.indexOf('사명|') === 0).length === 2, JSON.stringify(heads));
+  ok('빈 열: 카드 수는 그대로 4개', (await page.$$('.grid.fitgrid .blk')).length === 4);
+  await page.selectOption('#vf-teacher', '사명');
+  await page.waitForSelector('.empty-day');
+  ok('빈 열: 사명T만 보기 — 수업이 없다는 안내', (await page.textContent('.empty-day')).indexOf('사명T 수업이 없어요') >= 0);
+  await page.close();
+  page = await open(wide, 'today');
+  await page.evaluate(() => { sessionStorage.setItem('tt_allview', 'grid'); setMode('all'); });
+  await page.waitForTimeout(700);
+  const allHeads = await page.$$eval('.thead b', e => e.map(x => x.textContent));
+  ok('빈 열: 전체 시간표 그리드에도 사명T', allHeads.indexOf('사명') >= 0, JSON.stringify(allHeads));
+  await page.close();
+  /* 주차별 확대 — 그 날 그 센터에 수업이 하나도 없어도 구역·열을 세운다 */
+  page = await open(wide, 'week');
+  await page.evaluate(d => { weekZoomDay = d; keepScroll = false; render(); }, OTHER);
+  await page.waitForTimeout(700);
+  const zc = await page.$$eval('.wk-big .wk-ch', e => e.map(x => x.textContent));
+  const zt = await page.$$eval('.wk-big .wk-th', e => e.map(x => x.textContent));
+  ok('빈 열: 주차별 확대에 본원·정리정독 구역', zc.indexOf('본원') >= 0 && zc.indexOf('정리정독') >= 0, JSON.stringify(zc));
+  ok('빈 열: 주차별 확대 사명T 열 두 개', zt.filter(t => t === '사명T').length === 2, JSON.stringify(zt));
   await page.close();
 
   await b.close(); srv.close();

@@ -3362,7 +3362,38 @@
 <script>
 var ENDPOINT = "https://script.google.com/macros/s/AKfycbzhCncBwn-JlqXARC3wfrWUCuNHzlNK2df0bdhx-w78Xr8mzYUcIYZOJdRi9N4bHtsb/exec";
 var DAYS = ['월', '화', '수', '목', '금', '토', '일'];
-var TEACHER_ORDER = ['슈', '선주', '승연', '주혜', '현정', '연주', '현지', '지원', '덕기', '은지'];
+var TEACHER_ORDER = ['슈', '선주', '승연', '주혜', '현정', '연주', '현지', '지원', '덕기', '은지', '사명'];
+/* 수업이 없어도 늘 세우는 강사 열 (2026-12-06 원장님 "슈국 스케쥴 본원과 정리정독에 김사명 선생님 라인을 추가")
+ * — 그 센터에 빈 열을 세워 그 자리에 반을 만들거나 옮길 수 있게 한다. 선생님을 더하거나 뺄 때는 이 표만 고친다.
+ *   teacher 는 시간표 담당T 표기(끝 두 글자), locs 는 tt_classes 위치 값('민트초코' 그대로). */
+var EXTRA_COLS = [{ teacher: '사명', locs: ['본원', '정리정독'] }];
+function extraColTeachers(loc){      // 그 센터에 늘 세울 강사 이름 (강사별 보기를 걸면 그 강사만)
+  return EXTRA_COLS.filter(function(x){
+    return x.locs.indexOf(loc) >= 0 && (!allTeacher || x.teacher === allTeacher);
+  }).map(function(x){ return x.teacher; });
+}
+function extraColLocs(){             // 빈 열을 세워야 하는 센터 (센터별 보기를 걸면 그 센터만)
+  var out = [];
+  EXTRA_COLS.forEach(function(x){
+    if (allTeacher && x.teacher !== allTeacher) return;
+    x.locs.forEach(function(loc){
+      if (viewLoc && loc !== viewLoc) return;
+      if (out.indexOf(loc) < 0) out.push(loc);
+    });
+  });
+  return out.sort(function(a, b){ return wkLocRank(a) - wkLocRank(b); });
+}
+function extraColList(byLoc){        // [{key, loc, teacher}] — byLoc 이면 센터별 보기까지 본다
+  var out = [];
+  EXTRA_COLS.forEach(function(x){
+    if (allTeacher && x.teacher !== allTeacher) return;
+    x.locs.forEach(function(loc){
+      if (byLoc && viewLoc && loc !== viewLoc) return;
+      out.push({ key: loc + '|' + x.teacher, loc: loc, teacher: x.teacher });
+    });
+  });
+  return out;
+}
 
 var pw = 'sh';   // 티쳐스 페이지 비밀번호 제거(접속 간소화, 2026-08-14) — 백엔드 TEACHER_PW 내장
 var classes = [];      // {id, day, start, end, loc, teacher, cls, students[]}
@@ -5281,6 +5312,9 @@ function buildDayGrid(list){
     var key = c.loc + '|' + c.teacher;
     if (!seen[key]){ seen[key] = true; cols.push({ key:key, loc:c.loc, teacher:c.teacher }); }
   });
+  extraColList(true).forEach(function(x){     // 수업이 없어도 세우는 강사 열 (EXTRA_COLS)
+    if (!seen[x.key]){ seen[x.key] = true; cols.push(x); }
+  });
   cols.sort(function(a,b){
     var ia = TEACHER_ORDER.indexOf(a.teacher), ib = TEACHER_ORDER.indexOf(b.teacher);
     return (ia<0?99:ia) - (ib<0?99:ib);
@@ -5832,6 +5866,9 @@ function buildFullGrid(){
     var key = c.loc + '|' + c.teacher;
     if (!seenB[key]){ seenB[key] = true; baseCols.push({ key:key, loc:c.loc, teacher:c.teacher }); }
   });
+  extraColList(false).forEach(function(x){     // 수업이 없어도 세우는 강사 열 (EXTRA_COLS)
+    if (!seenB[x.key]){ seenB[x.key] = true; baseCols.push(x); }
+  });
   baseCols.sort(function(a,b){
     var ia = TEACHER_ORDER.indexOf(a.teacher), ib = TEACHER_ORDER.indexOf(b.teacher);
     return (ia<0?99:ia) - (ib<0?99:ib);
@@ -5845,6 +5882,9 @@ function buildFullGrid(){
         if (c.day !== dname || c.wk || !allTeacherOn(c)) return;
         var key = c.loc + '|' + c.teacher;
         if (!seen[key]){ seen[key] = true; cols.push({ key:key, loc:c.loc, teacher:c.teacher }); }
+      });
+      extraColList(false).forEach(function(x){
+        if (!seen[x.key]){ seen[x.key] = true; cols.push(x); }
       });
       cols.sort(function(a,b){
         var ia = TEACHER_ORDER.indexOf(a.teacher), ib = TEACHER_ORDER.indexOf(b.teacher);
@@ -5971,6 +6011,9 @@ function allTeacherList(){
     if (c.wk) return;
     var t = String(c.teacher || '').trim();
     if (t && !seen[t]){ seen[t] = true; out.push(t); }
+  });
+  EXTRA_COLS.forEach(function(x){   // 빈 열만 세운 강사도 고를 수 있게 (EXTRA_COLS)
+    if (!seen[x.teacher]){ seen[x.teacher] = true; out.push(x.teacher); }
   });
   if (allTeacher && !seen[allTeacher]) out.push(allTeacher);   // 이 시간표에 반이 없어도 고른 값은 보이게
   out.sort(function(a, b){ return (wkTeacherRank(a) - wkTeacherRank(b)) || a.localeCompare(b, 'ko'); });
@@ -6149,6 +6192,11 @@ function zoomCenterGrids(big, dname, list, makeBlock, goneOf, dstr){   // dstr =
     if (!byLoc[c.loc]){ byLoc[c.loc] = []; order.push(c.loc); }
     byLoc[c.loc].push(c);
   });
+  // 수업이 없어도 빈 강사 열을 세우는 센터(EXTRA_COLS)는 그 센터에 수업이 하나도 없어도 구역을 만든다
+  extraColLocs().forEach(function(loc){
+    if (!byLoc[loc]){ byLoc[loc] = []; order.push(loc); }
+  });
+  order.sort(function(a, b){ return wkLocRank(a) - wkLocRank(b); });
   var offLoc = dstr ? teacherOffsByLoc(dstr, dname) : {};
   var offOnly = function(beforeRank){
     Object.keys(offLoc).filter(function(l){ return !offLoc[l].done && wkLocRank(l) < beforeRank; })
@@ -6165,12 +6213,20 @@ function zoomCenterGrids(big, dname, list, makeBlock, goneOf, dstr){   // dstr =
     if (offLoc[loc] && !offLoc[loc].done){ offLoc[loc].done = true; big.appendChild(teacherOffCtrEl(offLoc[loc])); }
     var cols = [], seen = {};
     cl.forEach(function(c){ if (!seen[c.teacher]){ seen[c.teacher] = true; cols.push(c.teacher); } });
+    extraColTeachers(loc).forEach(function(t){ if (!seen[t]){ seen[t] = true; cols.push(t); } });
     cols.sort(function(a, b){
       var ia = TEACHER_ORDER.indexOf(a), ib = TEACHER_ORDER.indexOf(b);
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
     });
     var lo = 24 * 60, hi = 0;
     cl.forEach(function(c){ lo = Math.min(lo, mins(c.start)); hi = Math.max(hi, minsEnd(c)); });
+    if (!cl.length){     // 빈 강사 열만 있는 센터 — 시간 축은 그 날 다른 센터 범위, 없으면 기본 축
+      list.forEach(function(c){ lo = Math.min(lo, mins(c.start)); hi = Math.max(hi, minsEnd(c)); });
+    }
+    if (hi <= lo){
+      var wkend = (dname === '토' || dname === '일');
+      lo = wkend ? 10 * 60 : 14 * 60; hi = wkend ? 21 * 60 : 22 * 60;
+    }
     lo = Math.floor(lo / 30) * 30; hi = Math.ceil(hi / 30) * 30;
     var n = Math.max(1, Math.round((hi - lo) / 30));
     var g = document.createElement('div');

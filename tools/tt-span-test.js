@@ -53,7 +53,7 @@ const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('  ✗ ' + n
   let cids = await page.$$eval('.grid.fitgrid .blk', e => e.map(x => x.getAttribute('data-cid')).sort());
   let ths = await page.$$eval('.stickhead .thead b', e => e.map(x => x.textContent).sort());
   ok('오늘: 네 반(지운 r09도 snap으로)', JSON.stringify(cids) === JSON.stringify(['r01','r02','r03','r09']), JSON.stringify(cids));
-  ok('오늘: 강사 열 = 연주·슈·지원', JSON.stringify(ths) === JSON.stringify(['슈','연주','지원']), JSON.stringify(ths));
+  ok('오늘: 강사 열 = 연주·슈·지원', JSON.stringify(ths.filter(t => t !== '사명')) === JSON.stringify(['슈','연주','지원']), JSON.stringify(ths));   // 사명 = 본원·정리정독 빈 열(EXTRA_COLS)
   ok('오늘: r01은 연주 열', await page.evaluate(() => classesOn(viewYmd()).find(c => c.id === 'r01').teacher === '연주'));
   ok('오늘: snap 반 명단', await page.evaluate(() => classesOn(viewYmd()).find(c => c.id === 'r09').students.join() === '자차,카타'));
   /* ①-2 다른 시간표의 변경 기록은 지운 반으로 보지 않는다 (2026-11-01 칸이 나뉜 일) */
