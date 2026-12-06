@@ -88,7 +88,8 @@ const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('  ✗ ' + n
                    inblk: !!e.closest('.blk'), first: e.parentElement && e.parentElement.firstChild === e,
                    host: e.closest('.blk') ? e.closest('.blk').textContent.slice(0, 20) : '' }));
     const cell = document.querySelector('.grid.fitgrid .cell[style*="grid-column: 4"]');
-    return { n: blks.length, txt: blks.map(e => e.textContent.slice(0, 10)),
+    const heads = [...document.querySelectorAll('.stickhead .thead b')].map(e => e.textContent);
+    return { n: blks.length, txt: blks.map(e => e.textContent.slice(0, 10)), heads: heads,
              live: by('고2 능곡') ? W(by('고2 능곡')) : 0, cell: cell ? W(cell) : 0,
              gone: gone.map(x => ({ t: x.el.textContent, title: x.el.title, col: x.col, row: x.row,
                                    inblk: x.inblk, first: x.first, host: x.host,
@@ -106,12 +107,14 @@ const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('  ✗ ' + n
   ok('오늘: 칸마다 버튼 5개(승연T 5:30 · 지원T 5:30 · 지원T 7:00 · 덕기T 5:30 · 은지T 8:30 빈 명단)', r.gone.length === 5, JSON.stringify(r.gone));
   const b530 = r.gone.find(x => /고2 확수/.test(x.title));
   ok('오늘: 승연T 칸 5:30에 "사라진 2"', !!b530 && b530.t === '사라진 2' && /^5:30/.test(b530.title), JSON.stringify(r.gone));
-  ok('오늘: 버튼이 그 수업 열(승연T)에 있다', !!b530 && b530.col === '3', b530 && b530.col);
+  const colOfT = t => String(r.heads.indexOf(t) + 2);   // 시간축이 1열 — 강사 열은 머리글 순서 + 2
+  ok('오늘: 버튼이 그 수업 열(승연T)에 있다', !!b530 && b530.col === colOfT('승연'), b530 && [b530.col, JSON.stringify(r.heads)]);
   // 2026-10-02 원장님 "새로 생긴 반 이름 위로" — 그 자리 수업 카드 안 맨 위
   ok('오늘: 버튼이 새 수업 카드 안 맨 위', !!b530 && b530.inblk && b530.first && /고2 능곡/.test(b530.host),
      b530 && JSON.stringify([b530.inblk, b530.first, b530.host]));
   ok('오늘: 버튼 설명에 반이름·이동', !!b530 && /고2 확수\(확인\) 이동/.test(b530.title), b530 && b530.title);
-  ok('오늘: 지원T 칸은 따로 "사라진 1" 둘(5:30·7:00)', r.gone.filter(x => x.col === '4' && x.t === '사라진 1').length === 2, JSON.stringify(r.gone.map(x => [x.col, x.t])));
+  ok('오늘: 지원T 칸은 따로 "사라진 1" 둘(5:30·7:00)', r.gone.filter(x => x.col === colOfT('지원') && x.t === '사라진 1').length === 2,
+     JSON.stringify([r.gone.map(x => [x.col, x.t]), r.heads]));
 
   /* ⑤ 학생이 모두 빠진 수업 = 사라진 수업 */
   r = await page.evaluate(() => {
