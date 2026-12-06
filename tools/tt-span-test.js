@@ -51,7 +51,9 @@ const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('  ✗ ' + n
   /* ① 오늘(변경 전) — 옛 담당·종강 전 반·지운 반(snap)까지 */
   let page = await open('today');
   let cids = await page.$$eval('.grid.fitgrid .blk', e => e.map(x => x.getAttribute('data-cid')).sort());
-  let ths = await page.$$eval('.stickhead .thead b', e => e.map(x => x.textContent).sort());
+  // 빈 칸 강사(EXTRA_COLS — 예솔·사명)는 적용일 변경과 무관하므로 세지 않는다
+  const extraT = await page.evaluate(() => EXTRA_COLS.map(x => x.teacher));
+  let ths = (await page.$$eval('.stickhead .thead b', e => e.map(x => x.textContent))).filter(t => extraT.indexOf(t) < 0).sort();
   ok('오늘: 네 반(지운 r09도 snap으로)', JSON.stringify(cids) === JSON.stringify(['r01','r02','r03','r09']), JSON.stringify(cids));
   ok('오늘: 강사 열 = 연주·슈·지원', JSON.stringify(ths) === JSON.stringify(['슈','연주','지원']), JSON.stringify(ths));
   ok('오늘: r01은 연주 열', await page.evaluate(() => classesOn(viewYmd()).find(c => c.id === 'r01').teacher === '연주'));
@@ -80,7 +82,7 @@ const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('  ✗ ' + n
   /* ③ 오늘 날짜를 내일로(지난 날짜 이동 기능 흉내) */
   await page.evaluate(t => { dayYmd = t; keepScroll = false; render(); }, TOM);
   await page.waitForTimeout(300);
-  const ths2 = await page.$$eval('.stickhead .thead b', e => e.map(x => x.textContent).sort());
+  const ths2 = (await page.$$eval('.stickhead .thead b', e => e.map(x => x.textContent))).filter(t => extraT.indexOf(t) < 0).sort();
   ok('내일 화면: 연주 열 없음', ths2.indexOf('연주') < 0, JSON.stringify(ths2));
   await page.close();
   /* ④ 주차별 — 다음 주는 바뀐 값 */

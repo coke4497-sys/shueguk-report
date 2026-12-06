@@ -52,7 +52,7 @@ const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('  ✗ ' + n
   const locTxt = await page.$$eval('#vf-loc option', o => o.map(x => x.textContent));
   ok('오늘: 센터 드롭다운 = 모든 센터 + 센터 순서', JSON.stringify(locOpts) === JSON.stringify(['', '본원', '화정센터', '민트초코', '정리정독']), JSON.stringify(locOpts));
   ok('오늘: 민트초코는 민초센터로 표기', locTxt.indexOf('민초센터') >= 0, JSON.stringify(locTxt));
-  ok('오늘: 강사 드롭다운도 함께', (await page.$$('#vf-teacher option')).length === 7);
+  ok('오늘: 강사 드롭다운도 함께', (await page.$$('#vf-teacher option')).length === 8);   // 모든 강사 + 반 있는 5명 + 빈 칸 강사 예솔·사명(EXTRA_COLS)
   ok('오늘: 처음엔 카드 4개', (await page.$$('.grid.fitgrid .blk')).length === 4);
   ok('오늘: 처음엔 [모두 보기] 없음', !(await page.$('.vfil-clear')));
 
@@ -62,7 +62,7 @@ const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('  ✗ ' + n
   let cids = await page.$$eval('.grid.fitgrid .blk', e => e.map(x => x.getAttribute('data-cid')).sort());
   let ths = await page.$$eval('.stickhead .thead b', e => e.map(x => x.textContent));
   ok('오늘: 본원 수업만 r01·r02', JSON.stringify(cids) === JSON.stringify(['r01', 'r02']), JSON.stringify(cids));
-  ok('오늘: 강사 열도 본원 강사만', JSON.stringify(ths.slice().sort()) === JSON.stringify(['승연', '은지']), JSON.stringify(ths));
+  ok('오늘: 강사 열도 본원 강사만', JSON.stringify(ths.slice().sort()) === JSON.stringify(['사명', '승연', '은지']), JSON.stringify(ths));   // 사명 = 본원 빈 칸(EXTRA_COLS)
   ok('오늘: 드롭다운 on 표시', await page.$eval('#vf-loc', s => s.classList.contains('on')));
   ok('오늘: sessionStorage 저장', await page.evaluate(() => sessionStorage.getItem('tt_vloc')) === '본원');
   ok('오늘: [모두 보기] 버튼 생김', !!(await page.$('.vfil-clear')));

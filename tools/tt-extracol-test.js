@@ -60,6 +60,25 @@ const CLASSES = [
   ok('전체 확대: 예솔T 열', (await txt(page, '.wk-th')).indexOf('예솔T') >= 0);
   ok('강사 드롭다운에 예솔', await page.evaluate(() => allTeacherList().indexOf('예솔') >= 0));
   await page.close();
+  /* 사명T — 본원·정리정독 두 센터에 빈 칸 (2026-12-06 원장님) */
+  page = await open('today');
+  await page.waitForSelector('.grid.fitgrid .blk', { timeout: 15000 });
+  const heads = await page.$$eval('.stickhead .thead', e => e.map(x => {
+    const b = x.querySelector('b'); return b ? b.textContent + '|' + x.childNodes[1].textContent : '';
+  }).filter(Boolean));
+  ok('오늘: 사명T 칸 두 개(본원·정리정독)',
+    heads.indexOf('사명|본원') >= 0 && heads.indexOf('사명|정리정독') >= 0
+    && heads.filter(t => t.indexOf('사명|') === 0).length === 2, JSON.stringify(heads));
+  ok('강사 드롭다운에 사명', await page.evaluate(() => allTeacherList().indexOf('사명') >= 0));
+  await page.close();
+  page = await open('week');
+  await page.waitForSelector('.wk-mini', { timeout: 15000 });
+  await page.evaluate((d) => { weekZoomDay = d; keepScroll = false; render(); }, OTHER);
+  await page.waitForTimeout(300);
+  const zc = await txt(page, '.wk-ch'), zt = await txt(page, '.wk-th');
+  ok('주차별 확대: 본원·정리정독 구역', zc.indexOf('본원') >= 0 && zc.indexOf('정리정독') >= 0, zc);
+  ok('주차별 확대: 사명T 열 두 개', zt.split('|').filter(t => t === '사명T').length === 2, zt);
+  await page.close();
   console.log('통과 ' + pass + ' / 실패 ' + fail);
   await b.close(); srv.close(); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
