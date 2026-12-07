@@ -44,6 +44,10 @@ function serve(){
   let wlMissing = false, nextId = 100;
   const posts = [], patches = [], regs = [], acts = [], dels = [], ttPatches = [], ttLogs = [], ttAdds = []; let dialogs = [], promptAnswer = '', confirmNo = false;
   const pg = await (await br.newContext({ viewport: { width: 1100, height: 900 } })).newPage();
+  // 대기 슈스는 [대기 리스트 확인]/[대기 등록] 화면이 나뉜다(2026-12-07) — 폼 칸을 누르면 등록 화면, 명단을 누르면 리스트 화면으로 먼저 옮긴다
+  const FORM_RE = /^#(wt-|wtSave|wtBook|wtStu)/, LIST_RE = /^#(wtList|wtQ|wtFilt|wtGrp|wtSort|wtPast|wtSelBar|wtAgenda|wtGradeBars|wtSchList)|^\.wt-(row|cspan)|#wtList /;
+  const autoMode = async (sel) => { if (typeof sel !== 'string') return; const m = FORM_RE.test(sel) ? 'add' : LIST_RE.test(sel) ? 'list' : ''; if (m) await pg.evaluate(x => { if (window.wtSetMode && document.getElementById('tab-wait') && document.getElementById('tab-wait').style.display !== 'none' && (window.WT || {}).mode !== x) wtSetMode(x); }, m).catch(() => {}); };
+  for (const fn of ['click', 'fill', 'selectOption', 'check', 'uncheck', 'type', 'press', 'waitForSelector']){ const orig = pg[fn].bind(pg); pg[fn] = async (sel, ...rest) => { await autoMode(sel); return orig(sel, ...rest); }; }
   let perr = 0; pg.on('pageerror', e => { perr++; console.log('  ✗ pageerror', e.message); });
   pg.on('dialog', d => { dialogs.push(d.message()); d.type() === 'prompt' ? d.accept(promptAnswer) : (confirmNo && d.type() === 'confirm' ? d.dismiss() : d.accept()); });
   await pg.route('**/*', rt => {
@@ -541,6 +545,9 @@ function serve(){
   r = await pg.evaluate(() => document.getElementById('wtSave').disabled);
   ok('표가 없으면 마이그레이션 안내 + 올리기 잠김', r);
 
+  // 2026-12-07 대기 리스트 확인 / 대기 등록 화면 나눔
+  r = await pg.evaluate(() => { wtSetMode('list'); const v = id => getComputedStyle(document.getElementById(id)).display !== 'none'; const a = { form: v('wtFormCard'), list: v('wtListCard') }; wtSetMode('add'); a.form2 = v('wtFormCard'); a.list2 = v('wtListCard'); a.on = document.querySelector('#wtModes button.on').textContent; wtSetKind('재원'); a.lbl = document.getElementById('wtModeAdd').textContent; a.keep = WT.mode; wtSetKind('예비'); wtSetMode('list'); return a; });
+  ok('[대기 리스트 확인]은 현황·명단만 · [대기 등록]은 등록 폼만 · 재원은 「반 이동 대기 등록」', !r.form && r.list && r.form2 && !r.list2 && /예비 슈스 대기 등록/.test(r.on) && /반 이동 대기 등록/.test(r.lbl) && r.keep === 'add');
   ok('페이지 오류 없음', perr === 0);
   await br.close(); srv.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
