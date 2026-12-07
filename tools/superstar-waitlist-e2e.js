@@ -106,7 +106,14 @@ function serve(){
     can: [...document.querySelectorAll('#wtList .wt-row')].map(e => e.classList.contains('can')), cnt: document.getElementById('wtCount').textContent,
     who: document.getElementById('wt-who').value, year: document.getElementById('wt-year').value, start: document.getElementById('wt-start').value, past: document.getElementById('wtPast').textContent }));
   ok('주소 #wait · 예비 슈스가 기본 · 탭 켜짐', r.hash === '#wait' && /^예비 슈스 대기 명단/.test(r.on) && r.title === '2027 예비 슈스 대기 명단' && r.tab, JSON.stringify(r));
-  ok('예비 대기 2명 — 대기 시작일 빠른 순(이른대기 → 늦은대기), 완료 줄은 안 보임', r.names.join(',') === '이른대기,늦은대기' && r.no.join(',') === '1,2', r.names.join(','));
+  ok('예비 대기 2명 — 기본 정렬 최근(늦은대기 → 이른대기), 완료 줄은 안 보임 · [최근] 켜짐', r.names.join(',') === '늦은대기,이른대기' && r.no.join(',') === '1,2' && (await pg.$eval('#wtSort button.on', e => e.textContent)) === '최근', r.names.join(','));
+  // 정렬 알약(2026-12-07 원장님 "최근 오래된 가나다") — 가나다 확인 뒤 아래 검사는 오래된 순으로
+  await pg.click('#wtSort button[data-sort="name"]');
+  ok('[가나다] → 이름 순(늦은대기 → 이른대기)', (await pg.$$eval('#wtList .wt-row .wt-l1 b', es => es.map(e => e.textContent))).join(',') === '늦은대기,이른대기');
+  await pg.click('#wtSort button[data-sort="old"]');
+  r.names = await pg.$$eval('#wtList .wt-row .wt-l1 b', es => es.map(e => e.textContent));
+  r.can = await pg.$$eval('#wtList .wt-row', es => es.map(e => e.classList.contains('can')));
+  ok('[오래된] → 대기 시작일 빠른 순(이른대기 → 늦은대기) · 이 기기에 기억', r.names.join(',') === '이른대기,늦은대기' && (await pg.evaluate(() => localStorage.getItem('wt_sort'))) === 'old', r.names.join(','));
   ok('이른대기(정원 13 > 12명)는 초록 줄, 늦은대기(정원 12)는 아님', r.can.join(',') === 'true,false', r.can.join(','));
   ok('머리 "대기 2명 · 이동 가능 1명 · 지난 기록 1건"', /대기 2명 · 이동 가능 1명 · 지난 기록 1건/.test(r.cnt), r.cnt);
   const kstNow = new Date(Date.now() + 9 * 3600e3), nextYr = kstNow.getUTCMonth() + 1 >= 3 ? kstNow.getUTCFullYear() + 1 : kstNow.getUTCFullYear();

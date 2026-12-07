@@ -428,6 +428,10 @@
   .wt-fbox{display:flex;flex-direction:column;gap:8px;padding:12px 14px;background:#fafbf9;border-radius:14px;}
   .wt-fbox:empty{display:none;}
   .wt-find{display:flex;align-items:center;gap:8px;height:44px;padding:0 6px 0 14px;background:#fafbf9;border:1px solid #dfe5e1;border-radius:12px;}
+  .wt-sort{display:flex;align-items:center;gap:6px;margin:0 0 10px;flex-wrap:wrap;}
+  .wt-sort .lab{font-size:13px;color:#5c6a64;margin-right:2px;}
+  .wt-sort button{border:0;background:#f1f4f1;color:#4f5c56;font:inherit;font-size:13px;padding:6px 14px;border-radius:999px;cursor:pointer;}
+  .wt-sort button.on{background:#e6e2f2;color:#4a4266;font-weight:700;}
   .wt-find:focus-within{border-color:#b9b0d6;background:#fff;}
   .wt-find svg{width:16px;height:16px;flex:none;color:#7d8c84;}
   .wt-find input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:15px;color:#2b3a33;padding:0;}
@@ -775,7 +779,8 @@
         <div class="tt"><h2 id="wtListTitle">예비 슈스 대기 명단</h2><span class="n" id="wtCount"></span></div>
         <div class="bt"><button type="button" class="wt-pill" id="wtPast">지난 기록 보기</button><button type="button" class="wt-pill" onclick="wtLoad(true)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5V5h-2.5"/></svg>새로고침</button></div>
       </div>
-      <p class="wt-legend" id="wtLegend"><i></i><span>초록 줄 = 희망 반 인원이 정원 아래로 내려와 지금 이동할 수 있는 학생입니다. 대기 시작일이 빠른 순서예요.</span></p>
+      <p class="wt-legend" id="wtLegend"><i></i><span>초록 줄 = 희망 반 인원이 정원 아래로 내려와 지금 이동할 수 있는 학생입니다.</span></p>
+      <div class="wt-sort" id="wtSort" role="group" aria-label="정렬"><span class="lab">정렬</span><button type="button" data-sort="new">최근</button><button type="button" data-sort="old">오래된</button><button type="button" data-sort="name">가나다</button></div>
       <div class="wt-find"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4 14 14"/></svg><input id="wtQ" type="search" placeholder="대기생 이름 찾기 (학교·연락처 뒤 4자리도 돼요)" aria-label="대기생 이름 찾기" autocomplete="off"><button type="button" class="x" id="wtQx" hidden>지우기</button></div>
       <p class="wt-qnote" id="wtQNote"></p>
       <div class="wt-agenda" id="wtAgenda"></div>
@@ -3391,6 +3396,7 @@
     $('wtGrp').addEventListener('click', function(e){ var b = e.target.closest('button[data-grp]'); if (!b) return; WT.grp = b.getAttribute('data-grp'); WT.cs = null; WT.editing = null; wtRender(); });
     // 이름 찾기(2026-11-12 원장님 "대기생 이름을 검색할 수 있도록") — 입력칸은 다시 그리지 않는다(한글 조합이 끊기지 않게), 명단만 갈아 끼운다.
     $('wtQ').addEventListener('input', function(){ WT.q = this.value; wtRender(); });
+    $('wtSort').addEventListener('click', function(e){ var b = e.target.closest('button[data-sort]'); if (!b) return; WT.sort = b.getAttribute('data-sort'); try { localStorage.setItem('wt_sort', WT.sort); } catch (x) {} wtRender(); });
     $('wtQx').addEventListener('click', function(){ $('wtQ').value = ''; WT.q = ''; wtRender(); $('wtQ').focus(); });
     $('wtQNote').addEventListener('click', function(e){ var b = e.target.closest('button[data-kind]'); if (b) wtSetKind(b.getAttribute('data-kind')); });
     $('wtFilt').addEventListener('click', function(e){ var b = e.target.closest('button[data-f]'); if (!b) return; var f = b.getAttribute('data-f'), v = b.getAttribute('data-v');
@@ -3566,13 +3572,20 @@
       '<label>메모</label><textarea class="e-memo" maxlength="500">' + esc(r.memo || '') + '</textarea>' +
       '<div class="btns"><button type="button" class="refresh" data-act="save">저장</button><button type="button" class="refresh" data-act="edit">닫기</button></div><div class="status e-st"></div></div>';
   }
+  // 정렬(2026-12-07 원장님 "최근 학생이 가장 위에 · 정렬방식 선택 가능 최근 오래된 가나다") — 최근/오래된 = 대기 시작일(같으면 올린 순서), 가나다 = 이름. 이 기기에 기억.
+  function wtSortMode(){ if (!WT.sort){ try { WT.sort = localStorage.getItem('wt_sort') || ''; } catch (x) {} } if (['new', 'old', 'name'].indexOf(WT.sort) < 0) WT.sort = 'new'; return WT.sort; }
+  function wtSortRows(list){
+    var m = wtSortMode(), d = function(a, b){ return String(a.started_on || '').localeCompare(String(b.started_on || '')) || (a.id - b.id); };
+    return list.sort(m === 'name' ? function(a, b){ return String(a.name || '').localeCompare(String(b.name || ''), 'ko') || d(a, b); } : m === 'old' ? d : function(a, b){ return d(b, a); });
+  }
   function wtRender(){
     var box = $('wtList'); if (!box) return;
     if (WT.missing){ box.innerHTML = '<div class="mgr-empty">대기 명단 표가 아직 없습니다. 허브 마이그레이션 <b>202610290001</b>을 적용하면 쓸 수 있어요.</div>'; $('wtCount').textContent = ''; $('wtSave').disabled = true; WT.vis = []; wtSelBar(); return; }
     if (!WT.rows) return;
     var mine = WT.rows.filter(function(r){ return r.kind === WT.kind; });
-    var wait = mine.filter(function(r){ return r.status === '대기'; }).sort(function(a, b){ return String(a.started_on).localeCompare(String(b.started_on)) || (a.id - b.id); });
-    var past = mine.filter(function(r){ return r.status !== '대기'; }).sort(function(a, b){ return String(b.done_at || '').localeCompare(String(a.done_at || '')) || (b.id - a.id); });
+    var wait = wtSortRows(mine.filter(function(r){ return r.status === '대기'; }));
+    var past = wtSortRows(mine.filter(function(r){ return r.status !== '대기'; }));
+    var sm = wtSortMode(); [].forEach.call($('wtSort').querySelectorAll('button'), function(b){ b.className = b.getAttribute('data-sort') === sm ? 'on' : ''; });
     var can = wait.filter(wtCan).length;
     var gIn = {}; wait.forEach(function(r){ gIn[wtGradeOf(r)] = 1; }); WT.fgs = WT.fgs.filter(function(k){ return gIn[k]; });
     WT.fg = WT.fgs.length === 1 ? WT.fgs[0] : '';
@@ -3601,9 +3614,7 @@
       var csr = WT.cs && mine.filter(function(r){ return r.id === WT.cs; })[0]; if (csr) WT.grp = wtGrpOf(csr);   // [입학상담] 창을 연 학생은 묶음이 바뀌어도 따라간다(입테 일정을 잡으면 입학 진행중으로)
       $('wtGrp').innerHTML = WT_GRP.map(function(g){ return '<button type="button" class="' + (WT.grp === g[0] ? 'on ' : '') + 'g-' + g[0] + '" data-grp="' + g[0] + '">' + g[1] + ' <b>' + (gn[g[0]] || 0) + '</b></button>'; }).join('');
       var shown = all.filter(function(r){ return wtGrpOf(r) === WT.grp; });
-      if (WT.grp === '진행' || WT.grp === '대기') shown.sort(function(a, b){ return String(a.started_on).localeCompare(String(b.started_on)) || (a.id - b.id); });
-      else shown.sort(function(a, b){ return String(b.done_at || '').localeCompare(String(a.done_at || '')) || (b.id - a.id); });
-      if (WT.grp === '진행') shown.sort(function(a, b){ return String(a.test_at || '9').localeCompare(String(b.test_at || '9')); });
+      wtSortRows(shown);
       $('wtPast').style.display = 'none';
       var gl = (WT_GRP.filter(function(g){ return g[0] === WT.grp; })[0] || [])[1];
       box.innerHTML = shown.length ? shown.map(wtRowHtml).join('') : '<div class="mgr-empty">' + esc(gl) + (qOn ? '에 찾는 학생이 없어요.' : filt ? '에 고른 학년·학교 학생이 없어요.' : '에 학생이 없어요.') + '</div>';
