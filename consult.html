@@ -39,6 +39,8 @@
   .done p{color:var(--sub);margin:4px 0}
   .done svg{width:54px;height:54px}
   @media (max-width:420px){.row2{grid-template-columns:1fr}}
+  /* ?embed=1 — 홈페이지(oopy) 안에 넣을 때: 소개 글 숨김·바탕 투명·높이를 부모 창에 알림 */
+  body.embed{background:transparent} body.embed .wrap{padding:0 0 8px;max-width:none} body.embed .intro{display:none} body.embed .card{border:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -91,6 +93,10 @@
                  ['중학교', ['고양중', '능곡중', '도래울중', '목암중', '무원중', '백양중', '서정중', '지도중', '지축중', '행신중', '향동중', '화수중', '화정중']]];
   var GRADES = ['초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3', 'N수생'];
   function $(id){ return document.getElementById(id); }
+  var EMBED = /[?&]embed=1/.test(location.search);
+  if (EMBED) document.body.classList.add('embed');
+  function tellH(){ if (EMBED && parent !== window) parent.postMessage({ shuegukConsultH: document.documentElement.scrollHeight }, '*'); }
+  if (EMBED) { new ResizeObserver(tellH).observe(document.body); window.addEventListener('load', tellH); }
   var sel = $('school');
   SCHOOLS.forEach(function(g){
     var og = document.createElement('optgroup'); og.label = g[0];
@@ -133,7 +139,7 @@
     fetch(SB + '/rest/v1/rpc/consult_apply', {
       method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p: p })
     }).then(function(r){ return r.json().then(function(j){ return { ok: r.ok, j: j }; }); }).then(function(x){
-      if (x.ok) { $('form').hidden = true; $('done').hidden = false; window.scrollTo(0, 0); return; }
+      if (x.ok) { $('form').hidden = true; $('done').hidden = false; window.scrollTo(0, 0); tellH(); if (EMBED) parent.postMessage({ shuegukConsultDone: 1 }, '*'); return; }
       var m = (x.j && x.j.message) || '';
       throw new Error(m.indexOf('too_many') >= 0 ? '오늘은 이미 신청하셨습니다. 곧 연락드릴게요.'
         : m.indexOf('bad_phone') >= 0 ? '휴대폰 번호를 확인해 주세요.' : '신청을 보내지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
