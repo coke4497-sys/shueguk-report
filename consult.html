@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>입학 상담 신청 · 이수경 국어</title>
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Do+Hyeon&display=swap" rel="stylesheet">
+<style>
+  /* 입학 상담 신청서 — 학부모님 공개 페이지(2026-12-07 원장님 "탈리와 노션을 거칠 필요가 없어요 · 데이터를 수파베이스에 쌓으면 되니까")
+     낸 신청은 consult_apply(허브 마이그레이션 202612070001)로 대기 슈스 예비 명단에 바로 들어가고, 원장님·대표님 슈톡 업무 카드에 올라간다. */
+  :root{--bg:#E4EFEA;--ink:#2A332F;--sub:#4F5C56;--line:#DCE4DF;--lav:#EDE4F4;--lavd:#5A4A6A;--sage:#4C6E66;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Gowun Dodum",sans-serif;line-height:1.6}
+  .wrap{max-width:560px;margin:0 auto;padding:24px 16px 60px}
+  .card{background:#fff;border-radius:22px;padding:24px 22px;margin-bottom:14px}
+  .brand{font-family:"Do Hyeon";letter-spacing:.2em;font-size:12px;color:#7C8A83}
+  h1{font-family:"Gowun Batang";font-weight:700;font-size:26px;margin:4px 0 12px}
+  .intro p{margin:0 0 8px;color:var(--sub);font-size:15px}
+  .intro b{color:var(--ink)}
+  .note{background:#F4F7F5;border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--sub);margin-top:10px}
+  label.f{display:block;font-weight:700;font-size:14.5px;margin:16px 0 6px}
+  label.f i{font-style:normal;color:#B0525D;margin-left:2px}
+  label.f small{font-weight:400;color:#6A776F;margin-left:6px}
+  input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#FAFBF9;border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+  textarea{min-height:92px;resize:vertical}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:#B9A5CC;background:#fff}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .seg{display:flex;gap:8px}
+  .seg button{flex:1;font:inherit;font-size:15px;border:0;border-radius:12px;padding:11px;background:#F2F5F3;color:var(--sub);cursor:pointer}
+  .seg button.on{background:var(--lav);color:var(--lavd);font-weight:700}
+  .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+  .go{width:100%;margin-top:22px;font:inherit;font-size:17px;font-weight:700;border:0;border-radius:14px;padding:15px;background:#4a4266;color:#fff;cursor:pointer}
+  .go:disabled{background:#A8A1B8;cursor:default}
+  .msg{margin-top:12px;font-size:14px;color:#B0525D;min-height:1em}
+  .done{text-align:center;padding:36px 22px}
+  .done h2{font-family:"Gowun Batang";font-size:23px;margin:10px 0}
+  .done p{color:var(--sub);margin:4px 0}
+  .done svg{width:54px;height:54px}
+  @media (max-width:420px){.row2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card intro">
+    <div class="brand">SHUEGUK</div>
+    <h1>입학 상담 신청</h1>
+    <p>안녕하세요, <b>‘다르게 하기의 힘’ 이수경 국어</b>입니다.</p>
+    <p>이수경국어의 다르게 하기의 힘은 어떤 과정과 결과에도 포기하지 않고, 다른 방법으로 다시 한번 더 목표에 도전하는 것을 의미합니다.</p>
+    <p>중등은 120분 주 1회, 고등은 90분 주 2회 수업으로 운영합니다. 아래 신청서를 남겨 주시면 이수경 국어를 자세히 소개하는 연락을 드리겠습니다.</p>
+    <div class="note">매주 월·화요일은 휴무입니다. 수요일~일요일 오후 4시 이후에 연락드려요.</div>
+  </div>
+
+  <form class="card" id="form" autocomplete="on" novalidate>
+    <div class="row2">
+      <div><label class="f" for="name">학생 이름<i>*</i></label><input id="name" maxlength="30" placeholder="이수경"></div>
+      <div><label class="f">학생 성별</label><div class="seg" id="sex"><button type="button" data-v="남">남</button><button type="button" data-v="여">여</button></div></div>
+    </div>
+    <div class="row2">
+      <div><label class="f" for="school">학교<i>*</i></label>
+        <select id="school"><option value="">고르세요</option></select></div>
+      <div><label class="f" for="grade">지금 학년<i>*</i></label>
+        <select id="grade"><option value="">고르세요</option></select></div>
+    </div>
+    <div id="otherBox" hidden><label class="f" for="other">학교 이름</label><input id="other" maxlength="40" placeholder="예) 지도중"></div>
+    <div class="row2">
+      <div><label class="f" for="pp">학부모님 연락처<i>*</i></label><input id="pp" type="tel" inputmode="numeric" maxlength="13" placeholder="010-1234-5678"></div>
+      <div><label class="f" for="ps">학생 연락처<small>선택</small></label><input id="ps" type="tel" inputmode="numeric" maxlength="13" placeholder="010-1234-5678"></div>
+    </div>
+    <label class="f" for="when">상담 가능한 시간<i>*</i></label>
+    <textarea id="when" maxlength="300" placeholder="예) 상시 가능합니다 / 수요일 5시 이후"></textarea>
+    <label class="f" for="ask">문의하실 내용<small>선택</small></label>
+    <textarea id="ask" maxlength="1500" placeholder="궁금하신 점이나 학생의 상황을 적어 주세요."></textarea>
+    <div class="hp" aria-hidden="true"><input id="website" tabindex="-1" autocomplete="off"></div>
+    <button class="go" id="go" type="submit">상담 신청하기</button>
+    <div class="msg" id="msg"></div>
+  </form>
+
+  <div class="card done" id="done" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="#4C6E66" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>
+    <h2>상담 신청이 접수되었습니다</h2>
+    <p>남겨 주신 연락처로 곧 연락드리겠습니다.</p>
+    <p>월·화요일은 휴무라 수요일 이후에 연락드릴 수 있어요.</p>
+  </div>
+</div>
+<script>
+(function(){
+  var SB = 'https://bangdbhqpphqqdwcledg.supabase.co', KEY = 'sb_publishable_dE9d1KIbpgYaQkaS2MSrlg_-7SiRJuT';
+  var SCHOOLS = [['고등학교', ['능곡고', '도래울고', '무원고', '백양고', '서정고', '행신고', '화수고', '화정고']],
+                 ['중학교', ['고양중', '능곡중', '도래울중', '목암중', '무원중', '백양중', '서정중', '지도중', '지축중', '행신중', '향동중', '화수중', '화정중']]];
+  var GRADES = ['초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3', 'N수생'];
+  function $(id){ return document.getElementById(id); }
+  var sel = $('school');
+  SCHOOLS.forEach(function(g){
+    var og = document.createElement('optgroup'); og.label = g[0];
+    g[1].forEach(function(s){ var o = document.createElement('option'); o.value = o.textContent = s; og.appendChild(o); });
+    sel.appendChild(og);
+  });
+  var oo = document.createElement('option'); oo.value = '__other'; oo.textContent = '다른 학교 (직접 입력)'; sel.appendChild(oo);
+  GRADES.forEach(function(g){ var o = document.createElement('option'); o.value = o.textContent = g; $('grade').appendChild(o); });
+  sel.addEventListener('change', function(){ $('otherBox').hidden = sel.value !== '__other'; if (sel.value === '__other') $('other').focus(); });
+  var sex = '';
+  $('sex').addEventListener('click', function(e){
+    var b = e.target.closest('button'); if (!b) return;
+    sex = sex === b.dataset.v ? '' : b.dataset.v;
+    [].forEach.call($('sex').children, function(x){ x.classList.toggle('on', x.dataset.v === sex); });
+  });
+  function fmtPhone(v){
+    var d = v.replace(/\D/g, '').slice(0, 11);
+    if (d.length < 4) return d;
+    if (d.length < 8) return d.slice(0, 3) + '-' + d.slice(3);
+    return d.slice(0, 3) + '-' + d.slice(3, d.length - 4) + '-' + d.slice(-4);
+  }
+  ['pp', 'ps'].forEach(function(id){ $(id).addEventListener('input', function(){ this.value = fmtPhone(this.value); }); });
+  function okPhone(v){ return /^01\d{8,9}$/.test(v.replace(/\D/g, '')); }
+  function fail(t, el){ $('msg').textContent = t; if (el) el.focus(); return false; }
+  $('form').addEventListener('submit', function(e){
+    e.preventDefault();
+    var school = sel.value === '__other' ? $('other').value.trim() : sel.value;
+    var p = { name: $('name').value.trim(), sex: sex, school: school, grade: $('grade').value,
+              phone_parent: $('pp').value, phone_student: $('ps').value,
+              when: $('when').value.trim(), ask: $('ask').value.trim() };
+    if (!p.name) return fail('학생 이름을 적어 주세요.', $('name'));
+    if (!school) return fail('학교를 골라 주세요.', sel.value === '__other' ? $('other') : sel);
+    if (!p.grade) return fail('지금 학년을 골라 주세요.', $('grade'));
+    if (!okPhone(p.phone_parent)) return fail('학부모님 휴대폰 번호를 확인해 주세요.', $('pp'));
+    if (p.phone_student && !okPhone(p.phone_student)) return fail('학생 휴대폰 번호를 확인해 주세요.', $('ps'));
+    if (!p.when) return fail('상담 가능한 시간을 적어 주세요.', $('when'));
+    $('msg').textContent = '';
+    if ($('website').value) { $('form').hidden = true; $('done').hidden = false; return; }
+    var go = $('go'); go.disabled = true; go.textContent = '보내는 중…';
+    fetch(SB + '/rest/v1/rpc/consult_apply', {
+      method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p: p })
+    }).then(function(r){ return r.json().then(function(j){ return { ok: r.ok, j: j }; }); }).then(function(x){
+      if (x.ok) { $('form').hidden = true; $('done').hidden = false; window.scrollTo(0, 0); return; }
+      var m = (x.j && x.j.message) || '';
+      throw new Error(m.indexOf('too_many') >= 0 ? '오늘은 이미 신청하셨습니다. 곧 연락드릴게요.'
+        : m.indexOf('bad_phone') >= 0 ? '휴대폰 번호를 확인해 주세요.' : '신청을 보내지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+    }).catch(function(err){
+      go.disabled = false; go.textContent = '상담 신청하기';
+      fail(err && err.message && err.message.indexOf('fetch') < 0 ? err.message : '인터넷 연결을 확인하고 다시 시도해 주세요.');
+    });
+  });
+})();
+</script>
+</body>
+</html>

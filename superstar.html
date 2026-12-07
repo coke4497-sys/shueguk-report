@@ -3913,7 +3913,7 @@
    * 칸은 허브 마이그레이션 202612060001(student_waitlist.cs_* · test_* · result_note · cs_log). 적용 전 DB면 이 기능은 숨는다(WT.csCol).
    * 최종 결과는 종전 상태(입학·입테탈락 등) 그대로 — 합격이면 [등록으로 전환], 자리가 없으면 대기 그대로. */
   var WT_CS_STAGES = ['문의', '상담 예정', '상담 완료', '입테 예정', '입테 완료', '결과 안내'];
-  var WT_CS_VIA = ['전화', '카카오톡', '카카오채널', '방문', '소개', '기타'];
+  var WT_CS_VIA = ['전화', '카카오톡', '카카오채널', '방문', '소개', '상담 신청서', '기타'];
   var WT_CONSULT = [{ name: '박언호대표님', label: '박언호 대표님' }, { name: '이은지', label: '이은지 팀장님' }, { name: '남주혜', label: '남주혜 센터장님' }];   // 상담을 맡는 분 — 슈톡 계정 표시 이름
   function wtCsProbe(){
     if ((WT.rows || []).length) return Promise.resolve('cs_stage' in WT.rows[0]);
