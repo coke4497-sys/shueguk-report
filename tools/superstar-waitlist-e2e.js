@@ -498,6 +498,20 @@ function serve(){
   await pg.click('.wt-cspan .cs-steps button[data-st="상담 완료"]'); await pg.fill('.wt-cspan .c-tnote', '다시 잡기로');
   await pg.click('.wt-cspan button[data-act="cssave"]'); await pg.waitForTimeout(400);
   ok('단계 알약을 직접 누르면 그 단계로 저장', patches[patches.length - 1][1].cs_stage === '상담 완료', patches[patches.length - 1][1].cs_stage);
+  // 상태 드롭다운에서 입학 진행중 ↔ 계속 대기(2026-12-07 원장님 "입학 진행중 상태가 없어요")
+  const csRow = () => pg.evaluate(() => { const row = [...document.querySelectorAll('#wtList .wt-row')].find(e => e.querySelector('.wt-cspan')) || null; return row && row.getAttribute('data-id'); });
+  let cid = await csRow();
+  r = await pg.evaluate(id => [...document.querySelector('#wtList .wt-row[data-id="' + id + '"] select[data-act="status"]').options].map(o => o.textContent).join('/'), cid);
+  ok('상담 완료로 되돌린 줄은 계속 대기 — 상태 드롭다운 맨 위에 「입학 진행중」', /^상태 바꾸기…\/입학 진행중\/등록/.test(r), r);
+  await pg.selectOption('#wtList .wt-row[data-id="' + cid + '"] select[data-act="status"]', '진행'); await pg.waitForTimeout(400);
+  pt = patches[patches.length - 1][1];
+  r = await pg.evaluate(() => [...document.querySelectorAll('#wtGrp button')].map(b => b.textContent.replace(/\s+/g, ' ').trim() + (b.classList.contains('on') ? '*' : '')));
+  ok('「입학 진행중」을 고르면 상태 대기 · 단계 입테 예정 · 기록 한 줄 · 입학 진행중 탭으로', pt.status === '대기' && pt.cs_stage === '입테 예정' && /입학 진행중으로/.test(JSON.stringify(pt.cs_log)) && /^입학 진행중 [1-9]\d*\*$/.test(r[0]), JSON.stringify([pt.status, pt.cs_stage, r[0]]));
+  await pg.selectOption('#wtList .wt-row[data-id="' + cid + '"] select[data-act="status"]', '대기'); await pg.waitForTimeout(400);
+  pt = patches[patches.length - 1][1];
+  ok('「계속 대기」를 고르면 단계를 상담 완료로 돌리고 계속 대기 탭으로', pt.status === '대기' && pt.cs_stage === '상담 완료', JSON.stringify([pt.status, pt.cs_stage]));
+  await pg.click('#wtGrp button[data-grp="대기"]').catch(() => {});
+  if (!(await pg.$('#wtList .wt-cspan'))) await openCs(await pg.evaluate(id => document.querySelector('#wtList .wt-row[data-id="' + id + '"] .wt-l1 b').textContent, cid));
   // 상담 방식·테스트 장소 (2026-12-07 원장님 — 일정은 대기 슈스에서 잡는다)
   await pg.click('.wt-cspan .cs-mode button[data-mode="전화"]'); await pg.selectOption('.wt-cspan .c-tloc', '화정센터'); await pg.selectOption('.wt-cspan .c-tby', 'u-park');
   const nn = notes.length; await pg.click('.wt-cspan button[data-act="cssave"]');
