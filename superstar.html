@@ -358,6 +358,12 @@
   .wt-kinds button small{font-weight:400;font-size:13px;color:#54655c;}
   .wt-kinds button.on{background:#e6e2f2;color:#4a4266;box-shadow:inset 0 0 0 1.5px #b9b0d6;}
   .wt-kinds button.on small{color:#6a6286;}
+  .wt-modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#fff;border-radius:16px;padding:6px;margin:0 0 14px;}
+  .wt-modes button{border:0;background:transparent;border-radius:12px;padding:12px 10px;font:inherit;font-size:15px;font-weight:700;color:#54655c;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;word-break:keep-all;}
+  .wt-modes button svg{width:18px;height:18px;flex:none;}
+  .wt-modes button.on{background:#4a4266;color:#fff;}
+  #tab-wait.m-list #wtFormCard{display:none !important;}
+  #tab-wait.m-add #wtStatCard,#tab-wait.m-add #wtListCard{display:none !important;}
   .wt-card{background:#fff;border:0;border-radius:24px;padding:24px;margin-bottom:14px;display:flex;flex-direction:column;gap:14px;}
   /* 1b 현황 */
   .wt-stat{gap:18px;}
@@ -733,6 +739,11 @@
     <div class="wt-kinds" id="wtKinds">
       <button type="button" data-kind="예비" class="on">예비 슈스 대기 명단<small>아직 등록 전인 학생</small></button>
       <button type="button" data-kind="재원">재원 슈스 반 이동 대기 명단<small>다른 반으로 옮기고 싶은 학생</small></button>
+    </div>
+    <!-- 2026-12-07 원장님 "예비 슈스 대기 버튼을 누르면 대기 등록, 대기 리스트 확인 버튼으로 메뉴 이동" — 등록 폼과 현황·명단을 한 화면에 함께 펼치지 않는다 -->
+    <div class="wt-modes" id="wtModes" role="tablist">
+      <button type="button" data-wmode="list" id="wtModeList"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M7 5h10M7 10h10M7 15h10M3.5 5h.01M3.5 10h.01M3.5 15h.01"/></svg><span>대기 리스트 확인</span></button>
+      <button type="button" data-wmode="add" id="wtModeAdd"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M10 4v12M4 10h12"/></svg><span>예비 슈스 대기 등록</span></button>
     </div>
 
     <!-- 1b 대기 현황 (2026-10-29 원장님 "대기생도 이런 그래프를" + 디자인 묶음 1b: 학년 막대 + 고른 학년의 학교별 인원. 막대·학교 줄을 누르면 아래 명단이 그 학년·학교로 걸러진다) -->
@@ -3386,6 +3397,8 @@
     $('wt-start').value = todayYmdKST();
     giverName().then(function(n){ if (n && !$('wt-who').value) $('wt-who').value = n; });
     $('wtKinds').addEventListener('click', function(e){ var b = e.target.closest('button[data-kind]'); if (!b) return; wtSetKind(b.getAttribute('data-kind')); });
+    $('wtModes').addEventListener('click', function(e){ var b = e.target.closest('button[data-wmode]'); if (!b) return; wtSetMode(b.getAttribute('data-wmode')); window.scrollTo({ top: $('wtModes').getBoundingClientRect().top + window.scrollY - 12, behavior: 'smooth' }); });
+    wtSetMode((function(){ try { return sessionStorage.getItem('wt_mode'); } catch (e){ return ''; } })() || 'list');
     $('wtBook').addEventListener('click', function(e){ var b = e.target.closest('button[data-book]'); if (!b) return; WT.book = b.getAttribute('data-book'); wtFillClassSel($('wt-class'), WT.book, ''); wtCapAuto(); wtBookPaint(); });
     $('wt-class').addEventListener('change', wtCapAuto);
     $('wt-cap').addEventListener('input', function(){ WT.capTouched = true; });
@@ -3414,6 +3427,12 @@
     wtLoad();
   }
   function wtBookPaint(){ Array.prototype.forEach.call($('wtBook').querySelectorAll('button'), function(b){ b.classList.toggle('on', b.getAttribute('data-book') === WT.book); }); }
+  function wtSetMode(m){
+    WT.mode = m === 'add' ? 'add' : 'list';
+    try { sessionStorage.setItem('wt_mode', WT.mode); } catch (e){}
+    var t = $('tab-wait'); t.classList.toggle('m-add', WT.mode === 'add'); t.classList.toggle('m-list', WT.mode === 'list');
+    Array.prototype.forEach.call($('wtModes').querySelectorAll('button'), function(b){ var on = b.getAttribute('data-wmode') === WT.mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+  }
   function wtSetKind(k){
     WT.kind = k; WT.editing = null; WT.cs = null; WT.fst = ''; WT.fg = ''; WT.fs = ''; WT.sg = ''; WT.fgs = [];
     Array.prototype.forEach.call($('wtKinds').querySelectorAll('button'), function(b){ b.classList.toggle('on', b.getAttribute('data-kind') === k); });
@@ -3427,6 +3446,8 @@
     $('wtClassLabel').firstChild.textContent = pre ? '희망 반 ' : '이동 희망 반 ';
     $('wtListTitle').textContent = pre ? '예비 슈스 대기 명단' : '재원 슈스 반 이동 대기 명단';
     $('wtLegend').style.display = '';
+    $('wtModeAdd').querySelector('span').textContent = pre ? '예비 슈스 대기 등록' : '반 이동 대기 등록';
+    wtSetMode(WT.mode || (function(){ try { return sessionStorage.getItem('wt_mode'); } catch (e){ return ''; } })() || 'list');
     if (WT.inited){ $('wt-year').value = pre ? wtDefaultYear() : wtNowYear(); wtGradeOpts(); }
     wtRender();
   }
@@ -3491,7 +3512,7 @@
         wtRender();
         return wtCsProbe().then(function(on){ var was = WT.csCol; WT.csCol = on; $('wtViaRow').style.display = WT.kind === '예비' && on ? 'flex' : 'none'; if (on && !was) wtRender(); if (on) wtCsMembers();
           var ck = /[?&]cs=(\d+)/.exec(location.search);   // 신입 슈스 입학 화면의 [대기 슈스에서 고치기] — superstar.html?cs=번호#wait
-          if (ck && on && !WT.csKick){ WT.csKick = true; if (WT.rows.some(function(x){ return x.id === +ck[1] && x.kind === '예비'; })) wtCsOpen(+ck[1]); } });
+          if (ck && on && !WT.csKick){ WT.csKick = true; wtSetMode('list'); if (WT.rows.some(function(x){ return x.id === +ck[1] && x.kind === '예비'; })) wtCsOpen(+ck[1]); } });
       })
       .catch(function(e){
         if (WT_ERR_MISSING.test(String(e && e.message))){ WT.missing = true; WT.rows = []; }
