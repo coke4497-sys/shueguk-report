@@ -3702,7 +3702,7 @@
   var WT_GRP = [['진행', '입학 진행중'], ['대기', '계속 대기'], ['등록', '등록'], ['불합격', '불합격'], ['의사없음', '입학 의사 없음'], ['블랙', '블랙']];
   var WT_ST_NAME = { '대기': '계속 대기', '입학': '등록', '완료': '등록', '입테탈락': '불합격', '의사없음': '입학 의사 없음', '회신없음': '입학 의사 없음', '취소': '대기 취소', '블랙': '블랙' };
   function wtGrpOf(r){
-    if (r.status === '대기') return r.test_at || ['입테 예정', '입테 완료', '결과 안내'].indexOf(r.cs_stage) >= 0 ? '진행' : '대기';
+    if (r.status === '대기') return WT_CS_GO.indexOf(r.cs_stage) >= 0 ? '진행' : '대기';
     if (r.status === '입학' || r.status === '완료') return '등록';
     if (r.status === '입테탈락') return '불합격';
     if (r.status === '블랙') return '블랙';
@@ -3710,12 +3710,30 @@
   }
   var WT_ST_CLS = { '입학': 'done', '완료': 'done', '입테탈락': 'cx', '취소': 'cx', '블랙': 'blk', '회신없음': 'mute', '의사없음': 'mute' };
   function wtStLabel(r, st){ return r.kind === '재원' ? (st === '완료' ? '이동 완료' : st) : (WT_ST_NAME[st] || st); }
+  // 입학 진행중 = 상태는 '대기' 그대로, 입학상담 단계가 입테 예정·입테 완료·결과 안내(2026-12-07 원장님 "입학 진행중 상태가 없어요" — 드롭다운에서도 고른다)
+  var WT_CS_GO = ['입테 예정', '입테 완료', '결과 안내'];
   function wtStSelHtml(r){
-    var cur = r.status, opts = WT_STATUS.filter(function(s){ return s !== cur && (s !== '대기' || cur !== '대기'); });
-    return '<select class="wt-stsel" data-act="status" title="상태 바꾸기"><option value="">상태 바꾸기…</option>' + opts.map(function(s){ return '<option value="' + s + '">' + (r.kind === '예비' ? WT_ST_NAME[s] : (s === '대기' ? '다시 대기로' : s)) + '</option>'; }).join('') + '</select>';
+    var head = '<select class="wt-stsel" data-act="status" title="상태 바꾸기"><option value="">상태 바꾸기…</option>';
+    if (r.kind === '예비'){
+      var g = wtGrpOf(r), opts = [['진행', '입학 진행중'], ['대기', '계속 대기']].concat(WT_STATUS.filter(function(s){ return s !== '대기'; }).map(function(s){ return [s, WT_ST_NAME[s]]; }))
+        .filter(function(o){ return o[0] === '진행' ? WT.csCol && g !== '진행' : o[0] === '대기' ? o[0] !== g : o[0] !== r.status; });
+      return head + opts.map(function(o){ return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select>';
+    }
+    var cur = r.status, ro = WT_STATUS.filter(function(s){ return s !== cur && (s !== '대기' || cur !== '대기'); });
+    return head + ro.map(function(s){ return '<option value="' + s + '">' + (s === '대기' ? '다시 대기로' : s) + '</option>'; }).join('') + '</select>';
   }
   function wtErrMsg(e){ var m = String(e && e.message || e); return /23514|check constraint|status_check/.test(m) ? '이 상태는 아직 쓸 수 없어요. 허브 마이그레이션 202610300001을 적용해 주세요.' : '저장하지 못했어요: ' + m; }
   function wtSetStatus(r, st){
+    if (r.kind === '예비' && (st === '진행' || (st === '대기' && r.status === '대기'))){
+      // 입학 진행중 ↔ 계속 대기 — 상태는 '대기'로 두고 입학상담 단계만 옮긴다(입테 일정·점수는 지우지 않음)
+      if (!WT.csCol){ alert('입학상담 칸이 없는 데이터베이스라 입학 진행중을 쓸 수 없어요.'); wtRender(); return; }
+      var go = st === '진행', stage = go ? (WT_CS_GO.indexOf(r.cs_stage) >= 0 ? r.cs_stage : '입테 예정') : (r.cs_note ? '상담 완료' : r.cs_at ? '상담 예정' : r.cs_stage ? '문의' : '');
+      var p = { status: '대기', cs_stage: stage, done_by_name: '', done_note: '', updated_by_name: wtWho(),
+        cs_log: (r.cs_log || []).concat([{ at: new Date().toISOString(), by: wtWho(), what: go ? '입학 진행중으로' : '계속 대기로' }]).slice(-50) };
+      wtPatch(r.id, p).then(function(){ WT.grp = go ? '진행' : '대기'; try { if (window.shuegukActivity) shuegukActivity('대기 슈스', go ? '입학 진행중' : '계속 대기', r.name + (r.school ? ' (' + r.school + ')' : ''), '', false); } catch (e) {} wtRender(); })
+        .catch(function(e){ alert(wtErrMsg(e)); wtRender(); });
+      return;
+    }
     if (!st || st === r.status){ wtRender(); return; }
     var note = '';
     if (st !== '대기'){
