@@ -96,7 +96,9 @@ function serve(){
 
   // ① 첫 화면 메뉴 → 대기 슈스
   let r = await pg.evaluate(() => [...document.querySelectorAll('#menuGrid .mcard .mt')].map(e => e.textContent));
-  ok('첫 화면 메뉴 5개 — 다섯째가 대기 슈스', r.length === 5 && r[4] === '대기 슈스', r.join(','));
+  ok('첫 화면 메뉴 순서 — 대기·신입 / 아웃·별 더하기 / 슈스 링크(한 단)', r.join(',') === '대기 슈스,신입 슈스,아웃 슈스,별 더하기,슈스 링크', r.join(','));
+  r = await pg.evaluate(() => { const c = document.getElementById('statCard'), b = c.querySelector('.stat-body'); const closed = getComputedStyle(b).display === 'none'; document.getElementById('statToggle').click(); return { closed, open: getComputedStyle(b).display !== 'none', wide: getComputedStyle(document.querySelector('#menuGrid .mcard[data-tab=link]')).gridColumnStart }; });
+  ok('슈스 현황은 접혀 있다가 누르면 펼침 · 슈스 링크 한 단', r.closed && r.open && r.wide !== 'auto', JSON.stringify(r));
   await pg.click('#menuGrid .mcard[data-tab="wait"]');
   await pg.waitForFunction(() => document.querySelectorAll('#wtList .wt-row').length >= 2, null, { timeout: 8000 });
   r = await pg.evaluate(() => ({ hash: location.hash, on: document.querySelector('#wtKinds button.on').textContent, title: document.getElementById('wtListTitle').textContent, tab: document.getElementById('tabWaitBtn').classList.contains('on'),
