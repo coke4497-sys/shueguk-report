@@ -493,6 +493,9 @@
   .wt-cspan .cs-steps button{border:0;border-radius:999px;background:#f3f5f1;color:#54655c;font:inherit;font-size:13px;padding:6px 12px;cursor:pointer;}
   .wt-cspan .cs-steps button.on{background:#4a4266;color:#fff;font-weight:700;}
   .wt-cspan .cs-steps .ar{align-self:center;color:#b3bdb7;font-size:12px;}
+  .wt-cspan .cs-mode{display:flex;gap:6px;margin:4px 0 2px;}
+  .wt-cspan .cs-mode button{border:0;border-radius:999px;background:#f3f5f1;color:#54655c;font:inherit;font-size:13px;padding:6px 16px;cursor:pointer;}
+  .wt-cspan .cs-mode button.on{background:#e6e2f2;color:#4a4266;font-weight:700;}
   .wt-cspan input[type=datetime-local],.wt-cspan input[type=text]{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:14px;background:#fafbfa;color:var(--ink);}
   .wt-cspan .cs-dm{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:13px;color:#4a4266;background:#f3f1f8;border-radius:10px;padding:9px 12px;}
   .wt-cspan .cs-dm input{width:auto;margin:0;}
@@ -3471,7 +3474,9 @@
         WT.missing = false; WT.rows = r[2] || [];
         wtFillClassSel($('wt-class'), WT.book, $('wt-class').value); wtBookPaint();
         wtRender();
-        return wtCsProbe().then(function(on){ var was = WT.csCol; WT.csCol = on; $('wtViaRow').style.display = WT.kind === '예비' && on ? 'flex' : 'none'; if (on && !was) wtRender(); if (on) wtCsMembers(); });
+        return wtCsProbe().then(function(on){ var was = WT.csCol; WT.csCol = on; $('wtViaRow').style.display = WT.kind === '예비' && on ? 'flex' : 'none'; if (on && !was) wtRender(); if (on) wtCsMembers();
+          var ck = /[?&]cs=(\d+)/.exec(location.search);   // 신입 슈스 입학 화면의 [대기 슈스에서 고치기] — superstar.html?cs=번호#wait
+          if (ck && on && !WT.csKick){ WT.csKick = true; if (WT.rows.some(function(x){ return x.id === +ck[1] && x.kind === '예비'; })) wtCsOpen(+ck[1]); } });
       })
       .catch(function(e){
         if (WT_ERR_MISSING.test(String(e && e.message))){ WT.missing = true; WT.rows = []; }
@@ -3798,6 +3803,7 @@
     if (act === 'edit'){ WT.editing = WT.editing === id ? null : id; wtRender(); return; }
     if (act === 'cs'){ WT.cs = WT.cs === id ? null : id; wtRender(); return; }
     if (act === 'csstep'){ var box = b.parentNode; Array.prototype.forEach.call(box.querySelectorAll('button[data-st]'), function(x){ x.classList.toggle('on', x === b); }); box.setAttribute('data-touched', '1'); return; }
+    if (act === 'csmode'){ var mb = b.parentNode, was = b.classList.contains('on'); Array.prototype.forEach.call(mb.querySelectorAll('button'), function(x){ x.classList.remove('on'); }); if (!was) b.classList.add('on'); return; }
     if (act === 'cssave'){ wtCsSave(r, row); return; }
     if (act === 'del'){ wtDelete(r); return; }
     if (act === 'conv'){ wtConvert(r); return; }
@@ -3935,6 +3941,7 @@
     if (curName && !ms.some(function(m){ return m.user_id === curId; })) h += '<option value="' + esc(curId || '') + '" data-n="' + esc(curName) + '" selected>' + esc(wtConsultLabel(curName)) + (curId ? '' : ' (기록만)') + '</option>';
     return h;
   }
+  var WT_TEST_LOCS = ['본원', '화정센터', '민초센터', '정리정독', '도래울센터'];   // 입학테스트 장소 (허브 admission.html TEST_LOCS 와 같은 목록)
   function wtCsHtml(r){
     var st = r.cs_stage || '';
     var steps = WT_CS_STAGES.map(function(k, i){ return (i ? '<span class="ar">›</span>' : '') + '<button type="button" data-act="csstep" data-st="' + k + '"' + (k === st ? ' class="on"' : '') + '>' + k + '</button>'; }).join('');
@@ -3947,10 +3954,12 @@
       '<p class="cs-sub">1 상담</p>' +
       '<div class="row2"><div><label>상담 맡은 분</label><select class="c-by">' + wtCsByOpts(r.cs_by, r.cs_by_name) + '</select></div>' +
       '<div><label>상담 일시</label><input type="datetime-local" class="c-at" value="' + esc(wtKst(r.cs_at)) + '" /></div></div>' +
+      ('cs_mode' in r ? '<label>상담 방식</label><div class="cs-mode">' + ['대면', '전화'].map(function(v){ return '<button type="button" data-act="csmode" data-mode="' + v + '"' + (r.cs_mode === v ? ' class="on"' : '') + '>' + v + '</button>'; }).join('') + '</div>' : '') +
       '<label>상담 내용 <span class="help">(성적·고민·희망 요일 등)</span></label><textarea class="c-note" maxlength="2000">' + esc(r.cs_note || '') + '</textarea>' +
       '<p class="cs-sub">2 입학테스트</p>' +
       '<div class="row2"><div><label>테스트 맡은 분</label><select class="c-tby">' + wtCsByOpts(r.test_by, r.test_by_name) + '</select></div>' +
       '<div><label>테스트 일시</label><input type="datetime-local" class="c-tat" value="' + esc(wtKst(r.test_at)) + '" /></div></div>' +
+      ('test_loc' in r ? '<label>테스트 장소</label><select class="c-tloc"><option value="">미정</option>' + WT_TEST_LOCS.concat(r.test_loc && WT_TEST_LOCS.indexOf(r.test_loc) < 0 ? [r.test_loc] : []).map(function(v){ return '<option' + (v === r.test_loc ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select>' : '') +
       '<div class="row2"><div><label>점수</label><input type="text" class="c-score" maxlength="30" placeholder="예) 78점" value="' + esc(r.test_score || '') + '" /></div>' +
       '<div><label>결과</label><select class="c-tres"><option value="">아직</option>' + ['합격', '보류', '탈락'].map(function(v){ return '<option' + (v === r.test_result ? ' selected' : '') + '>' + v + '</option>'; }).join('') + '</select></div></div>' +
       '<label>테스트 메모</label><textarea class="c-tnote" maxlength="1000">' + esc(r.test_note || '') + '</textarea>' +
@@ -3977,6 +3986,9 @@
     var p = { cs_via: ed.querySelector('.c-via').value, cs_by: by.id, cs_by_name: by.name, cs_at: wtFromLocal(ed.querySelector('.c-at').value), cs_note: ed.querySelector('.c-note').value.trim(),
       test_by: tby.id, test_by_name: tby.name, test_at: wtFromLocal(ed.querySelector('.c-tat').value), test_score: ed.querySelector('.c-score').value.trim(),
       test_result: ed.querySelector('.c-tres').value, test_note: ed.querySelector('.c-tnote').value.trim(), result_note: ed.querySelector('.c-rnote').value.trim() };
+    var mOn = ed.querySelector('.cs-mode button.on'), tl = ed.querySelector('.c-tloc');
+    if (ed.querySelector('.cs-mode')) p.cs_mode = mOn ? mOn.getAttribute('data-mode') : '';
+    if (tl) p.test_loc = tl.value;
     if (ed.querySelector('.c-at').value && !p.cs_at){ say('상담 일시를 확인해 주세요.', 'err'); return; }
     if (ed.querySelector('.c-tat').value && !p.test_at){ say('테스트 일시를 확인해 주세요.', 'err'); return; }
     var steps = ed.querySelector('.cs-steps'), picked = steps.querySelector('button.on');
@@ -3988,10 +4000,11 @@
     if (!same(p.cs_stage, r.cs_stage)) ch.push(p.cs_stage);
     if (!same(p.cs_via, r.cs_via)) ch.push('문의 경로 ' + (p.cs_via || '없음'));
     var csMove = !sameT(p.cs_at, r.cs_at) || !same(p.cs_by, r.cs_by) || !same(p.cs_by_name, r.cs_by_name);
-    var tMove = !sameT(p.test_at, r.test_at) || !same(p.test_by, r.test_by) || !same(p.test_by_name, r.test_by_name);
+    var tMove = !sameT(p.test_at, r.test_at) || !same(p.test_by, r.test_by) || !same(p.test_by_name, r.test_by_name) || ('test_loc' in p && !same(p.test_loc, r.test_loc));
+    if ('cs_mode' in p && !same(p.cs_mode, r.cs_mode)) ch.push('상담 방식 ' + (p.cs_mode || '미정'));
     if (csMove) ch.push('상담 ' + ([wtDtLabel(p.cs_at), wtConsultLabel(p.cs_by_name)].filter(Boolean).join(' ') || '일정 지움'));
     if (!same(p.cs_note, r.cs_note)) ch.push('상담 내용');
-    if (tMove) ch.push('입학테스트 ' + ([wtDtLabel(p.test_at), wtConsultLabel(p.test_by_name)].filter(Boolean).join(' ') || '일정 지움'));
+    if (tMove) ch.push('입학테스트 ' + ([wtDtLabel(p.test_at), p.test_loc, wtConsultLabel(p.test_by_name)].filter(Boolean).join(' ') || '일정 지움'));
     if (!same(p.test_score, r.test_score) || !same(p.test_result, r.test_result)) ch.push('테스트 결과 ' + ([p.test_score, p.test_result].filter(Boolean).join(' ') || '지움'));
     if (!same(p.test_note, r.test_note)) ch.push('테스트 메모');
     if (!same(p.result_note, r.result_note)) ch.push('결과 안내');
@@ -4025,7 +4038,7 @@
     var sent = [], self = [], fail = [];
     return jobs.reduce(function(pr, j){
       return pr.then(function(){
-        var lines = ['[입학상담] ' + r.name + ' ' + j.kind + ' ' + wtDtLabel(j.at),
+        var lines = ['[입학상담] ' + r.name + ' ' + j.kind + ' ' + wtDtLabel(j.at) + (j.kind === '입학테스트' && r.test_loc ? ' · ' + r.test_loc : '') + (j.kind === '상담' && r.cs_mode ? ' · ' + r.cs_mode : ''),
           '학생: ' + [r.year, r.grade, r.school].filter(Boolean).join(' '),
           r.phone_parent ? '학부모님: ' + wtPhone(r.phone_parent) : '', r.cs_via ? '문의 경로: ' + r.cs_via : '',
           j.kind === '상담' && r.memo ? '메모: ' + r.memo : '', j.kind === '입학테스트' && r.cs_note ? '상담 내용: ' + r.cs_note : '',

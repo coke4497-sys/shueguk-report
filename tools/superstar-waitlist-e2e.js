@@ -66,7 +66,7 @@ function serve(){
     }
     if (/\/rest\/v1\/student_waitlist/.test(u)){
       if (wlMissing) return j({ code: 'PGRST205', message: "Could not find the table 'public.student_waitlist' in the schema cache" }, 404);
-      if (m === 'POST'){ const b = JSON.parse(rt.request().postData()); posts.push(b); const row = Object.assign({ id: nextId++, status: '대기', done_at: null, done_by_name: '', done_note: '', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), updated_by_name: '' }, b); WL.push(row); return j([row], 201); }
+      if (m === 'POST'){ const b = JSON.parse(rt.request().postData()); posts.push(b); const row = Object.assign({ id: nextId++, status: '대기', done_at: null, done_by_name: '', done_note: '', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), updated_by_name: '', cs_mode: '', test_loc: '' }, b); WL.push(row); return j([row], 201); }
       if (m === 'PATCH'){ const id = +(/id=eq\.(\d+)/.exec(u) || [])[1], b = JSON.parse(rt.request().postData()); patches.push([id, b]); const r = WL.find(x => x.id === id); if (!r) return j([]);
         if (b.status && b.status !== r.status){ if (b.status === '대기'){ b.done_at = null; b.done_by_name = ''; b.done_note = ''; } else b.done_at = new Date().toISOString(); }   // 트리거 흉내
         Object.assign(r, b, { updated_at: new Date().toISOString() }); return j([r]); }
@@ -434,7 +434,7 @@ function serve(){
   r = await pg.evaluate(() => ({ btn: document.querySelectorAll('#wtList button[data-act="cs"]').length, via: document.getElementById('wtViaRow').style.display }));
   ok('마이그레이션 전(cs_* 칸 없음)에는 [입학상담]·문의 경로가 숨음', r.btn === 0 && r.via === 'none', JSON.stringify(r));
   const tmr = new Date(Date.parse(today + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
-  const CS0 = { cs_stage: '', cs_via: '', cs_by: null, cs_by_name: '', cs_at: null, cs_note: '', test_by: null, test_by_name: '', test_at: null, test_score: '', test_result: '', test_note: '', result_note: '', cs_log: [] };
+  const CS0 = { cs_stage: '', cs_via: '', cs_by: null, cs_by_name: '', cs_at: null, cs_note: '', test_by: null, test_by_name: '', test_at: null, test_score: '', test_result: '', test_note: '', result_note: '', cs_log: [], cs_mode: '', test_loc: '' };
   WL.forEach(x => Object.assign(x, JSON.parse(JSON.stringify(CS0)), x.id === 11 ? { cs_stage: '상담 예정', cs_via: '카카오톡', cs_by: 'u-ej', cs_by_name: '이은지', cs_at: tmr + 'T07:00:00Z' } : {}));
   await pg.click('#wtListCard .wt-head .bt .wt-pill:last-child');
   await pg.waitForFunction(() => document.querySelectorAll('#wtList button[data-act="cs"]').length >= 1, null, { timeout: 6000 });
@@ -487,6 +487,12 @@ function serve(){
   await pg.click('.wt-cspan .cs-steps button[data-st="상담 완료"]'); await pg.fill('.wt-cspan .c-tnote', '다시 잡기로');
   await pg.click('.wt-cspan button[data-act="cssave"]'); await pg.waitForTimeout(400);
   ok('단계 알약을 직접 누르면 그 단계로 저장', patches[patches.length - 1][1].cs_stage === '상담 완료', patches[patches.length - 1][1].cs_stage);
+  // 상담 방식·테스트 장소 (2026-12-07 원장님 — 일정은 대기 슈스에서 잡는다)
+  await pg.click('.wt-cspan .cs-mode button[data-mode="전화"]'); await pg.selectOption('.wt-cspan .c-tloc', '화정센터'); await pg.selectOption('.wt-cspan .c-tby', 'u-park');
+  const nn = notes.length; await pg.click('.wt-cspan button[data-act="cssave"]');
+  await pg.waitForFunction(() => /저장했습니다/.test((document.querySelector('.wt-cspan .c-st') || {}).textContent || ''), null, { timeout: 5000 });
+  pt = patches[patches.length - 1][1];
+  ok('상담 방식 전화 · 테스트 장소 화정센터 저장 · DM 첫 줄에 장소', pt.cs_mode === '전화' && pt.test_loc === '화정센터' && notes.length === nn + 1 && /입학테스트 .* · 화정센터\n/.test(notes[notes.length - 1].p_text) && /상담 방식 전화/.test(pt.cs_log[pt.cs_log.length - 1].what), JSON.stringify([pt.cs_mode, pt.test_loc, (notes[notes.length - 1] || {}).p_text]));
   // 탈락 → 상태 입테탈락
   dialogs = [];
   await pg.fill('.wt-cspan .c-score', '41점'); await pg.selectOption('.wt-cspan .c-tres', '탈락');
