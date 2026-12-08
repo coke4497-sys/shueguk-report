@@ -354,14 +354,17 @@
   .wt-grp button.g-진행:not(.on){background:#e6e2f2;color:#4a4266;}
   .wt-grp button.g-블랙:not(.on){color:#333;}
   .wt-kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px;}
-  .wt-kinds button{border:0;background:#fff;border-radius:16px;padding:14px 16px;text-align:left;font:inherit;font-size:15px;font-weight:700;color:#2b3a33;cursor:pointer;word-break:keep-all;display:flex;flex-direction:column;gap:2px;}
-  .wt-kinds button small{font-weight:400;font-size:13px;color:#54655c;}
-  .wt-kinds button.on{background:#e6e2f2;color:#4a4266;box-shadow:inset 0 0 0 1.5px #b9b0d6;}
-  .wt-kinds button.on small{color:#6a6286;}
-  .wt-modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#fff;border-radius:16px;padding:6px;margin:0 0 14px;}
-  .wt-modes button{border:0;background:transparent;border-radius:12px;padding:12px 10px;font:inherit;font-size:15px;font-weight:700;color:#54655c;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;word-break:keep-all;}
-  .wt-modes button svg{width:18px;height:18px;flex:none;}
-  .wt-modes button.on{background:#4a4266;color:#fff;}
+  .wt-kinds .wk{background:#fff;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;}
+  .wt-kinds .wk.on{box-shadow:inset 0 0 0 1.5px #b9b0d6;}
+  .wt-kinds .wk p{margin:0;font-size:15px;font-weight:700;color:#2b3a33;word-break:keep-all;display:flex;flex-direction:column;gap:2px;}
+  .wt-kinds .wk p small{font-weight:400;font-size:13px;color:#54655c;}
+  .wt-kinds .wk-b{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .wt-kinds .wk-b button{border:0;background:#f1f4f1;border-radius:12px;padding:11px 8px;font:inherit;font-size:14px;font-weight:700;color:#4b6157;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;word-break:keep-all;}
+  .wt-kinds .wk-b button svg{width:17px;height:17px;flex:none;}
+  .wt-kinds .wk-b button.on{background:#4a4266;color:#fff;}
+  .wt-pick{background:#fff;border-radius:16px;padding:18px;text-align:center;color:#54655c;font-size:14px;margin:0 0 14px;}
+  #tab-wait:not(.m-none) .wt-pick{display:none;}
+  #tab-wait.m-none #wtFormCard,#tab-wait.m-none #wtStatCard,#tab-wait.m-none #wtListCard{display:none !important;}
   #tab-wait.m-list #wtFormCard{display:none !important;}
   #tab-wait.m-add #wtStatCard,#tab-wait.m-add #wtListCard{display:none !important;}
   .wt-card{background:#fff;border:0;border-radius:24px;padding:24px;margin-bottom:14px;display:flex;flex-direction:column;gap:14px;}
@@ -482,7 +485,12 @@
   .wt-info a{color:#2b3a33;text-decoration:none;}
   .wt-l2 .wt-cls{display:inline;padding:0;background:transparent;color:#2b3a33;font-weight:400;} .wt-l2 .wt-free{color:#2f6b55;font-weight:700;}
   .wt-days{font-size:12px;padding:3px 9px;border-radius:999px;white-space:nowrap;background:#eef2ef;color:#4b6157;}
-  .wt-days.long{background:#f6dcd6;color:#8a3f35;}   /* 1년(365일) 넘은 대기 */
+  .wt-days.long{background:#f6dcd6;color:#8a3f35;}
+  /* 통화 표시(2026-12-08 원장님 "이미 통화한 계속 대기자와 한번도 연락하지 않은 신규 대기자가 구분되지 않아요") */
+  .wt-call{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;}
+  .wt-call.new{background:#f6dcd6;color:#8a3f35;} .wt-call.ok{background:#dcefe2;color:#2f6b55;}
+  .wt-sec{display:flex;align-items:baseline;gap:8px;margin:16px 2px 8px;font-family:"Do Hyeon",sans-serif;font-size:18px;color:#2b3a33;}
+  .wt-sec:first-child{margin-top:4px;} .wt-sec small{font-family:"Gowun Dodum",sans-serif;font-size:12.5px;color:#5c6a64;}   /* 1년(365일) 넘은 대기 */
   .wt-memo{margin-left:38px;align-self:flex-start;font-size:13px;color:#6b5a2a;background:#f7f1dc;border-radius:8px;padding:4px 10px;white-space:pre-wrap;display:block;}
   .wt-acts{display:flex;justify-content:flex-end;gap:6px;border-top:1px dashed #e3e8e4;padding-top:10px;flex-wrap:wrap;}
   .wt-acts button{display:inline-flex;align-items:center;gap:5px;border:1px solid #dfe5e1;background:#fff;color:#2b3a33;font:inherit;font-size:13px;padding:7px 12px;border-radius:10px;cursor:pointer;white-space:nowrap;}
@@ -736,15 +744,14 @@
 
   <!-- ════════ 대기 슈스 (2026-10-29 원장님 — 예비 슈스 대기 명단 · 재원 슈스 반 이동 대기 명단, 허브 마이그레이션 202610290001) ════════ -->
   <div id="tab-wait" style="display:none;">
+    <!-- 2026-12-08 원장님 "버튼1, 2 차이가 없고 버튼을 누르면 명단이 펼쳐지도록" — 명단 종류 카드와 리스트/등록 버튼을 한 묶음으로: 카드마다 [명단 보기][등록] 두 버튼, 처음엔 아무것도 펼치지 않는다 -->
     <div class="wt-kinds" id="wtKinds">
-      <button type="button" data-kind="예비" class="on">예비 슈스 대기 명단<small>아직 등록 전인 학생</small></button>
-      <button type="button" data-kind="재원">재원 슈스 반 이동 대기 명단<small>다른 반으로 옮기고 싶은 학생</small></button>
+      <div class="wk" data-k="예비"><p>예비 슈스 대기<small>아직 등록 전인 학생</small></p>
+        <div class="wk-b"><button type="button" data-kind="예비" data-wmode="list"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M7 5h10M7 10h10M7 15h10M3.5 5h.01M3.5 10h.01M3.5 15h.01"/></svg><span>명단 보기</span></button><button type="button" data-kind="예비" data-wmode="add"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M10 4v12M4 10h12"/></svg><span>대기 등록</span></button></div></div>
+      <div class="wk" data-k="재원"><p>재원 슈스 반 이동 대기<small>다른 반으로 옮기고 싶은 학생</small></p>
+        <div class="wk-b"><button type="button" data-kind="재원" data-wmode="list"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M7 5h10M7 10h10M7 15h10M3.5 5h.01M3.5 10h.01M3.5 15h.01"/></svg><span>명단 보기</span></button><button type="button" data-kind="재원" data-wmode="add"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M10 4v12M4 10h12"/></svg><span>대기 등록</span></button></div></div>
     </div>
-    <!-- 2026-12-07 원장님 "예비 슈스 대기 버튼을 누르면 대기 등록, 대기 리스트 확인 버튼으로 메뉴 이동" — 등록 폼과 현황·명단을 한 화면에 함께 펼치지 않는다 -->
-    <div class="wt-modes" id="wtModes" role="tablist">
-      <button type="button" data-wmode="list" id="wtModeList"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M7 5h10M7 10h10M7 15h10M3.5 5h.01M3.5 10h.01M3.5 15h.01"/></svg><span>대기 리스트 확인</span></button>
-      <button type="button" data-wmode="add" id="wtModeAdd"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M10 4v12M4 10h12"/></svg><span>예비 슈스 대기 등록</span></button>
-    </div>
+    <p class="wt-pick">명단을 보려면 [명단 보기], 새 학생을 올리려면 [대기 등록]을 눌러 주세요.</p>
 
     <!-- 1b 대기 현황 (2026-10-29 원장님 "대기생도 이런 그래프를" + 디자인 묶음 1b: 학년 막대 + 고른 학년의 학교별 인원. 막대·학교 줄을 누르면 아래 명단이 그 학년·학교로 걸러진다) -->
     <section class="wt-card wt-stat" id="wtStatCard" style="display:none;">
@@ -3396,9 +3403,11 @@
     $('wt-year').addEventListener('input', wtGradeOpts); $('wt-year').addEventListener('change', wtGradeOpts);
     $('wt-start').value = todayYmdKST();
     giverName().then(function(n){ if (n && !$('wt-who').value) $('wt-who').value = n; });
-    $('wtKinds').addEventListener('click', function(e){ var b = e.target.closest('button[data-kind]'); if (!b) return; wtSetKind(b.getAttribute('data-kind')); });
-    $('wtModes').addEventListener('click', function(e){ var b = e.target.closest('button[data-wmode]'); if (!b) return; wtSetMode(b.getAttribute('data-wmode')); window.scrollTo({ top: $('wtModes').getBoundingClientRect().top + window.scrollY - 12, behavior: 'smooth' }); });
-    wtSetMode((function(){ try { return sessionStorage.getItem('wt_mode'); } catch (e){ return ''; } })() || 'list');
+    $('wtKinds').addEventListener('click', function(e){ var b = e.target.closest('button[data-kind]'); if (!b) return; var m = b.getAttribute('data-wmode');
+      if (b.getAttribute('data-kind') !== WT.kind) wtSetKind(b.getAttribute('data-kind'));
+      wtSetMode(WT.mode === m && b.classList.contains('on') ? '' : m);   // 같은 버튼을 다시 누르면 접는다
+      if (WT.mode) window.scrollTo({ top: $('wtKinds').getBoundingClientRect().bottom + window.scrollY - 8, behavior: 'smooth' }); });
+    wtSetMode('');   // 처음엔 아무것도 펼치지 않는다 — 버튼을 눌러야 명단·등록 폼이 열린다
     $('wtBook').addEventListener('click', function(e){ var b = e.target.closest('button[data-book]'); if (!b) return; WT.book = b.getAttribute('data-book'); wtFillClassSel($('wt-class'), WT.book, ''); wtCapAuto(); wtBookPaint(); });
     $('wt-class').addEventListener('change', wtCapAuto);
     $('wt-cap').addEventListener('input', function(){ WT.capTouched = true; });
@@ -3428,14 +3437,13 @@
   }
   function wtBookPaint(){ Array.prototype.forEach.call($('wtBook').querySelectorAll('button'), function(b){ b.classList.toggle('on', b.getAttribute('data-book') === WT.book); }); }
   function wtSetMode(m){
-    WT.mode = m === 'add' ? 'add' : 'list';
-    try { sessionStorage.setItem('wt_mode', WT.mode); } catch (e){}
-    var t = $('tab-wait'); t.classList.toggle('m-add', WT.mode === 'add'); t.classList.toggle('m-list', WT.mode === 'list');
-    Array.prototype.forEach.call($('wtModes').querySelectorAll('button'), function(b){ var on = b.getAttribute('data-wmode') === WT.mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    WT.mode = m === 'add' || m === 'list' ? m : '';
+    var t = $('tab-wait'); t.classList.toggle('m-add', WT.mode === 'add'); t.classList.toggle('m-list', WT.mode === 'list'); t.classList.toggle('m-none', !WT.mode);
+    Array.prototype.forEach.call($('wtKinds').querySelectorAll('.wk'), function(c){ c.classList.toggle('on', !!WT.mode && c.getAttribute('data-k') === WT.kind); });
+    Array.prototype.forEach.call($('wtKinds').querySelectorAll('button[data-wmode]'), function(b){ var on = !!WT.mode && b.getAttribute('data-kind') === WT.kind && b.getAttribute('data-wmode') === WT.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
   }
   function wtSetKind(k){
     WT.kind = k; WT.editing = null; WT.cs = null; WT.fst = ''; WT.fg = ''; WT.fs = ''; WT.sg = ''; WT.fgs = [];
-    Array.prototype.forEach.call($('wtKinds').querySelectorAll('button'), function(b){ b.classList.toggle('on', b.getAttribute('data-kind') === k); });
     var pre = k === '예비';
     $('wtFormTitle').textContent = pre ? '예비 슈스 대기 등록' : '재원 슈스 반 이동 대기 등록';
     $('wtFormSub').textContent = pre
@@ -3446,8 +3454,7 @@
     $('wtClassLabel').firstChild.textContent = pre ? '희망 반 ' : '이동 희망 반 ';
     $('wtListTitle').textContent = pre ? '예비 슈스 대기 명단' : '재원 슈스 반 이동 대기 명단';
     $('wtLegend').style.display = '';
-    $('wtModeAdd').querySelector('span').textContent = pre ? '예비 슈스 대기 등록' : '반 이동 대기 등록';
-    wtSetMode(WT.mode || (function(){ try { return sessionStorage.getItem('wt_mode'); } catch (e){ return ''; } })() || 'list');
+    wtSetMode(WT.mode);
     if (WT.inited){ $('wt-year').value = pre ? wtDefaultYear() : wtNowYear(); wtGradeOpts(); }
     wtRender();
   }
@@ -3535,6 +3542,22 @@
     var n = wtCount(c), cap = r.cap == null ? '' : ' / 정원 ' + r.cap;
     return '<span class="wt-cls">' + esc(r.want_book) + ' ' + esc(wtClsLabel(c)) + '</span> <span class="' + (wtCan(r) ? 'wt-free' : 'wt-sub') + '">' + n + '명' + cap + (wtCan(r) ? ' · 자리 있음' : '') + '</span>';
   }
+  // 통화 기록 = 입학상담 기록(cs_log)의 '통화…' 줄. 1차 상담을 마친 단계(상담 완료부터)도 연락한 것으로 본다. 없으면 null(연락 전).
+  function wtCallOf(r){
+    var calls = (r.cs_log || []).filter(function(x){ return /^통화/.test(String(x && x.what || '')); });
+    if (calls.length){ var c = calls[calls.length - 1]; return { at: c.at, by: c.by || '', what: c.what, n: calls.length }; }
+    return WT_CS_STAGES.indexOf(r.cs_stage) >= 2 ? { at: null } : null;
+  }
+  function wtMd(iso){ var d = new Date(iso); if (isNaN(d)) return ''; var k = new Date(d.getTime() + 9 * 3600e3); return (k.getUTCMonth() + 1) + '/' + k.getUTCDate(); }
+  function wtCallSave(r){
+    var memo = prompt(r.name + ' 학생과 통화한 것으로 기록할까요?\n통화 내용을 적어 두면 기록에 남아요(비워도 됩니다).', '');
+    if (memo === null) return;
+    memo = memo.trim().slice(0, 200);
+    var who = wtWho();
+    wtPatch(r.id, { cs_log: (r.cs_log || []).concat([{ at: new Date().toISOString(), by: who, what: '통화' + (memo ? ' · ' + memo : '') }]).slice(-50), updated_by_name: who })
+      .then(function(){ wtRender(); try { if (window.shuegukActivity) shuegukActivity('대기 슈스', '통화 기록', r.name, memo, false); } catch (e) {} })
+      .catch(function(e){ alert(wtErrMsg(e)); });
+  }
   function wtDayN(ymd){ var d = Math.round((new Date(todayYmdKST() + 'T00:00:00') - new Date(ymd + 'T00:00:00')) / 864e5); return isNaN(d) ? 0 : d; }
   function wtDot(ymd){ var p = String(ymd || '').split('-'); return p.length === 3 ? p[0] + '.' + (+p[1]) + '.' + (+p[2]) : String(ymd || ''); }
   function wtRowHtml(r, i){
@@ -3545,6 +3568,9 @@
     h += '<span class="wt-no">' + (past ? '·' : (i + 1)) + '</span><div class="wt-main">';
     h += '<div class="wt-l1"><b>' + wtQMark(r.name) + '</b><span class="wt-sub">' + esc([r.year, r.grade].filter(Boolean).join(' ') + (r.school ? ' · ' + r.school : '')) + '</span>';
     if (WT.csCol && r.kind === '예비' && r.cs_stage) h += '<span class="wt-cs s' + (WT_CS_STAGES.indexOf(r.cs_stage) + 1) + '">' + esc(r.cs_stage) + '</span>';
+    var call = !past && WT.csCol && r.kind === '예비' ? wtCallOf(r) : undefined;
+    if (call === null) h += '<span class="wt-call new">연락 전</span>';
+    else if (call) h += '<span class="wt-call ok"' + (call.what ? ' title="' + esc(call.what) + '"' : '') + '>' + (call.at ? '통화 ' + esc(wtMd(call.at)) + (call.by ? ' · ' + esc(call.by) : '') + (call.n > 1 ? ' · ' + call.n + '번' : '') : '상담함') + '</span>';
     if (past) h += '<span class="wt-st ' + (WT_ST_CLS[r.status] || '') + '">' + esc(wtStLabel(r, r.status)) + (r.done_note ? ' · ' + esc(r.done_note) : '') + (r.done_by_name ? ' (' + esc(r.done_by_name) + ')' : '') + '</span>';
     h += '</div><div class="wt-info">';
     h += '<span class="k">' + (r.kind === '재원' ? '이동 희망' : '희망 반') + '</span><span class="v wt-l2">' + wtWantHtml(r) + '</span>';
@@ -3561,6 +3587,7 @@
     if (past) h += (r.kind === '예비' ? wtStSelHtml(r) : '') + '<button type="button" data-act="restore">' + (r.kind === '예비' ? '계속 대기로' : '다시 대기로') + '</button>';
     else {
       h += r.kind === '예비' ? wtStSelHtml(r) : '<button type="button" class="cx" data-act="cancel">대기 취소</button>';
+      if (WT.csCol && r.kind === '예비') h += '<button type="button" data-act="call"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M4 2.5l2 .5.8 3-1.6 1a7 7 0 0 0 3.8 3.8l1-1.6 3 .8.5 2c-.3 1-1.2 1.5-2.3 1.5A10 10 0 0 1 2.5 4.8C2.5 3.7 3 2.8 4 2.5z"/></svg>통화했어요</button>';
       if (WT.csCol && r.kind === '예비') h += '<button type="button" data-act="cs"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/></svg>' + (WT.cs === r.id ? '입학상담 닫기' : '입학상담') + '</button>';
       h += '<button type="button" data-act="edit"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></svg>' + (WT.editing === r.id ? '닫기' : '고치기') + '</button>';
       h += r.kind === '예비' ? '<button type="button" class="pri" data-act="conv">등록으로 전환</button>' : '<button type="button" class="' + (can ? 'ok' : 'pri') + '" data-act="moved">이동 완료</button>';
@@ -3638,6 +3665,11 @@
       wtSortRows(shown);
       $('wtPast').style.display = 'none';
       var gl = (WT_GRP.filter(function(g){ return g[0] === WT.grp; })[0] || [])[1];
+      if (WT.grp === '대기' && WT.csCol && shown.length){   // 계속 대기 = 연락 전(신규) 먼저, 통화한 학생 다음
+        var nw = shown.filter(function(r){ return wtCallOf(r) === null; }), cd = shown.filter(function(r){ return wtCallOf(r) !== null; });
+        box.innerHTML = (nw.length ? '<div class="wt-sec">아직 연락하지 않은 신규 대기 ' + nw.length + '명<small>통화한 뒤 [통화했어요]를 눌러 주세요</small></div>' + nw.map(wtRowHtml).join('') : '')
+          + (cd.length ? '<div class="wt-sec">통화한 계속 대기 ' + cd.length + '명</div>' + cd.map(wtRowHtml).join('') : '');
+      } else
       box.innerHTML = shown.length ? shown.map(wtRowHtml).join('') : '<div class="mgr-empty">' + esc(gl) + (qOn ? '에 찾는 학생이 없어요.' : filt ? '에 고른 학년·학교 학생이 없어요.' : '에 학생이 없어요.') + '</div>';
       WT.vis = shown.map(function(r){ return r.id; });
       wtSelBar();
@@ -3890,6 +3922,7 @@
     var act = b.getAttribute('data-act');
     if (act === 'edit'){ WT.editing = WT.editing === id ? null : id; wtRender(); return; }
     if (act === 'cs'){ WT.cs = WT.cs === id ? null : id; wtRender(); return; }
+    if (act === 'call'){ wtCallSave(r); return; }
     if (act === 'csstep'){ var box = b.parentNode; Array.prototype.forEach.call(box.querySelectorAll('button[data-st]'), function(x){ x.classList.toggle('on', x === b); }); box.setAttribute('data-touched', '1'); return; }
     if (act === 'csmode'){ var mb = b.parentNode, was = b.classList.contains('on'); Array.prototype.forEach.call(mb.querySelectorAll('button'), function(x){ x.classList.remove('on'); }); if (!was) b.classList.add('on'); return; }
     if (act === 'cssave'){ wtCsSave(r, row); return; }
