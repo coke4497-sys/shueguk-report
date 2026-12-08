@@ -351,7 +351,37 @@
   .wt-grp button{border:0;border-radius:999px;background:#f3f5f1;color:#54655c;font:inherit;font-size:13.5px;padding:7px 14px;cursor:pointer;}
   .wt-grp button b{font-family:"Do Hyeon",sans-serif;font-weight:400;margin-left:2px;}
   .wt-grp button.on{background:#4a4266;color:#fff;font-weight:700;}
-  .wt-grp button.g-진행:not(.on){background:#e6e2f2;color:#4a4266;}
+  .wt-grp button.g-입테예정:not(.on){background:#e6e2f2;color:#4a4266;}
+  .wt-grp button.g-종료:not(.on){color:#7a847e;}
+  .wt-today{display:flex;flex-direction:column;gap:10px;}
+  .wt-today .td-r{background:#f6f7f4;border-radius:14px;padding:12px 14px;}
+  .wt-today .td-t{margin:0;font-size:14px;color:#2b3a33;font-weight:700;} .wt-today .td-t b{font-family:"Do Hyeon",sans-serif;font-weight:400;font-size:18px;margin-left:2px;}
+  .wt-today .td-t em{font-style:normal;font-size:12px;font-weight:700;background:#f6dcd6;color:#8a3f35;border-radius:999px;padding:2px 8px;margin-left:4px;}
+  .wt-today .td-ev{display:flex;flex-direction:column;gap:6px;margin-top:8px;}
+  .wt-today .td-ev a,.wt-today .td-ev button{display:flex;align-items:center;gap:10px;background:#fff;border:0;border-radius:12px;padding:9px 12px;font:inherit;font-size:14px;color:#2b3a33;text-decoration:none;cursor:pointer;text-align:left;}
+  .wt-today .td-ev .w{font-family:"Do Hyeon",sans-serif;font-size:16px;min-width:74px;}
+  .wt-today .td-ev .k{font-size:12px;font-weight:700;background:#e6e2f2;color:#4a4266;border-radius:999px;padding:2px 8px;white-space:nowrap;} .wt-today .td-ev .k.s{background:#e3eef6;color:#35577a;}
+  .wt-today .td-ev .o{flex:1;} .wt-today .td-ev small{color:#7a847e;}
+  .wt-today .go{font-size:12.5px;color:#4a4266;font-weight:700;white-space:nowrap;}
+  .wt-today .td-b{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;border:0;width:100%;font:inherit;text-align:left;cursor:pointer;}
+  .wt-today .td-b .td-n{flex:1 1 100%;font-size:13px;color:#5c6a64;} .wt-today .td-b .go{margin-left:auto;}
+  .wt-today .td-none{margin:0;font-size:14px;color:#5c6a64;}
+  #tab-wait.m-add .wt-today{display:none;}
+  .wt-stg{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;background:#eef2ef;color:#54655c;}
+  .wt-stg i{font-style:normal;font-weight:400;opacity:.85;}
+  .wt-stg.s-문의{background:#f6dcd6;color:#8a3f35;} .wt-stg.s-통화{background:#dcefe2;color:#2f6b55;}
+  .wt-stg.s-입테예정{background:#e6e2f2;color:#4a4266;} .wt-stg.s-입테완료{background:#e3eef6;color:#35577a;}
+  .wt-stg.s-등록{background:#dcefe2;color:#2f6b55;} .wt-stg.s-등록.wait{background:#f7e3c8;color:#8a6a35;} .wt-stg.s-종료{background:#eef0ee;color:#6b746f;}
+  .wt-acts .nxt{font-size:12px;color:#7a847e;margin-right:2px;}
+  .wt-acts a.pri{display:inline-flex;align-items:center;gap:5px;background:#e6e2f2;color:#4a4266;font-weight:700;font-size:13px;padding:7px 14px;border-radius:10px;text-decoration:none;white-space:nowrap;}
+  .wt-more{position:relative;}
+  .wt-more summary{list-style:none;cursor:pointer;border:1px solid #dfe5e1;background:#fff;border-radius:10px;padding:6px 12px;font-size:15px;line-height:1;color:#54655c;}
+  .wt-more summary::-webkit-details-marker{display:none;}
+  .wt-more .mm{position:absolute;right:0;top:calc(100% + 6px);z-index:20;background:#fff;border-radius:14px;box-shadow:0 8px 24px rgba(40,60,50,.16);padding:8px;display:flex;flex-direction:column;gap:4px;min-width:200px;}
+  .wt-more .mm button{justify-content:flex-start;border:0 !important;width:100%;}
+  .wt-more .mm button:hover{background:#f3f5f1;}
+  .wt-more .mm .ms{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#7a847e;padding:4px 8px;}
+  .wt-more .mm button.del{margin:0;}
   .wt-grp button.g-문의:not(.on){background:#f7e2de;color:#8a3f35;}
   .wt-grp button.g-블랙:not(.on){color:#333;}
   .wt-kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px;}
@@ -756,6 +786,8 @@
         <div class="wk-b"><button type="button" data-kind="재원" data-wmode="list"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M7 5h10M7 10h10M7 15h10M3.5 5h.01M3.5 10h.01M3.5 15h.01"/></svg><span>명단 보기</span></button><button type="button" data-kind="재원" data-wmode="add"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M10 4v12M4 10h12"/></svg><span>대기 등록</span></button></div></div>
     </div>
     <p class="wt-pick">명단을 보려면 [명단 보기], 새 학생을 올리려면 [대기 등록]을 눌러 주세요.</p>
+    <!-- 오늘 할 일(2026-12-08 원장님 "입학 프로세스를 직관적으로" ④) — 오늘 입학테스트·상담 / 안내 전화할 학생 / 등록했지만 반 배치 전. 첫 화면과 예비 명단 위에 -->
+    <section class="wt-card wt-today" id="wtToday" hidden></section>
 
     <!-- 1b 대기 현황 (2026-10-29 원장님 "대기생도 이런 그래프를" + 디자인 묶음 1b: 학년 막대 + 고른 학년의 학교별 인원. 막대·학교 줄을 누르면 아래 명단이 그 학년·학교로 걸러진다) -->
     <section class="wt-card wt-stat" id="wtStatCard" style="display:none;">
@@ -3434,6 +3466,13 @@
     $('wtList').addEventListener('click', wtListClick);
     $('wtList').addEventListener('input', function(e){ var y = e.target.closest('.e-year'); if (!y) return; var g = y.closest('.wt-edit').querySelector('.e-grade'); g.innerHTML = wtEdGradeOpts(parseInt(y.value, 10), g.value); });
     $('wtSelBar').addEventListener('click', function(e){ if (e.target.closest('button[data-sb="xlsx"]')) wtExport(); });
+    $('wtToday').addEventListener('click', function(e){
+      var o = e.target.closest('[data-cs-open]'); if (o){ if (WT.kind !== '예비') wtSetKind('예비'); wtSetMode('list'); wtCsOpen(+o.getAttribute('data-cs-open')); return; }
+      var b = e.target.closest('button[data-tgo]'); if (!b) return;
+      if (WT.kind !== '예비') wtSetKind('예비');
+      WT.grp = b.getAttribute('data-tgo'); WT.cs = null; wtSetMode('list'); wtRender();
+      var lc = $('wtListCard'); if (lc) window.scrollTo({ top: lc.getBoundingClientRect().top + window.scrollY - 8, behavior: 'smooth' });
+    });
     $('wtAgenda').addEventListener('click', function(e){ var b = e.target.closest('button[data-cs-open]'); if (!b) return; wtCsOpen(+b.getAttribute('data-cs-open')); });
     $('wtList').addEventListener('change', function(e){ var sel = e.target.closest('select[data-act="status"]'); if (!sel) return; var row = sel.closest('.wt-row'), id = +row.getAttribute('data-id'), r = (WT.rows || []).find(function(x){ return x.id === id; }); if (r) wtSetStatus(r, sel.value); });
     wtSetKind('예비');
@@ -3445,6 +3484,7 @@
     var t = $('tab-wait'); t.classList.toggle('m-add', WT.mode === 'add'); t.classList.toggle('m-list', WT.mode === 'list'); t.classList.toggle('m-none', !WT.mode);
     Array.prototype.forEach.call($('wtKinds').querySelectorAll('.wk'), function(c){ c.classList.toggle('on', !!WT.mode && c.getAttribute('data-k') === WT.kind); });
     Array.prototype.forEach.call($('wtKinds').querySelectorAll('button[data-wmode]'), function(b){ var on = !!WT.mode && b.getAttribute('data-kind') === WT.kind && b.getAttribute('data-wmode') === WT.mode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    wtTodayPaint();
   }
   function wtSetKind(k){
     WT.kind = k; WT.editing = null; WT.cs = null; WT.fst = ''; WT.fg = ''; WT.fs = ''; WT.sg = ''; WT.fgs = [];
@@ -3571,11 +3611,8 @@
     var h = '<div class="wt-row' + (can ? ' can' : '') + (past ? ' done' : '') + '" data-id="' + r.id + '"><div class="wt-top">';
     h += '<span class="wt-no">' + (past ? '·' : (i + 1)) + '</span><div class="wt-main">';
     h += '<div class="wt-l1"><b>' + wtQMark(r.name) + '</b><span class="wt-sub">' + esc([r.year, r.grade].filter(Boolean).join(' ') + (r.school ? ' · ' + r.school : '')) + '</span>';
-    if (WT.csCol && r.kind === '예비' && r.cs_stage) h += '<span class="wt-cs s' + (WT_CS_STAGES.indexOf(r.cs_stage) + 1) + '">' + esc(r.cs_stage) + '</span>';
-    var call = !past && WT.csCol && r.kind === '예비' ? wtCallOf(r) : undefined;
-    if (call === null) h += '<span class="wt-call new">통화 전</span>';
-    else if (call) h += '<span class="wt-call ok"' + (call.what ? ' title="' + esc(call.what) + '"' : '') + '>' + (call.at ? '통화 ' + esc(wtMd(call.at)) + (call.by ? ' · ' + esc(call.by) : '') + (call.n > 1 ? ' · ' + call.n + '번' : '') : '상담함') + '</span>';
-    if (past) h += '<span class="wt-st ' + (WT_ST_CLS[r.status] || '') + '">' + esc(wtStLabel(r, r.status)) + (r.done_note ? ' · ' + esc(r.done_note) : '') + (r.done_by_name ? ' (' + esc(r.done_by_name) + ')' : '') + '</span>';
+    if (r.kind === '예비') h += wtStageHtml(r);
+    else if (past) h += '<span class="wt-st ' + (WT_ST_CLS[r.status] || '') + '">' + esc(wtStLabel(r, r.status)) + (r.done_note ? ' · ' + esc(r.done_note) : '') + (r.done_by_name ? ' (' + esc(r.done_by_name) + ')' : '') + '</span>';
     h += '</div><div class="wt-info">';
     h += '<span class="k">' + (r.kind === '재원' ? '이동 희망' : '희망 반') + '</span><span class="v wt-l2">' + wtWantHtml(r) + '</span>';
     if (r.kind === '재원' && s) h += '<span class="k">지금 반</span><span class="v">' + esc(wtCurClasses(s) || '미배정') + '</span>';
@@ -3587,6 +3624,19 @@
     h += past ? '<span></span>' : '<span class="wt-days' + (dn >= 365 ? ' long' : '') + '">' + esc(wtDays(r.started_on)) + '</span>';
     h += '</div>';
     if (r.memo) h += '<span class="wt-memo">' + esc(r.memo) + '</span>';
+    if (r.kind === '예비'){
+      var more = '';
+      if (WT.csCol && wtGrpOf(r) !== '통화') more += '<button type="button" data-act="cs">' + (WT.cs === r.id ? '입학상담 창 닫기' : '입학상담 · 일정') + '</button>';
+      if (WT.csCol && !past && wtGrpOf(r) !== '문의') more += '<button type="button" data-act="call">통화 기록 더하기</button>';
+      if (!past) more += '<button type="button" data-act="edit">' + (WT.editing === r.id ? '고치기 닫기' : '고치기') + '</button>';
+      if (!past && (WT.csCol || wtGrpOf(r) !== '통화')) more += '<button type="button" data-act="conv">신입 폼으로 등록</button>';
+      more += '<label class="ms">단계 바꾸기 ' + wtStSelHtml(r) + '</label>';
+      more += '<button type="button" class="del" data-act="del">삭제</button>';
+      h += '<div class="wt-acts">' + (wtGrpOf(r) === '종료' ? '' : '<span class="nxt">다음 할 일</span>') + wtNextHtml(r) + '<details class="wt-more"><summary aria-label="더 보기">⋯</summary><div class="mm">' + more + '</div></details></div>';
+      if (WT.editing === r.id && !past) h += wtEditHtml(r);
+      if (WT.cs === r.id && WT.csCol) h += wtCsHtml(r);
+      return h + '</div>';
+    }
     h += '<div class="wt-acts"><button type="button" class="del" data-act="del">삭제</button>';
     if (past) h += (r.kind === '예비' ? wtStSelHtml(r) : '') + '<button type="button" data-act="restore">' + (r.kind === '예비' ? '계속 대기로' : '다시 대기로') + '</button>';
     else {
@@ -3630,8 +3680,44 @@
     var m = wtSortMode(), d = function(a, b){ return String(a.started_on || '').localeCompare(String(b.started_on || '')) || (a.id - b.id); };
     return list.sort(m === 'name' ? function(a, b){ return String(a.name || '').localeCompare(String(b.name || ''), 'ko') || d(a, b); } : m === 'old' ? d : function(a, b){ return d(b, a); });
   }
+  function wtTodayHtml(){
+    var pre = (WT.rows || []).filter(function(r){ return r.kind === '예비'; }), t0 = todayYmdKST();
+    var ev = [];
+    pre.forEach(function(r){
+      if (r.status !== '대기') return;
+      if (wtIsToday(r.test_at) && r.cs_stage !== '입테 완료' && r.cs_stage !== '결과 안내') ev.push({ at: wtKst(r.test_at), k: '입학테스트', r: r });
+      if (wtIsToday(r.cs_at)) ev.push({ at: wtKst(r.cs_at), k: '상담', r: r });
+    });
+    ev.sort(function(a, b){ return a.at.localeCompare(b.at); });
+    var call = pre.filter(function(r){ return wtGrpOf(r) === '문의'; }), late = call.filter(function(r){ return wtDayN(r.started_on) >= 2; });
+    var nop = pre.filter(function(r){ return wtGrpOf(r) === '등록' && wtPlaced(r) === false; });
+    var h = '<div class="wt-sh"><span class="t">오늘 할 일</span><span class="n">' + esc(wtMd(t0 + 'T12:00:00+09:00')) + ' (' + '일월화수목금토'.charAt(new Date(t0 + 'T00:00:00Z').getUTCDay()) + ')</span></div>';
+    var any = false;
+    if (ev.length){ any = true;
+      h += '<div class="td-r"><p class="td-t">오늘 입학테스트·상담 <b>' + ev.length + '</b></p><div class="td-ev">' + ev.map(function(e){
+        var r = e.r, tm = wtDtLabel(r[e.k === '상담' ? 'cs_at' : 'test_at']).replace(/^.*\) /, ''), who = esc(r.name) + ' <small>' + esc([r.grade, r.school].filter(Boolean).join(' ')) + '</small>';
+        var loc = e.k === '입학테스트' && r.test_loc ? ' · ' + esc(r.test_loc) : '';
+        return e.k === '입학테스트'
+          ? '<a href="' + WT_ADM + '?w=' + r.id + '" target="_blank" rel="noopener"><span class="w">' + esc(tm) + '</span><span class="k">입테' + loc + '</span><span class="o">' + who + '</span><span class="go">입테 진행하기 ↗</span></a>'
+          : '<button type="button" data-cs-open="' + r.id + '"><span class="w">' + esc(tm) + '</span><span class="k s">상담</span><span class="o">' + who + '</span><span class="go">기록 보기</span></button>';
+      }).join('') + '</div></div>';
+    }
+    if (call.length){ any = true;
+      h += '<button type="button" class="td-r td-b" data-tgo="문의"><span class="td-t">안내 전화할 학생 <b>' + call.length + '</b>' + (late.length ? ' <em>2일 넘게 기다림 ' + late.length + '</em>' : '') + '</span><span class="td-n">' + esc(call.slice(0, 6).map(function(r){ return r.name; }).join(' · ') + (call.length > 6 ? ' 외 ' + (call.length - 6) + '명' : '')) + '</span><span class="go">NEW 입학 문의 보기 ›</span></button>';
+    }
+    if (nop.length){ any = true;
+      h += '<button type="button" class="td-r td-b" data-tgo="등록"><span class="td-t">등록했지만 반 배치 전 <b>' + nop.length + '</b></span><span class="td-n">' + esc(nop.slice(0, 6).map(function(r){ return r.name; }).join(' · ')) + '</span><span class="go">등록 명단 보기 ›</span></button>';
+    }
+    if (!any) h += '<p class="td-none">오늘 남은 입학 일이 없습니다.</p>';
+    return h;
+  }
+  function wtTodayPaint(){
+    var td = $('wtToday'); if (!td) return;
+    var showTd = !!WT.rows && !WT.missing && !!WT.csCol && (!WT.mode || (WT.mode === 'list' && WT.kind === '예비')); td.hidden = !showTd; if (showTd) td.innerHTML = wtTodayHtml();
+  }
   function wtRender(){
     var box = $('wtList'); if (!box) return;
+    wtTodayPaint();
     if (WT.missing){ box.innerHTML = '<div class="mgr-empty">대기 명단 표가 아직 없습니다. 허브 마이그레이션 <b>202610290001</b>을 적용하면 쓸 수 있어요.</div>'; $('wtCount').textContent = ''; $('wtSave').disabled = true; WT.vis = []; wtSelBar(); return; }
     if (!WT.rows) return;
     var mine = WT.rows.filter(function(r){ return r.kind === WT.kind; });
@@ -3662,15 +3748,23 @@
     if (grpOn){
       var gn = {}, all = mine.filter(function(r){ return !filt || keep(r); }).filter(function(r){ return !qOn || wtQHit(r, q); });
       all.forEach(function(r){ var g = wtGrpOf(r); gn[g] = (gn[g] || 0) + 1; });
-      if (!WT.grp) WT.grp = gn['문의'] ? '문의' : gn['진행'] ? '진행' : '대기';
+      if (!WT.grp || !WT_STAGE[WT.grp]) WT.grp = ['문의', '입테예정', '입테완료', '통화'].filter(function(k){ return gn[k]; })[0] || '통화';
       var csr = WT.cs && mine.filter(function(r){ return r.id === WT.cs; })[0]; if (csr) WT.grp = wtGrpOf(csr);   // [입학상담] 창을 연 학생은 묶음이 바뀌어도 따라간다(입테 일정을 잡으면 입학 진행중으로)
-      $('wtGrp').innerHTML = WT_GRP.map(function(g){ return '<button type="button" class="' + (WT.grp === g[0] ? 'on ' : '') + 'g-' + g[0] + '" data-grp="' + g[0] + '">' + g[1] + ' <b>' + (gn[g[0]] || 0) + '</b></button>'; }).join('');
+      $('wtGrp').innerHTML = WT_GRP.map(function(g){ return '<button type="button" class="' + (WT.grp === g[0] ? 'on ' : '') + 'g-' + g[0] + '" data-grp="' + g[0] + '">' + wtStageName(g[0]) + ' <b>' + (gn[g[0]] || 0) + '</b></button>'; }).join('');
       var shown = all.filter(function(r){ return wtGrpOf(r) === WT.grp; });
       wtSortRows(shown);
       $('wtPast').style.display = 'none';
-      var gl = (WT_GRP.filter(function(g){ return g[0] === WT.grp; })[0] || [])[1];
-      if (WT.grp === '문의' && shown.length){   // 통화 전 문의 — 안내 전화를 한 뒤 [통화했어요]를 누르면 계속 대기로
-        box.innerHTML = '<div class="wt-sec">안내 전화 전 ' + shown.length + '명<small>조교가 받은 문의입니다. 통화한 뒤 [통화했어요]를 누르면 계속 대기로 옮겨 가요</small></div>' + shown.map(wtRowHtml).join('');
+      var gl = wtStageName(WT.grp);
+      var GRP_TIP = { '문의': '조교가 받은 문의입니다. 안내 전화를 한 뒤 [통화했어요]를 누르면 통화함으로 옮겨 가요',
+        '통화': '안내 전화를 마친 학생입니다. 입학테스트 일정을 잡으면 입테 예정으로 옮겨 가요',
+        '입테예정': '입학테스트 날 [입테 진행하기]로 입학 화면을 엽니다',
+        '입테완료': '결과를 안내하고 입학 화면에서 등록합니다' };
+      if (WT.grp === '등록' && shown.length){   // 등록 = 반 배치 전이 먼저
+        var nop = shown.filter(function(r){ return wtPlaced(r) === false; }), rest = shown.filter(function(r){ return wtPlaced(r) !== false; });
+        box.innerHTML = (nop.length ? '<div class="wt-sec">반 배치 전 ' + nop.length + '명<small>등록은 했지만 아직 반에 넣지 않은 학생입니다</small></div>' + nop.map(wtRowHtml).join('') : '')
+          + (rest.length ? '<div class="wt-sec">등록 · 반 배치 끝 ' + rest.length + '명</div>' + rest.map(wtRowHtml).join('') : '');
+      } else if (GRP_TIP[WT.grp] && shown.length){
+        box.innerHTML = '<div class="wt-sec">' + esc(gl) + ' ' + shown.length + '명<small>' + GRP_TIP[WT.grp] + '</small></div>' + shown.map(wtRowHtml).join('');
       } else
       box.innerHTML = shown.length ? shown.map(wtRowHtml).join('') : '<div class="mgr-empty">' + esc(gl) + (qOn ? '에 찾는 학생이 없어요.' : filt ? '에 고른 학년·학교 학생이 없어요.' : '에 학생이 없어요.') + '</div>';
       WT.vis = shown.map(function(r){ return r.id; });
@@ -3694,7 +3788,7 @@
   // 명단 위 학년 거르기 자체를 여러 개 고를 수 있게 했다. 엑셀 = 지금 보이는 대기 중 학생 전부.
   function wtSelRows(){ var on = {}; WT.vis.forEach(function(id){ on[id] = true; }); return (WT.rows || []).filter(function(r){ return on[r.id]; }); }
   function wtFgSorted(){ var o = function(g){ var x = WT_GRADES.indexOf(g); return x < 0 ? 99 : x; }; return WT.fgs.slice().sort(function(a, b){ return o(a) - o(b) || a.localeCompare(b, 'ko'); }); }
-  function wtScopeParts(){ var g = WT.kind === '예비' && WT.grp ? (WT_GRP.filter(function(x){ return x[0] === WT.grp; })[0] || [])[1] : ''; return [g, wtFgSorted().join('·'), WT.fs].filter(Boolean); }
+  function wtScopeParts(){ var g = WT.kind === '예비' && WT.grp ? wtStageName(WT.grp) || '' : ''; return [g, wtFgSorted().join('·'), WT.fs].filter(Boolean); }
   function wtSelBar(){
     var bar = $('wtSelBar'); if (!bar) return;
     if (!WT.rows || !WT.vis.length){ bar.innerHTML = ''; return; }
@@ -3765,15 +3859,52 @@
   // 재원(반 이동 대기)은 종전대로 대기 · 완료(이동 완료) · 취소. 옛 '완료'·'취소' 줄은 그대로 보이고 다시 고를 수 있다(허브 마이그레이션 202610300001).
   var WT_STATUS = ['대기', '입학', '입테탈락', '의사없음', '블랙'];   // 회신없음은 2026-12-07 원장님 결정으로 의사없음에 합침(옛 값은 읽기만)
   // 예비 명단 묶음(2026-12-07 원장님 "입학 진행중(입테 스케쥴 잡힘), 등록, 불합격, 계속 대기, 입학 의사 없음" + "블랙도 필요")
-  var WT_GRP = [['문의', 'NEW 입학 문의'], ['진행', '입학 진행중'], ['대기', '계속 대기'], ['등록', '등록'], ['불합격', '불합격'], ['의사없음', '입학 의사 없음'], ['블랙', '블랙']];
+  // 2026-12-08 원장님 "입학 프로세스를 직관적으로" → 단계 하나로 통일: 문의 → 통화함 → 입테 예정 → 입테 완료 → 등록 → (반 배치) / 등록 안 함(사유: 불합격·입학 의사 없음·블랙).
+  // 저장 값은 그대로(status + cs_stage) — 화면 이름만 이 여섯으로. 옛 묶음(입학 진행중·계속 대기·불합격·의사없음·블랙 탭)은 이것으로 대체.
+  var WT_GRP = [['문의', 'NEW 입학 문의'], ['통화', '통화함'], ['입테예정', '입테 예정'], ['입테완료', '입테 완료'], ['등록', '등록'], ['종료', '등록 안 함']];
+  var WT_STAGE = { '문의': 'NEW 입학 문의', '통화': '통화함', '입테예정': '입테 예정', '입테완료': '입테 완료', '등록': '등록', '종료': '등록 안 함' };
+  function wtStageName(g){ return g === '통화' && !WT.csCol ? '대기' : WT_STAGE[g]; }   // 입학상담 칸이 없는 DB(적용 전)는 통화 기록이 없어 '대기'
   var WT_ST_NAME = { '대기': '계속 대기', '입학': '등록', '완료': '등록', '입테탈락': '불합격', '의사없음': '입학 의사 없음', '회신없음': '입학 의사 없음', '취소': '대기 취소', '블랙': '블랙' };
   function wtGrpOf(r){
     // NEW 입학 문의 = 조교가 전화를 받아 메모만 남기고 안내 전화를 아직 못 한 학생(통화 기록 없음) — [통화했어요]를 누르면 계속 대기로(2026-12-08 원장님)
-    if (r.status === '대기') return WT_CS_GO.indexOf(r.cs_stage) >= 0 ? '진행' : (WT.csCol && wtCallOf(r) === null ? '문의' : '대기');
+    if (r.status === '대기'){
+      if (r.cs_stage === '입테 예정') return '입테예정';
+      if (r.cs_stage === '입테 완료' || r.cs_stage === '결과 안내') return '입테완료';
+      return WT.csCol && wtCallOf(r) === null ? '문의' : '통화';
+    }
     if (r.status === '입학' || r.status === '완료') return '등록';
-    if (r.status === '입테탈락') return '불합격';
-    if (r.status === '블랙') return '블랙';
-    return '의사없음';
+    return '종료';
+  }
+  // 등록한 학생이 반에 들어갔는지 — 대기 줄의 student_id(입학 메뉴 등록이 적음), 없으면 재원 명단에서 이름·학교가 같은 한 명(학교가 다르면 잇지 않는다). 모르면 null.
+  function wtSchKey(v){ return String(v || '').replace(/\s+/g, '').replace(/등학교$|학교$/, ''); }
+  function wtRegStu(r){
+    var all = WT.stu || [];
+    if (r.student_id){ var s = all.find(function(x){ return x.id === r.student_id; }); if (s) return s; }
+    var nm = String(r.name || '').trim(), sk = wtSchKey(r.school); if (!nm || !sk) return null;
+    var m = all.filter(function(x){ return String(x.name || '').trim() === nm && wtSchKey(x.school) === sk; });
+    return m.length === 1 ? m[0] : null;
+  }
+  function wtPlaced(r){ var s = wtRegStu(r); return s ? !!(wtTr(s.class_a) || wtTr(s.class_b) || wtTr(s.naeshin_a) || wtTr(s.naeshin_b)) : null; }
+  var WT_ADM = 'https://coke4497-sys.github.io/shueguk-hub/admission.html';
+  // 줄 머리의 단계 알약 하나 — 통화함이면 마지막 통화, 등록이면 반 배치 여부, 등록 안 함이면 사유
+  function wtStageHtml(r){
+    var g = wtGrpOf(r), t = wtStageName(g), ex = '', ttl = '';
+    if (g === '통화'){ var c = wtCallOf(r); if (c && c.at){ ex = wtMd(c.at) + (c.by ? ' · ' + c.by : ''); ttl = c.what || ''; } }
+    else if (g === '입테예정' && r.test_at) ex = wtDtLabel(r.test_at);
+    else if (g === '입테완료' && r.test_result) ex = r.test_result;
+    else if (g === '등록'){ var pl = wtPlaced(r); if (pl === false) ex = '반 배치 전'; }
+    else if (g === '종료'){ ex = WT_ST_NAME[r.status] || r.status; if (r.done_note) ttl = r.done_note; }
+    return '<span class="wt-stg s-' + g + (g === '등록' && ex ? ' wait' : '') + '"' + (ttl ? ' title="' + esc(ttl) + '"' : '') + '>' + esc(t) + (ex ? '<i>' + esc(ex) + '</i>' : '') + '</span>';
+  }
+  // 다음 할 일 버튼 하나(2026-12-08 원장님 — 줄마다 버튼이 많아 무엇을 기다리는지 안 보였다). 나머지는 [⋯] 안으로.
+  function wtNextHtml(r){
+    var g = wtGrpOf(r), a = function(label, w){ return '<a class="pri" href="' + WT_ADM + '?w=' + r.id + '" target="_blank" rel="noopener">' + label + ' ↗</a>'; };
+    if (g === '문의') return '<button type="button" class="pri" data-act="call">통화했어요</button>';
+    if (g === '통화') return WT.csCol ? '<button type="button" class="pri" data-act="cs">' + (WT.cs === r.id ? '일정 창 닫기' : '입테 일정 잡기') + '</button>' : '<button type="button" class="pri" data-act="conv">등록으로 전환</button>';
+    if (g === '입테예정') return a('입테 진행하기');
+    if (g === '입테완료') return a('결과 안내 · 등록하기');
+    if (g === '등록') return wtPlaced(r) === false ? a('반 배치하기') : '';
+    return '<button type="button" data-act="restore">다시 대기로</button>';
   }
   var WT_ST_CLS = { '입학': 'done', '완료': 'done', '입테탈락': 'cx', '취소': 'cx', '블랙': 'blk', '회신없음': 'mute', '의사없음': 'mute' };
   function wtStLabel(r, st){ return r.kind === '재원' ? (st === '완료' ? '이동 완료' : st) : (WT_ST_NAME[st] || st); }
@@ -3782,8 +3913,9 @@
   function wtStSelHtml(r){
     var head = '<select class="wt-stsel" data-act="status" title="상태 바꾸기"><option value="">상태 바꾸기…</option>';
     if (r.kind === '예비'){
-      var g = wtGrpOf(r), opts = [['진행', '입학 진행중'], ['대기', '계속 대기']].concat(WT_STATUS.filter(function(s){ return s !== '대기'; }).map(function(s){ return [s, WT_ST_NAME[s]]; }))
-        .filter(function(o){ return o[0] === '진행' ? WT.csCol && g !== '진행' : o[0] === '대기' ? g !== '대기' && g !== '문의' : o[0] !== r.status; });
+      var g = wtGrpOf(r), pre = g === '입테예정' || g === '입테완료';
+      var opts = [['진행', '입테 예정으로'], ['대기', r.status === '대기' ? '입테 전으로 되돌리기' : '다시 대기로'], ['입학', '등록'], ['입테탈락', '등록 안 함 · 불합격'], ['의사없음', '등록 안 함 · 입학 의사 없음'], ['블랙', '등록 안 함 · 블랙']]
+        .filter(function(o){ return o[0] === '진행' ? WT.csCol && r.status === '대기' && !pre : o[0] === '대기' ? r.status !== '대기' || pre : o[0] !== r.status; });
       return head + opts.map(function(o){ return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select>';
     }
     var cur = r.status, ro = WT_STATUS.filter(function(s){ return s !== cur && (s !== '대기' || cur !== '대기'); });
@@ -3793,11 +3925,11 @@
   function wtSetStatus(r, st){
     if (r.kind === '예비' && (st === '진행' || (st === '대기' && r.status === '대기'))){
       // 입학 진행중 ↔ 계속 대기 — 상태는 '대기'로 두고 입학상담 단계만 옮긴다(입테 일정·점수는 지우지 않음)
-      if (!WT.csCol){ alert('입학상담 칸이 없는 데이터베이스라 입학 진행중을 쓸 수 없어요.'); wtRender(); return; }
+      if (!WT.csCol){ alert('입학상담 칸이 없는 데이터베이스라 입테 예정을 쓸 수 없어요.'); wtRender(); return; }
       var go = st === '진행', stage = go ? (WT_CS_GO.indexOf(r.cs_stage) >= 0 ? r.cs_stage : '입테 예정') : (r.cs_note ? '상담 완료' : r.cs_at ? '상담 예정' : r.cs_stage ? '문의' : '');
       var p = { status: '대기', cs_stage: stage, done_by_name: '', done_note: '', updated_by_name: wtWho(),
-        cs_log: (r.cs_log || []).concat([{ at: new Date().toISOString(), by: wtWho(), what: go ? '입학 진행중으로' : '계속 대기로' }]).slice(-50) };
-      wtPatch(r.id, p).then(function(){ WT.grp = go ? '진행' : '대기'; try { if (window.shuegukActivity) shuegukActivity('대기 슈스', go ? '입학 진행중' : '계속 대기', r.name + (r.school ? ' (' + r.school + ')' : ''), '', false); } catch (e) {} wtRender(); })
+        cs_log: (r.cs_log || []).concat([{ at: new Date().toISOString(), by: wtWho(), what: go ? '입테 예정으로' : '입테 전으로' }]).slice(-50) };
+      wtPatch(r.id, p).then(function(nr){ WT.grp = wtGrpOf(nr); try { if (window.shuegukActivity) shuegukActivity('대기 슈스', go ? '입테 예정' : '입테 전으로', r.name + (r.school ? ' (' + r.school + ')' : ''), '', false); } catch (e) {} wtRender(); })
         .catch(function(e){ alert(wtErrMsg(e)); wtRender(); });
       return;
     }
@@ -3844,7 +3976,7 @@
       + '<div class="wt-filt sch"><span class="lab">학교</span><div class="selrow"><select data-f="fs" aria-label="학교"><option value="">전체 학교 (' + sk.length + '곳)</option>'
       + sk.map(function(k){ return '<option value="' + esc(k) + '"' + (WT.fs === k ? ' selected' : '') + '>' + esc(k) + ' · ' + sc[k] + '명</option>'; }).join('') + '</select>'
       + (WT.fs ? '<button type="button" class="clr" data-f="fs" data-v="">전체로</button>' : '') + '</div></div>'
-      + (WT.kind === '예비' && WT.csCol ? wtCsFiltHtml(wait, pill) : '');
+      ;   // 옛 '상담' 단계 칩은 위 단계 탭과 겹쳐 뺐다(2026-12-08)
   }
   // 대기 현황 그래프(2026-10-29 원장님 "대기생도 이런 그래프를") — renderStats 와 같은 모양(.vchart·.srow 재사용), 대기 중인 줄만 센다.
   // 막대를 누르면 그 학년으로 명단을 거르고(같은 막대를 다시 누르면 전체), 학교 줄을 누르면 그 학교로(다시 누르면 전체).
@@ -4071,9 +4203,9 @@
     var steps = WT_CS_STAGES.map(function(k, i){ return (i ? '<span class="ar">›</span>' : '') + '<button type="button" data-act="csstep" data-st="' + k + '"' + (k === st ? ' class="on"' : '') + '>' + k + '</button>'; }).join('');
     var log = (r.cs_log || []).slice(-6).reverse();
     return '<div class="wt-edit wt-cspan">' +
-      '<p class="cs-h">입학상담 진행</p>' +
-      '<div class="cs-steps">' + steps + '</div>' +
-      '<p class="help" style="margin:2px 0 0;">단계를 고르지 않으면 적은 내용에 맞춰 저장할 때 저절로 바뀌어요.</p>' +
+      '<p class="cs-h">입학테스트 일정 · 상담 기록</p>' +
+      '<div class="cs-steps" hidden>' + steps + '</div>' +
+      '<p class="help" style="margin:2px 0 0;">단계는 적은 내용에 맞춰 저장할 때 저절로 바뀝니다(테스트 일시를 넣으면 입테 예정, 점수·결과를 넣으면 입테 완료).</p>' +
       '<label>문의 경로</label><select class="c-via"><option value="">고르지 않음</option>' + WT_CS_VIA.map(function(v){ return '<option' + (v === r.cs_via ? ' selected' : '') + '>' + v + '</option>'; }).join('') + '</select>' +
       '<p class="cs-sub">1 상담</p>' +
       '<label>상담 맡은 분</label><select class="c-by">' + wtCsByOpts(r.cs_by, r.cs_by_name) + '</select>' +
