@@ -8269,12 +8269,12 @@ function alimOpenConfirm(items, ymd, log, cfg, opt){
     (cfg.smsFallback ? '' : '<p class="subnote">카카오톡을 받을 수 없는 번호는 문자로 대체되지 않아요 (발신번호 미설정).</p>')+
     (anyTg ? '' : '<p class="al-warn">보낼 연락처가 없어 알림톡을 보낼 수 없습니다. 슈스 링크에서 번호를 넣은 뒤 출석 창의 '+(alimMust(kind) ? '[알림톡 보내기]' : '['+esc(ui.short)+' 보내기]')+'로 보내 주세요.</p>')+
     '<p class="merr" id="al-err"></p>'+
-    // [보내지 않기]는 없다(2026-10-03 원장님 "보내지 않기는 없애주세요" — 결석 알림톡은 반드시 보낸다). 닫는 길은
-    // 보낼 곳이 아예 없을 때와, 모두 받은 뒤 한 번 더 보내려고 연 창(opt.all)에만 둔다.
-    '<div class="mbtns">'+((!anyTg || opt.all || allPre || !alimMust(kind)) ? '<button onclick="closeModal()">닫기</button>' : '')+
+    // [닫기]는 언제나 있다(2026-12-08 원장님 "알림톡 안보내고 이 화면을 끌 수 있게" — 10/3의 '보내지 않기 없애기'를 되돌림).
+    // 결석 알림톡을 안 보내고 닫으면 출석 창에 '아직 안 보냄 · 꼭 보내 주세요'가 남아 나중에 보낼 수 있다.
+    '<div class="mbtns"><button onclick="closeModal()">'+((anyTg && alimMust(kind) && !opt.all && !allPre) ? '보내지 않고 닫기' : '닫기')+'</button>'+
     (anyTg ? '<button class="primary" id="al-go" onclick="alimSendConfirm()">알림톡 보내기</button>' : '')+'</div>'
   );
-  modalLock = alimMust(kind) && anyTg && !opt.all && !allPre;   // 바깥을 눌러도 안 닫힘 — 보내기만(결석 안내·결석 예고)
+  modalLock = alimMust(kind) && anyTg && !opt.all && !allPre;   // 바깥을 눌러 실수로 닫히지는 않게 — 닫기는 버튼으로
   alimConfirm = { items: items, ymd: ymd, force: !!opt.force, kind: kind, at: kind === 'arrived' ? alimNowHM() : '' };
   alimPreviewRefresh();
 }
