@@ -537,7 +537,9 @@ function serve(){
   const nn = notes.length; await pg.click('.wt-cspan button[data-act="cssave"]');
   await pg.waitForFunction(() => /저장했습니다/.test((document.querySelector('.wt-cspan .c-st') || {}).textContent || ''), null, { timeout: 5000 });
   pt = patches[patches.length - 1][1];
-  ok('상담 방식 전화 · 테스트 장소 화정센터 저장 · DM 첫 줄에 장소', pt.cs_mode === '전화' && pt.test_loc === '화정센터' && notes.length === nn + 1 && /입학테스트 .* · 화정센터\n/.test(notes[notes.length - 1].p_text) && /상담 방식 전화/.test(pt.cs_log[pt.cs_log.length - 1].what), JSON.stringify([pt.cs_mode, pt.test_loc, (notes[notes.length - 1] || {}).p_text]));
+  // 상담 방식만 바뀌어도 상담 맡은 분께 DM(2026-12-08 Codex 검토) — 상담·입학테스트 두 통
+  const nnew = notes.slice(nn).map(n => n.p_text);
+  ok('상담 방식 전화 · 테스트 장소 화정센터 저장 · DM 첫 줄에 장소 · 방식 바뀐 상담 DM', pt.cs_mode === '전화' && pt.test_loc === '화정센터' && nnew.length === 2 && nnew.some(t => /입학테스트 .* · 화정센터\n/.test(t)) && nnew.some(t => /상담 .*· 전화\n/.test(t)) && /상담 방식 전화/.test(pt.cs_log[pt.cs_log.length - 1].what), JSON.stringify([pt.cs_mode, pt.test_loc, nnew]));
   // 탈락 → 상태 입테탈락
   dialogs = [];
   await pg.fill('.wt-cspan .c-score', '41점'); await pg.selectOption('.wt-cspan .c-tres', '탈락');
@@ -570,6 +572,13 @@ function serve(){
   // 2026-12-07 대기 리스트 확인 / 대기 등록 화면 나눔
   r = await pg.evaluate(() => { wtSetMode('list'); const v = id => getComputedStyle(document.getElementById(id)).display !== 'none'; const a = { form: v('wtFormCard'), list: v('wtListCard') }; wtSetMode('add'); a.form2 = v('wtFormCard'); a.list2 = v('wtListCard'); a.on = document.querySelector('#wtKinds button.on').textContent + '|' + document.querySelector('#wtKinds button.on').getAttribute('data-kind'); wtSetKind('재원'); a.lbl = document.querySelector('#wtKinds button.on').getAttribute('data-kind'); a.keep = WT.mode; wtSetMode(''); a.none = !v('wtFormCard') && !v('wtListCard') && !v('wtStatCard'); wtSetKind('예비'); wtSetMode('list'); return a; });
   ok('[명단 보기]는 현황·명단만 · [대기 등록]은 등록 폼만 · 종류를 바꾸면 그 카드 버튼이 켜짐 · 다시 닫으면 모두 닫힘', !r.form && r.list && r.form2 && !r.list2 && r.on === '대기 등록|예비' && r.lbl === '재원' && r.keep === 'add' && r.none, JSON.stringify(r));
+  // 예비 명단을 연 채 재원 [명단 보기]를 누르면 접지 않고 재원 명단을 연다 · 같은 버튼을 다시 누르면 접힘 (2026-12-08 Codex 검토)
+  await pg.click('#wtKinds button[data-kind="재원"][data-wmode="list"]'); await pg.waitForTimeout(150);
+  r = await pg.evaluate(() => WT.kind + '|' + WT.mode);
+  await pg.click('#wtKinds button[data-kind="재원"][data-wmode="list"]'); await pg.waitForTimeout(150);
+  const r2 = await pg.evaluate(() => WT.kind + '|' + WT.mode);
+  ok('다른 종류 [명단 보기]는 열고 · 같은 버튼 다시 누르면 접힘', r === '재원|list' && r2 === '재원|', JSON.stringify([r, r2]));
+  await pg.evaluate(() => { wtSetKind('예비'); wtSetMode('list'); });
   ok('페이지 오류 없음', perr === 0);
   await br.close(); srv.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');

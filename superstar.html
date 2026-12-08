@@ -3417,8 +3417,9 @@
     $('wt-start').value = todayYmdKST();
     giverName().then(function(n){ if (n && !$('wt-who').value) $('wt-who').value = n; });
     $('wtKinds').addEventListener('click', function(e){ var b = e.target.closest('button[data-kind]'); if (!b) return; var m = b.getAttribute('data-wmode');
+      var again = WT.mode === m && b.getAttribute('data-kind') === WT.kind;   // 종류를 바꾸기 전 상태로 판단 (2026-12-08 Codex 검토)
       if (b.getAttribute('data-kind') !== WT.kind) wtSetKind(b.getAttribute('data-kind'));
-      wtSetMode(WT.mode === m && b.classList.contains('on') ? '' : m);   // 같은 버튼을 다시 누르면 접는다
+      wtSetMode(again ? '' : m);   // 같은 종류의 같은 버튼을 다시 누르면 접는다
       if (WT.mode) window.scrollTo({ top: $('wtKinds').getBoundingClientRect().bottom + window.scrollY - 8, behavior: 'smooth' }); });
     wtSetMode('');   // 처음엔 아무것도 펼치지 않는다 — 버튼을 눌러야 명단·등록 폼이 열린다
     $('wtBook').addEventListener('click', function(e){ var b = e.target.closest('button[data-book]'); if (!b) return; WT.book = b.getAttribute('data-book'); wtFillClassSel($('wt-class'), WT.book, ''); wtCapAuto(); wtBookPaint(); });
@@ -3428,7 +3429,7 @@
     $('wt-stu').addEventListener('change', wtPickStu);
     $('wtSave').addEventListener('click', wtSave);
     $('wtPast').addEventListener('click', function(){ WT.past = !WT.past; wtRender(); });
-    $('wtGrp').addEventListener('click', function(e){ var b = e.target.closest('button[data-grp]'); if (!b) return; WT.grp = b.getAttribute('data-grp'); WT.cs = null; WT.editing = null; wtRender(); });
+    $('wtGrp').addEventListener('click', function(e){ var b = e.target.closest('button[data-grp]'); if (!b) return; WT.grp = b.getAttribute('data-grp'); WT.grpAuto = false; WT.cs = null; WT.editing = null; wtRender(); });
     // 이름 찾기(2026-11-12 원장님 "대기생 이름을 검색할 수 있도록") — 입력칸은 다시 그리지 않는다(한글 조합이 끊기지 않게), 명단만 갈아 끼운다.
     $('wtQ').addEventListener('input', function(){ WT.q = this.value; wtRender(); });
     $('wtSort').addEventListener('click', function(e){ var b = e.target.closest('button[data-sort]'); if (!b) return; WT.sort = b.getAttribute('data-sort'); try { localStorage.setItem('wt_sort', WT.sort); } catch (x) {} wtRender(); });
@@ -3530,7 +3531,7 @@
         WT.missing = false; WT.rows = r[2] || [];
         wtFillClassSel($('wt-class'), WT.book, $('wt-class').value); wtBookPaint();
         wtRender();
-        return wtCsProbe().then(function(on){ var was = WT.csCol; WT.csCol = on; $('wtViaRow').style.display = WT.kind === '예비' && on ? 'flex' : 'none'; if (on && !was) wtRender(); if (on) wtCsMembers();
+        return wtCsProbe().then(function(on){ var was = WT.csCol; WT.csCol = on; $('wtViaRow').style.display = WT.kind === '예비' && on ? 'flex' : 'none'; if (on && !was){ if (WT.grpAuto) WT.grp = ''; wtRender(); } if (on) wtCsMembers();
           var ck = /[?&]cs=(\d+)/.exec(location.search);   // 신입 슈스 입학 화면의 [대기 슈스에서 고치기] — superstar.html?cs=번호#wait
           if (ck && on && !WT.csKick){ WT.csKick = true; wtSetMode('list'); if (WT.rows.some(function(x){ return x.id === +ck[1] && x.kind === '예비'; })) wtCsOpen(+ck[1]); } });
       })
@@ -3671,7 +3672,9 @@
     if (grpOn){
       var gn = {}, all = mine.filter(function(r){ return !filt || keep(r); }).filter(function(r){ return !qOn || wtQHit(r, q); });
       all.forEach(function(r){ var g = wtGrpOf(r); gn[g] = (gn[g] || 0) + 1; });
-      if (!WT.grp) WT.grp = gn['문의'] ? '문의' : gn['진행'] ? '진행' : '대기';
+      if (!WT.grp){ WT.grp = gn['문의'] ? '문의' : gn['진행'] ? '진행' : '대기'; WT.grpAuto = true; }
+      // 찾는 중인데 지금 묶음에 없으면 찾은 학생이 있는 묶음으로 옮긴다(2026-12-08 Codex 검토)
+      if (qOn && !gn[WT.grp]){ var hitG = WT_GRP.filter(function(g){ return gn[g[0]]; })[0]; if (hitG) WT.grp = hitG[0]; }
       var csr = WT.cs && mine.filter(function(r){ return r.id === WT.cs; })[0]; if (csr) WT.grp = wtGrpOf(csr);   // [입학상담] 창을 연 학생은 묶음이 바뀌어도 따라간다(입테 일정을 잡으면 입학 진행중으로)
       $('wtGrp').innerHTML = WT_GRP.map(function(g){ return '<button type="button" class="' + (WT.grp === g[0] ? 'on ' : '') + 'g-' + g[0] + '" data-grp="' + g[0] + '">' + g[1] + ' <b>' + (gn[g[0]] || 0) + '</b></button>'; }).join('');
       var shown = all.filter(function(r){ return wtGrpOf(r) === WT.grp; });
@@ -3800,7 +3803,8 @@
   }
   function wtErrMsg(e){ var m = String(e && e.message || e); return /23514|check constraint|status_check/.test(m) ? '이 상태는 아직 쓸 수 없어요. 허브 마이그레이션 202610300001을 적용해 주세요.' : '저장하지 못했어요: ' + m; }
   function wtSetStatus(r, st){
-    if (r.kind === '예비' && (st === '진행' || (st === '대기' && r.status === '대기'))){
+    // '계속 대기'는 처리된 학생(불합격·등록 등)에서 골라도 입학상담 단계를 함께 되돌린다(2026-12-08 Codex 검토)
+    if (r.kind === '예비' && (st === '진행' || (st === '대기' && (r.status === '대기' || WT.csCol)))){
       // 입학 진행중 ↔ 계속 대기 — 상태는 '대기'로 두고 입학상담 단계만 옮긴다(입테 일정·점수는 지우지 않음)
       if (!WT.csCol){ alert('입학상담 칸이 없는 데이터베이스라 입학 진행중을 쓸 수 없어요.'); wtRender(); return; }
       var go = st === '진행', stage = go ? (WT_CS_GO.indexOf(r.cs_stage) >= 0 ? r.cs_stage : '입테 예정') : (r.cs_note ? '상담 완료' : r.cs_at ? '상담 예정' : r.cs_stage ? '문의' : '');
@@ -3921,9 +3925,18 @@
       st(WT_ERR_MISSING.test(String(e && e.message)) ? '대기 명단 표가 아직 없습니다 (허브 마이그레이션 202610290001).' : '저장하지 못했어요: ' + String(e && e.message || ''), 'err');
     });
   }
-  function wtPatch(id, patch){
-    return sbx('PATCH', '/student_waitlist?id=eq.' + id, patch, { 'Prefer': 'return=representation' }).then(function(rows){
-      var r = rows && rows[0]; if (!r) throw new Error('저장되지 않았어요');
+  function wtPatch(id, patch, ver){
+    // ver(읽었던 updated_at)가 있으면 그대로일 때만 쓴다 — 다른 분이 먼저 고쳤으면 덮어쓰지 않는다(2026-12-08 Codex 검토)
+    var path = '/student_waitlist?id=eq.' + id + (ver ? '&updated_at=eq.' + encodeURIComponent(ver) : '');
+    return sbx('PATCH', path, patch, { 'Prefer': 'return=representation' }).then(function(rows){
+      var r = rows && rows[0];
+      if (!r && ver){
+        return sbx('GET', '/student_waitlist?id=eq.' + id + '&select=*').then(function(fr){
+          var f = fr && fr[0]; if (f) WT.rows = WT.rows.map(function(x){ return x.id === f.id ? f : x; });
+          var er = new Error('다른 분이 먼저 이 학생 기록을 고쳤어요. 새 내용을 불러왔으니 확인한 뒤 다시 저장해 주세요'); er.stale = true; throw er;
+        });
+      }
+      if (!r) throw new Error('저장되지 않았어요');
       WT.rows = WT.rows.map(function(x){ return x.id === r.id ? r : x; });
       return r;
     });
@@ -4062,6 +4075,13 @@
     }).join('');
   }
   function wtCsOpen(id){
+    // 지금 거르기(학년·학교·찾기)에 가려지는 학생이면 그 거르기를 풀어 창이 보이게(2026-12-08 Codex 검토)
+    var r = (WT.rows || []).find(function(x){ return x.id === id; });
+    if (r){
+      if (WT.fgs.length && WT.fgs.indexOf(wtGradeOf(r)) < 0) WT.fgs = [];
+      if (WT.fs && wtSchoolOf(r) !== WT.fs) WT.fs = '';
+      if (WT.q && !wtQHit(r, wtQNorm(WT.q))){ WT.q = ''; if ($('wtQ')) $('wtQ').value = ''; }
+    }
     WT.cs = id; WT.fst = ''; wtRender();
     var el = document.querySelector('#wtList .wt-row[data-id="' + id + '"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -4144,10 +4164,11 @@
     p.cs_log = (r.cs_log || []).concat([{ at: new Date().toISOString(), by: who, what: ch.join(' · ') }]).slice(-50);
     p.updated_by_name = who;
     var dm = ed.querySelector('.c-dm').checked, jobs = [];
-    if (dm && csMove && p.cs_by) jobs.push({ to: p.cs_by, toName: p.cs_by_name, kind: '상담', at: p.cs_at });
+    var csModeCh = 'cs_mode' in p && !same(p.cs_mode, r.cs_mode);   // 상담 방식만 바뀌어도 알린다(2026-12-08 Codex 검토)
+    if (dm && (csMove || csModeCh) && p.cs_by) jobs.push({ to: p.cs_by, toName: p.cs_by_name, kind: '상담', at: p.cs_at });
     if (dm && tMove && p.test_at && p.test_by) jobs.push({ to: p.test_by, toName: p.test_by_name, kind: '입학테스트', at: p.test_at });
     say('저장 중…');
-    wtPatch(r.id, p).then(function(nr){
+    wtPatch(r.id, p, r.updated_at).then(function(nr){
       try { if (window.shuegukActivity) shuegukActivity('대기 슈스', '입학상담 · ' + nr.cs_stage, nr.name + (nr.school ? ' (' + nr.school + ')' : ''), ch.join(' · '), false); } catch (e) {}
       return wtCsNotify(nr, jobs).then(function(msg){
         var tail = nr.test_result === '합격' ? ' 합격이에요. 자리가 있으면 [등록으로 전환], 없으면 대기 명단에 그대로 두면 됩니다.' : '';
@@ -4160,6 +4181,7 @@
       });
     }).catch(function(e){
       var m = String(e && e.message || e);
+      if (e && e.stale){ wtRender(); var s3 = document.querySelector('#wtList .wt-row[data-id="' + r.id + '"] .c-st'); if (s3){ s3.textContent = m; s3.className = 'status c-st err'; } return; }
       say(/23514|check constraint/.test(m) ? '저장하지 못했어요 — 허브 마이그레이션 202612060001을 적용해 주세요.' : '저장하지 못했어요: ' + m, 'err');
     });
   }
