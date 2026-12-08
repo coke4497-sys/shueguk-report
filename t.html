@@ -1170,7 +1170,7 @@ function renderEditState(s){
 }
 function seParse(t){
   var out = {}, src = String(t == null ? '' : t), m;
-  var re = /(?:^|\n)\[([^\]\n]+?)번 · [^\n]*\n[ \t]*→ ?([\s\S]*?)(?=\n\s*\n\[[^\]\n]+?번 · |\s*$)/g;
+  var re = /(?:^|\n)\[([^\]\n]+?)번 · [^\n]*\n(?:(?![ \t]*→)[^\n]*\n)*?[ \t]*→ ?([\s\S]*?)(?=\n\s*\n\[[^\]\n]+?번 · |\s*$)/g;
   while((m = re.exec(src))){ var r = m[2].trim(); if(r === '(반성 미작성)') r = ''; out[m[1].trim()] = r; }
   return out;
 }

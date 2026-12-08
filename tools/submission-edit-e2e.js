@@ -31,7 +31,7 @@ async function openR(br, port, mine, log, opt){
   await pg.route('**/bangdbhqpphqqdwcledg.supabase.co/**', route => {
     const u = route.request().url(), body = route.request().postData();
     const j = (o, st) => route.fulfill({ status: st || 200, contentType: 'application/json', body: JSON.stringify(o) });
-    if (u.includes('/rpc/exam_bundle')) return j(EXAM);
+    if (u.includes('/rpc/exam_bundle')) return j(opt.exam || EXAM);
     if (u.includes('/rpc/mirror_submission')){ log.push({ fn: 'mirror', p: JSON.parse(body).p }); mine.v = { found: true, id: 77, sent: false, submitted_at: '2026-10-16T05:00:00Z', wrong_text: JSON.parse(body).p.wrong_text, vow: JSON.parse(body).p.vow }; return route.fulfill({ status: 204, body: '' }); }
     if (u.includes('/rpc/submission_mine')){ log.push({ fn: 'mine', p: JSON.parse(body).p }); if (opt.noFn) return j({ code: 'PGRST202' }, 404); return j(mine.v); }
     if (u.includes('/rpc/submission_update')){ log.push({ fn: 'update', p: JSON.parse(body).p }); return j(opt.upd || { ok: true }); }
@@ -192,6 +192,32 @@ async function submit(pg){ await pg.click('#formBar .btn-primary'); await pg.cli
   await t2.waitForFunction(() => !document.getElementById('subEdit').classList.contains('show'), null, { timeout: 5000 });
   ok(patches.length === n0 + 1 && patches[n0].b.edited_by === '박언호 선생님', '물어본 이름으로 기록', JSON.stringify(patches[n0] && patches[n0].b.edited_by));
   await t2.close();
+
+  console.log('⑦ <보기> 줄이 있는 여러 줄 문항 — 다시 열고 고쳐 내도 반성·틀린 문항·점수가 남는다(수정 요청 1309)');
+  const QB = no => Object.assign(Q(no, no * 10), { txt: '문항 ' + no + '\n<보기>: 자료 ' + no + '을 읽고 답하시오.' });
+  const EXAM_B = Object.assign({}, EXAM, { questions: [Q(1, 10), QB(2), QB(3), Q(4, 40)] });
+  const BOGI_TEXT = '[2번 · 문학·현대시 · 중] 문항 2\n<보기>: 자료 2을 읽고 답하시오.\n  → 보기를 지문에 잘못 적용했어요\n\n' +
+                    '[3번 · 문학·현대시 · 중] 문항 3\n<보기>: 자료 3을 읽고 답하시오.\n  → 자료의 관점을 놓쳤어요';
+  log = []; mine = { v: { found: true, id: 60, sent: false, submitted_at: '2026-12-07T01:00:00Z', wrong_text: BOGI_TEXT, vow: '다짐', score: '50' } };
+  pg = await openR(br, port, mine, log, { exam: EXAM_B });
+  r = await pg.evaluate(() => ({ w: [...document.querySelectorAll('.q.wrong')].map(d => d.dataset.no), t2: document.querySelector('.q[data-no="2"] textarea').value,
+    t3: document.querySelector('.q[data-no="3"] textarea').value, sc: document.getElementById('scoreView').textContent }));
+  ok(JSON.stringify(r.w) === '["2","3"]' && r.t2 === '보기를 지문에 잘못 적용했어요' && r.t3 === '자료의 관점을 놓쳤어요' && r.sc === '50점',
+     'r.html — <보기> 문항 반성·틀린 문항·점수가 다시 채워진다', JSON.stringify(r));
+  await pg.fill('#f_vow', '다짐을 고쳤어요');
+  await submit(pg);
+  const ub = log.find(x => x.fn === 'update');
+  ok(ub && ub.p.wrong_count === '2' && ub.p.score === '50' && /→ 보기를 지문에 잘못 적용했어요/.test(ub.p.wrong_text) && /→ 자료의 관점을 놓쳤어요/.test(ub.p.wrong_text) && !/반성 미작성/.test(ub.p.wrong_text),
+     'r.html — 다짐만 고쳐 [수정 제출]해도 <보기> 문항 반성이 그대로', JSON.stringify(ub && ub.p));
+  ok(ub && JSON.stringify(await pg.evaluate(t => parseWrongText(t), ub.p.wrong_text)) === JSON.stringify({ '2': '보기를 지문에 잘못 적용했어요', '3': '자료의 관점을 놓쳤어요' }),
+     'r.html — 다시 낸 글을 또 읽어도 같다(두 번째 수정에도 안전)');
+  await pg.close();
+  { const t3p = await br.newContext().then(c => c.newPage());
+    await t3p.route('**/*', rt => rt.request().url().startsWith('http://127.0.0.1:' + port) ? rt.continue() : rt.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+    await t3p.goto('http://127.0.0.1:' + port + '/t.html', { waitUntil: 'domcontentloaded' });
+    const sp2 = await t3p.evaluate(t => seParse(t), BOGI_TEXT);
+    ok(JSON.stringify(sp2) === JSON.stringify({ '2': '보기를 지문에 잘못 적용했어요', '3': '자료의 관점을 놓쳤어요' }), 't.html — 선생님 고치기 창도 <보기> 문항 반성을 읽는다', JSON.stringify(sp2));
+    await t3p.close(); }
 
   console.log('⑥ s.html — 보내기 전이면 복기 고치기 링크');
   const sp = await br.newContext().then(c => c.newPage());

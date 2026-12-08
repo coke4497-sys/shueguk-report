@@ -39,9 +39,15 @@ function serve(){
     { id: 13, kind: '재원', name: '김하늘', year: 2026, grade: '고1', school: '화정고', phone_parent: '01033334444', student_id: 2, want_book: '정규', want_class_id: 'r002', want_class_name: '고1 나 · 일 11:00 · 승연T', cap: 3, memo: '일요일로 옮기고 싶어요', started_on: '2026-10-15', status: '대기', done_at: null, done_by_name: '', done_note: '', author_name: '고희주', created_at: '2026-10-15T01:00:00Z', updated_at: '2026-10-15T01:00:00Z', updated_by_name: '' },
     { id: 14, kind: '예비', name: '지난완료', year: 2026, grade: '중2', school: '서정중', phone_parent: '', student_id: null, want_book: '', want_class_id: '', want_class_name: '', cap: null, memo: '', started_on: '2026-09-01', status: '완료', done_at: '2026-09-20T01:00:00Z', done_by_name: '고희주', done_note: '신입 등록 전환', author_name: '고희주', created_at: '2026-09-01T01:00:00Z', updated_at: '2026-09-20T01:00:00Z', updated_by_name: '고희주' }];
   let nwReady = true; const alims = [];
+  const MEMBERS = [{ user_id: 'u-park', name: '박언호대표님', role: 'teacher' }, { user_id: 'u-ej', name: '이은지', role: 'teacher' }, { user_id: 'u-nj', name: '남주혜', role: 'teacher' }, { user_id: 'u-hj', name: '김현지', role: 'teacher' }];
+  const notes = [], pushes = [];
   let wlMissing = false, nextId = 100;
   const posts = [], patches = [], regs = [], acts = [], dels = [], ttPatches = [], ttLogs = [], ttAdds = []; let dialogs = [], promptAnswer = '', confirmNo = false;
   const pg = await (await br.newContext({ viewport: { width: 1100, height: 900 } })).newPage();
+  // 대기 슈스는 [대기 리스트 확인]/[대기 등록] 화면이 나뉜다(2026-12-07) — 폼 칸을 누르면 등록 화면, 명단을 누르면 리스트 화면으로 먼저 옮긴다
+  const FORM_RE = /^#(wt-|wtSave|wtBook|wtStu)/, LIST_RE = /^#(wtList|wtQ|wtFilt|wtGrp|wtSort|wtPast|wtSelBar|wtAgenda|wtGradeBars|wtSchList)|^\.wt-(row|cspan)|#wtList /;
+  const autoMode = async (sel) => { if (typeof sel !== 'string') return; const m = FORM_RE.test(sel) ? 'add' : LIST_RE.test(sel) ? 'list' : ''; if (m) await pg.evaluate(x => { if (window.wtSetMode && document.getElementById('tab-wait') && document.getElementById('tab-wait').style.display !== 'none' && (window.WT || {}).mode !== x) wtSetMode(x); }, m).catch(() => {}); };
+  for (const fn of ['click', 'fill', 'selectOption', 'check', 'uncheck', 'type', 'press', 'waitForSelector']){ const orig = pg[fn].bind(pg); pg[fn] = async (sel, ...rest) => { await autoMode(sel); return orig(sel, ...rest); }; }
   let perr = 0; pg.on('pageerror', e => { perr++; console.log('  ✗ pageerror', e.message); });
   pg.on('dialog', d => { dialogs.push(d.message()); d.type() === 'prompt' ? d.accept(promptAnswer) : (confirmNo && d.type() === 'confirm' ? d.dismiss() : d.accept()); });
   await pg.route('**/*', rt => {
@@ -51,6 +57,9 @@ function serve(){
     if (/\/auth\/v1\/token/.test(u)) return j({ access_token: 'tok', expires_in: 3600, refresh_token: 'r' });
     if (/\/functions\/v1\/activity/.test(u)){ acts.push(JSON.parse(rt.request().postData() || '{}')); return j({ digest: 'none' }); }
     if (/\/rest\/v1\/teacher_accounts/.test(u)) return j([{ display_name: '김현지', login_id: 'hj' }]);
+    if (/\/rest\/v1\/rpc\/msg_members/.test(u)) return j(MEMBERS);
+    if (/\/rest\/v1\/rpc\/msg_note_send/.test(u)){ const b = JSON.parse(rt.request().postData()); notes.push(b); if (b.p_to.includes('u-hj')) return j({ code: 'P0001', message: 'no_recipient' }, 400); return j([{ id: 900 + notes.length, assignee: b.p_to[0] }]); }
+    if (/\/functions\/v1\/msg-push/.test(u)){ pushes.push(JSON.parse(rt.request().postData() || '{}')); return j({ ok: true }); }
     if (/\/rest\/v1\/students/.test(u)) return j(STU);
     if (/\/rest\/v1\/tt_period/.test(u)) return j([]);
     if (/\/rest\/v1\/tt_log/.test(u) && m === 'POST'){ ttLogs.push(JSON.parse(rt.request().postData())); return rt.fulfill({ status: 201, body: '' }); }
@@ -61,7 +70,7 @@ function serve(){
     }
     if (/\/rest\/v1\/student_waitlist/.test(u)){
       if (wlMissing) return j({ code: 'PGRST205', message: "Could not find the table 'public.student_waitlist' in the schema cache" }, 404);
-      if (m === 'POST'){ const b = JSON.parse(rt.request().postData()); posts.push(b); const row = Object.assign({ id: nextId++, status: '대기', done_at: null, done_by_name: '', done_note: '', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), updated_by_name: '' }, b); WL.push(row); return j([row], 201); }
+      if (m === 'POST'){ const b = JSON.parse(rt.request().postData()); posts.push(b); const row = Object.assign({ id: nextId++, status: '대기', done_at: null, done_by_name: '', done_note: '', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), updated_by_name: '', cs_mode: '', test_loc: '' }, b); WL.push(row); return j([row], 201); }
       if (m === 'PATCH'){ const id = +(/id=eq\.(\d+)/.exec(u) || [])[1], b = JSON.parse(rt.request().postData()); patches.push([id, b]); const r = WL.find(x => x.id === id); if (!r) return j([]);
         if (b.status && b.status !== r.status){ if (b.status === '대기'){ b.done_at = null; b.done_by_name = ''; b.done_note = ''; } else b.done_at = new Date().toISOString(); }   // 트리거 흉내
         Object.assign(r, b, { updated_at: new Date().toISOString() }); return j([r]); }
@@ -91,15 +100,29 @@ function serve(){
 
   // ① 첫 화면 메뉴 → 대기 슈스
   let r = await pg.evaluate(() => [...document.querySelectorAll('#menuGrid .mcard .mt')].map(e => e.textContent));
-  ok('첫 화면 메뉴 5개 — 다섯째가 대기 슈스', r.length === 5 && r[4] === '대기 슈스', r.join(','));
+  ok('첫 화면 메뉴 순서 — 대기·신입 / 아웃·별 더하기 / 슈스 링크(한 단)', r.join(',') === '대기 슈스,신입 슈스,아웃 슈스,별 더하기,슈스 링크', r.join(','));
+  r = await pg.evaluate(() => { const c = document.getElementById('statCard'), b = c.querySelector('.stat-body'); const closed = getComputedStyle(b).display === 'none'; document.getElementById('statToggle').click(); return { closed, open: getComputedStyle(b).display !== 'none', wide: getComputedStyle(document.querySelector('#menuGrid .mcard[data-tab=link]')).gridColumnStart }; });
+  ok('슈스 현황은 접혀 있다가 누르면 펼침 · 슈스 링크 한 단', r.closed && r.open && r.wide !== 'auto', JSON.stringify(r));
   await pg.click('#menuGrid .mcard[data-tab="wait"]');
+  await pg.waitForTimeout(500);
+  r = await pg.evaluate(() => { const v = id => getComputedStyle(document.getElementById(id)).display !== 'none'; return { list: v('wtListCard'), stat: v('wtStatCard'), form: v('wtFormCard'), pick: getComputedStyle(document.querySelector('.wt-pick')).display !== 'none', on: document.querySelectorAll('#wtKinds button.on').length, btn: document.querySelectorAll('#wtKinds button[data-wmode]').length }; });
+  ok('처음엔 명단·현황·등록 폼 모두 닫혀 있고 안내 한 줄 · 카드마다 [명단 보기][대기 등록] 버튼', !r.list && !r.stat && !r.form && r.pick && r.on === 0 && r.btn === 4, JSON.stringify(r));
+  if (process.env.SHOT) await pg.locator('#tab-wait').screenshot({ path: path.join(process.env.SHOT, 'wait-first.png') });
+  await pg.click('#wtKinds button[data-kind="예비"][data-wmode="list"]');
   await pg.waitForFunction(() => document.querySelectorAll('#wtList .wt-row').length >= 2, null, { timeout: 8000 });
-  r = await pg.evaluate(() => ({ hash: location.hash, on: document.querySelector('#wtKinds button.on').textContent, title: document.getElementById('wtListTitle').textContent, tab: document.getElementById('tabWaitBtn').classList.contains('on'),
+  r = await pg.evaluate(() => ({ hash: location.hash, on: document.querySelector('#wtKinds .wk.on').textContent + '|' + document.querySelector('#wtKinds button.on').textContent, title: document.getElementById('wtListTitle').textContent, tab: document.getElementById('tabWaitBtn').classList.contains('on'),
     names: [...document.querySelectorAll('#wtList .wt-row .wt-l1 b')].map(e => e.textContent), no: [...document.querySelectorAll('#wtList .wt-row .wt-no')].map(e => e.textContent),
     can: [...document.querySelectorAll('#wtList .wt-row')].map(e => e.classList.contains('can')), cnt: document.getElementById('wtCount').textContent,
     who: document.getElementById('wt-who').value, year: document.getElementById('wt-year').value, start: document.getElementById('wt-start').value, past: document.getElementById('wtPast').textContent }));
-  ok('주소 #wait · 예비 슈스가 기본 · 탭 켜짐', r.hash === '#wait' && /^예비 슈스 대기 명단/.test(r.on) && r.title === '2027 예비 슈스 대기 명단' && r.tab, JSON.stringify(r));
-  ok('예비 대기 2명 — 대기 시작일 빠른 순(이른대기 → 늦은대기), 완료 줄은 안 보임', r.names.join(',') === '이른대기,늦은대기' && r.no.join(',') === '1,2', r.names.join(','));
+  ok('주소 #wait · 예비 슈스가 기본 · 탭 켜짐', r.hash === '#wait' && /^예비 슈스 대기[^]*\|명단 보기$/.test(r.on) && r.title === '2027 예비 슈스 대기 명단' && r.tab, JSON.stringify(r));
+  ok('예비 대기 2명 — 기본 정렬 최근(늦은대기 → 이른대기), 완료 줄은 안 보임 · [최근] 켜짐', r.names.join(',') === '늦은대기,이른대기' && r.no.join(',') === '1,2' && (await pg.$eval('#wtSort button.on', e => e.textContent)) === '최근', r.names.join(','));
+  // 정렬 알약(2026-12-07 원장님 "최근 오래된 가나다") — 가나다 확인 뒤 아래 검사는 오래된 순으로
+  await pg.click('#wtSort button[data-sort="name"]');
+  ok('[가나다] → 이름 순(늦은대기 → 이른대기)', (await pg.$$eval('#wtList .wt-row .wt-l1 b', es => es.map(e => e.textContent))).join(',') === '늦은대기,이른대기');
+  await pg.click('#wtSort button[data-sort="old"]');
+  r.names = await pg.$$eval('#wtList .wt-row .wt-l1 b', es => es.map(e => e.textContent));
+  r.can = await pg.$$eval('#wtList .wt-row', es => es.map(e => e.classList.contains('can')));
+  ok('[오래된] → 대기 시작일 빠른 순(이른대기 → 늦은대기) · 이 기기에 기억', r.names.join(',') === '이른대기,늦은대기' && (await pg.evaluate(() => localStorage.getItem('wt_sort'))) === 'old', r.names.join(','));
   ok('이른대기(정원 13 > 12명)는 초록 줄, 늦은대기(정원 12)는 아님', r.can.join(',') === 'true,false', r.can.join(','));
   ok('머리 "대기 2명 · 이동 가능 1명 · 지난 기록 1건"', /대기 2명 · 이동 가능 1명 · 지난 기록 1건/.test(r.cnt), r.cnt);
   const kstNow = new Date(Date.now() + 9 * 3600e3), nextYr = kstNow.getUTCMonth() + 1 >= 3 ? kstNow.getUTCFullYear() + 1 : kstNow.getUTCFullYear();
@@ -143,7 +166,7 @@ function serve(){
   ok('희망 반 줄 — 반 이름·시간·담당T·12명 / 정원 13 · 자리 있음', /정규 고1 가 · 금 5:30 · 지원T/.test(r) && /12명 \/ 정원 13 · 자리 있음/.test(r), r);
   r = await pg.evaluate(() => { const e = document.querySelector('#wtList .wt-row[data-id="12"]'); const ks = [...e.querySelectorAll('.wt-info .k')].map(x => x.textContent); const d = e.querySelector('.wt-days');
     return { ks, days: d.textContent, long: d.classList.contains('long'), memo: (e.querySelector('.wt-memo') || {}).textContent, acts: [...e.querySelectorAll('.wt-acts button,.wt-acts select')].map(b => b.tagName === 'SELECT' ? '[' + [...b.options].map(o => o.textContent).join('/') + ']' : b.textContent.trim()), start: (() => { const ks = [...e.querySelectorAll('.wt-info .k')]; return ks[ks.findIndex(x => x.textContent === '대기 시작')].nextElementSibling.textContent; })() }; });
-  ok('카드(디자인 1d) — 정보 표 희망 반·학부모님·대기 시작·작성자 · 대기 일수 배지 · 메모 띠 · 액션 [삭제][상태 바꾸기…: 입학·입테탈락·블랙·회신없음·의사없음][고치기][등록으로 전환]', r.ks.join(',') === '희망 반,대기 시작,작성자' && /일째/.test(r.days) && !r.long && r.memo === '슈톡에서 올림' && r.acts.join(',') === '삭제,[상태 바꾸기…/입학/입테탈락/블랙/회신없음/의사없음],고치기,등록으로 전환' && r.start === '2026.10.1', JSON.stringify(r));
+  ok('카드(디자인 1d) — 정보 표 희망 반·학부모님·대기 시작·작성자 · 대기 일수 배지 · 메모 띠 · 액션 [삭제][상태 바꾸기…: 등록·불합격·입학 의사 없음·블랙][고치기][등록으로 전환]', r.ks.join(',') === '희망 반,대기 시작,작성자' && /일째/.test(r.days) && !r.long && r.memo === '슈톡에서 올림' && r.acts.join(',') === '삭제,[상태 바꾸기…/등록/불합격/입학 의사 없음/블랙],고치기,등록으로 전환' && r.start === '2026.10.1', JSON.stringify(r));
 
   // ② 반 드롭다운(인원) · 정원 자동
   r = await pg.evaluate(() => [...document.querySelectorAll('#wt-class option')].map(o => o.textContent));
@@ -195,26 +218,34 @@ function serve(){
   let p = patches[patches.length - 1];
   ok('PATCH 정원 14·메모 → 늦은대기도 초록 줄', p[0] === 11 && p[1].cap === 14 && p[1].memo === '정원 늘려 주심' && p[1].want_class_id === 'r001' && p[1].updated_by_name === '김현지' && p[1].name === '늦은대기' && p[1].year === 2027 && p[1].grade === '고1', JSON.stringify(p));
 
-  // ⑤ 상태 바꾸기(회신없음 · 메모) → 지난 기록 → 다시 바꾸기 → 다시 대기로 → 삭제 (2026-10-30 원장님)
+  // ⑤ 묶음 탭(2026-12-07 원장님 — 입학 진행중 · 계속 대기 · 등록 · 불합격 · 입학 의사 없음 · 블랙) + 상태 바꾸기 → 삭제
+  const tabs = () => pg.evaluate(() => [...document.querySelectorAll('#wtGrp button')].map(b => b.textContent.replace(/\s+/g, ' ').trim() + (b.classList.contains('on') ? '*' : '')));
+  r = await tabs();
+  ok('예비 명단 묶음 탭 여섯 개 · 처음은 계속 대기(진행중 0) · 옛 완료 줄은 등록에', r.length === 6 && r[0] === '입학 진행중 0' && /^계속 대기 \d+\*$/.test(r[1]) && r[2] === '등록 1' && r[5] === '블랙 0', JSON.stringify(r));
   promptAnswer = '다른 학원 등록'; dialogs = [];
-  await pg.selectOption('#wtList .wt-row[data-id="11"] select[data-act="status"]', '회신없음');
+  await pg.selectOption('#wtList .wt-row[data-id="11"] select[data-act="status"]', '의사없음');
   await pg.waitForFunction(() => !document.querySelector('#wtList .wt-row[data-id="11"]'), null, { timeout: 5000 });
   p = patches[patches.length - 1];
-  ok('상태 드롭다운 회신없음 → 메모 묻고 PATCH status 회신없음·메모·누가', /「회신없음」/.test(dialogs[0] || '') && /비워도/.test(dialogs[0] || '') && p[0] === 11 && p[1].status === '회신없음' && p[1].done_note === '다른 학원 등록' && p[1].done_by_name === '김현지', JSON.stringify(p));
-  await pg.click('#wtPast');
-  r = await pg.evaluate(() => ({ rows: [...document.querySelectorAll('#wtList .wt-row.done')].map(e => e.getAttribute('data-id') + ':' + e.querySelector('.wt-st').textContent + ':' + e.querySelector('.wt-st').className),
-    head: [...document.querySelectorAll('#wtList .wt-note')].map(e => e.textContent).join('|'), acts: [...document.querySelectorAll('#wtList .wt-row[data-id="11"] .wt-acts button,#wtList .wt-row[data-id="11"] .wt-acts select')].map(b => b.tagName === 'SELECT' ? '[' + [...b.options].map(o => o.textContent).join('/') + ']' : b.textContent.trim()) }));
-  ok('지난 기록 — 회신없음(최근 먼저, 회색 알약)·옛 완료 줄(초록) + 머리 "지난 기록 — 회신없음 1 · 완료 1" + 지난 줄 액션 [삭제][상태(다시 대기로·입학…)][다시 대기로]', r.rows.length === 2 && /^11:회신없음 · 다른 학원 등록 \(김현지\):wt-st mute$/.test(r.rows[0]) && /^14:완료 · 신입 등록 전환.*:wt-st done$/.test(r.rows[1]) && r.head === '지난 기록 — 회신없음 1 · 완료 1' && r.acts.join(',') === '삭제,[상태 바꾸기…/다시 대기로/입학/입테탈락/블랙/의사없음],다시 대기로', JSON.stringify(r));
+  ok('상태 드롭다운 입학 의사 없음 → 메모 묻고 PATCH status 의사없음·메모·누가 → 계속 대기에서 빠짐', /「입학 의사 없음」/.test(dialogs[0] || '') && /비워도/.test(dialogs[0] || '') && p[0] === 11 && p[1].status === '의사없음' && p[1].done_note === '다른 학원 등록' && p[1].done_by_name === '김현지', JSON.stringify(p));
+  await pg.click('#wtGrp button[data-grp="의사없음"]');
+  r = await pg.evaluate(() => ({ rows: [...document.querySelectorAll('#wtList .wt-row')].map(e => e.getAttribute('data-id') + ':' + e.querySelector('.wt-st').textContent + ':' + e.querySelector('.wt-st').className),
+    acts: [...document.querySelectorAll('#wtList .wt-row[data-id="11"] .wt-acts button,#wtList .wt-row[data-id="11"] .wt-acts select')].map(b => b.tagName === 'SELECT' ? '[' + [...b.options].map(o => o.textContent).join('/') + ']' : b.textContent.trim()) }));
+  ok('입학 의사 없음 탭 — 회색 알약 「입학 의사 없음 · 메모 (누가)」 · 액션 [삭제][상태(계속 대기·등록·불합격·블랙)][계속 대기로]', r.rows.length === 1 && /^11:입학 의사 없음 · 다른 학원 등록 \(김현지\):wt-st mute$/.test(r.rows[0]) && r.acts.join(',') === '삭제,[상태 바꾸기…/계속 대기/등록/불합격/블랙],계속 대기로', JSON.stringify(r));
   promptAnswer = ''; dialogs = [];
   await pg.selectOption('#wtList .wt-row[data-id="11"] select[data-act="status"]', '블랙');
-  await pg.waitForFunction(() => /블랙/.test((document.querySelector('#wtList .wt-row[data-id="11"] .wt-st') || {}).textContent || ''), null, { timeout: 5000 });
+  await pg.waitForFunction(() => !document.querySelector('#wtList .wt-row[data-id="11"]'), null, { timeout: 5000 });
   p = patches[patches.length - 1];
+  await pg.click('#wtGrp button[data-grp="블랙"]');
   r = await pg.evaluate(() => document.querySelector('#wtList .wt-row[data-id="11"] .wt-st').className);
-  ok('지난 줄에서 블랙으로 다시 바꾸기(메모 비움) → PATCH 블랙 · 검은 알약', p[0] === 11 && p[1].status === '블랙' && p[1].done_note === '' && r === 'wt-st blk', JSON.stringify(p) + ' ' + r);
+  ok('블랙으로 바꾸면 블랙 탭으로(메모 비움, 검은 알약)', p[0] === 11 && p[1].status === '블랙' && p[1].done_note === '' && r === 'wt-st blk', JSON.stringify(p) + ' ' + r);
   const actBefore = acts.length;
   await pg.click('#wtList .wt-row[data-id="11"] button[data-act="restore"]');
-  await pg.waitForFunction(() => { const e = document.querySelector('#wtList .wt-row[data-id="11"]'); return e && !e.classList.contains('done'); }, null, { timeout: 5000 });
-  ok('[다시 대기로] → status 대기', patches[patches.length - 1][1].status === '대기');
+  await pg.waitForFunction(() => !document.querySelector('#wtList .wt-row[data-id="11"]'), null, { timeout: 5000 });
+  await pg.click('#wtGrp button[data-grp="대기"]');
+  ok('[계속 대기로] → status 대기 · 계속 대기 탭에 다시', patches[patches.length - 1][1].status === '대기' && !!(await pg.$('#wtList .wt-row[data-id="11"]')));
+  await pg.click('#wtGrp button[data-grp="등록"]');
+  r = await pg.evaluate(() => (document.querySelector('#wtList .wt-row[data-id="14"] .wt-st') || {}).textContent || '');
+  ok('등록 탭 — 옛 완료 줄은 「등록」으로', /^등록 · 신입 등록 전환/.test(r), r);
   dialogs = []; confirmNo = true;
   await pg.click('#wtList .wt-row[data-id="14"] button[data-act="del"]');
   await pg.waitForTimeout(300);
@@ -224,9 +255,10 @@ function serve(){
   await pg.click('#wtList .wt-row[data-id="14"] button[data-act="del"]');
   await pg.waitForFunction(() => !document.querySelector('#wtList .wt-row[data-id="14"]'), null, { timeout: 5000 });
   await pg.waitForTimeout(700);
-  r = await pg.evaluate(() => ({ past: document.getElementById('wtPast').style.display, cnt: document.getElementById('wtCount').textContent }));
-  ok('[삭제] 확인 → DELETE id=14 → 줄 사라짐 · 지난 기록 버튼 숨김', dels.join(',') === '14' && r.past === 'none' && !/지난 기록/.test(r.cnt), JSON.stringify(r) + ' ' + dels.join(','));
+  r = await pg.evaluate(() => ({ empty: (document.querySelector('#wtList .mgr-empty') || {}).textContent || '', tab: document.querySelector('#wtGrp button[data-grp="등록"]').textContent }));
+  ok('[삭제] 확인 → DELETE id=14 → 등록 탭 비어 있음', dels.join(',') === '14' && /등록에 학생이 없어요/.test(r.empty) && /등록 0/.test(r.tab), JSON.stringify(r) + ' ' + dels.join(','));
   ok('상태 바꾸기·삭제는 티쳐스 활동 알림 묶음으로', acts.slice(actBefore).some(a => JSON.stringify(a).includes('삭제')) && acts.some(a => /상태 블랙/.test(JSON.stringify(a))), JSON.stringify(acts.slice(-2)).slice(0, 200));
+  await pg.click('#wtGrp button[data-grp="대기"]');
 
   // ⑥ 재원 슈스 반 이동 대기
   await pg.click('#wtKinds button[data-kind="재원"]');
@@ -261,7 +293,7 @@ function serve(){
   ok('재원 줄 액션은 [삭제][대기 취소][고치기][이동 완료] — 상태 드롭다운 없음(종전 그대로)', r === '삭제,대기 취소,고치기,이동 완료', r);
   dialogs = [];
   await pg.click('#wtList .wt-row[data-id="13"] button[data-act="moved"]');
-  await pg.waitForFunction(() => document.querySelector('#wtList .wt-row[data-id="13"].done'), null, { timeout: 5000 });   // 지난 기록을 펼쳐 둔 상태라 완료 줄로 남는다
+  await pg.waitForFunction(() => !document.querySelector('#wtList .wt-row[data-id="13"]:not(.done)'), null, { timeout: 5000 });
   p = patches[patches.length - 1];
   ok('[이동 완료] → 확인 창(전체 시간표에서 따로) → status 완료 · 반 이동 완료', /전체 시간표/.test(dialogs[0] || '') && p[0] === 13 && p[1].status === '완료' && p[1].done_note === '반 이동 완료', JSON.stringify(p));
 
@@ -374,14 +406,14 @@ function serve(){
 
   // ⑦-9 학년(·학교)으로 거른 학생 전부의 학부모님 연락처를 엑셀로(2026-11-06 원장님 — 고르기 칸 없이 거른 학생 모두)
   r = await pg.evaluate(() => ({ bar: document.getElementById('wtSelBar').textContent, ck: document.querySelectorAll('#wtList input[type=checkbox]').length, rows: document.querySelectorAll('#wtList .wt-row:not(.done)').length }));
-  ok('고르기 칸 없음 · "전체 n명" + [n명 엑셀로 받기]', r.ck === 0 && new RegExp('전체 ' + r.rows + '명').test(r.bar) && new RegExp(r.rows + '명 엑셀로 받기').test(r.bar), JSON.stringify(r));
+  ok('고르기 칸 없음 · "계속 대기 n명"(지금 묶음) + [n명 엑셀로 받기]', r.ck === 0 && new RegExp('계속 대기 ' + r.rows + '명').test(r.bar) && new RegExp(r.rows + '명 엑셀로 받기').test(r.bar), JSON.stringify(r));
   await pg.click('#wtFilt button[data-f="fg"][data-v="고1"]');
   r = await pg.evaluate(() => ({ bar: document.getElementById('wtSelBar').textContent, names: [...document.querySelectorAll('#wtList .wt-row:not(.done) .wt-l1 b')].map(e => e.textContent), ph: [...document.querySelectorAll('#wtList .wt-row:not(.done) a[href^="tel:"]')].map(e => e.textContent) }));
   ok('학년 고1을 고르면 "고1 n명" — 보이는 학생 수와 같음', new RegExp('고1 ' + r.names.length + '명').test(r.bar) && r.names.length >= 1, JSON.stringify(r));
   const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#wtSelBar [data-sb="xlsx"]')]);
   const xf = path.join(process.env.WT_XLSX_DIR || require('os').tmpdir(), 'wt-' + Date.now() + '.xlsx'); await dl.saveAs(xf);
   const py = require('child_process').execFileSync('python3', ['-I', '-c', "import sys,zipfile,re;z=zipfile.ZipFile(sys.argv[1]);x=z.read('xl/worksheets/sheet1.xml').decode();print(z.testzip() is None, len(re.findall('<row ',x)));print('|'.join(re.findall(r'<t xml:space=\"preserve\">([^<]*)</t>',x)))", xf]).toString().split('\n');
-  ok('파일 이름 = 대기슈스_예비_고1_학부모님연락처_날짜.xlsx', /^대기슈스_예비_고1_학부모님연락처_\d{4}-\d{2}-\d{2}\.xlsx$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+  ok('파일 이름 = 대기슈스_예비_계속대기_고1_학부모님연락처_날짜.xlsx', /^대기슈스_예비_계속대기_고1_학부모님연락처_\d{4}-\d{2}-\d{2}\.xlsx$/.test(dl.suggestedFilename()), dl.suggestedFilename());
   ok('엑셀 = 깨지지 않은 zip · 머리 + 고1 학생 수만큼', py[0] === 'True ' + (r.names.length + 1), py[0]);
   ok('머리글·이름·연락처(하이픈 글자)가 들어감', /^번호\|이름\|연도\|학년\|학교\|학부모님 연락처\|희망 반\|대기 시작일\|상태\|메모\|작성자\|/.test(py[1]) && r.names.every(n => py[1].includes('|' + n + '|')) && r.ph.every(p => py[1].includes(p)), py[1]);
   await pg.waitForTimeout(900);
@@ -423,6 +455,105 @@ function serve(){
   ok('[지우기]로 찾기를 풂', r.q === '' && r.note === '' && r.x, JSON.stringify(r));
   await pg.evaluate(() => wtSetKind('예비'));
 
+  // ⑦-10 입학상담(2026-12-06 원장님 — 문의 → 상담 → 입학테스트 → 결과 안내, 허브 마이그레이션 202612060001)
+  r = await pg.evaluate(() => ({ btn: document.querySelectorAll('#wtList button[data-act="cs"]').length, via: document.getElementById('wtViaRow').style.display }));
+  ok('마이그레이션 전(cs_* 칸 없음)에는 [입학상담]·문의 경로가 숨음', r.btn === 0 && r.via === 'none', JSON.stringify(r));
+  const tmr = new Date(Date.parse(today + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
+  const CS0 = { cs_stage: '', cs_via: '', cs_by: null, cs_by_name: '', cs_at: null, cs_note: '', test_by: null, test_by_name: '', test_at: null, test_score: '', test_result: '', test_note: '', result_note: '', cs_log: [], cs_mode: '', test_loc: '' };
+  WL.forEach(x => Object.assign(x, JSON.parse(JSON.stringify(CS0)), x.id === 11 ? { cs_stage: '상담 예정', cs_via: '카카오톡', cs_by: 'u-ej', cs_by_name: '이은지', cs_at: tmr + 'T07:00:00Z' } : {}));
+  await pg.click('#wtListCard .wt-head .bt .wt-pill:last-child');
+  await pg.waitForFunction(() => document.querySelectorAll('#wtList button[data-act="cs"]').length >= 1, null, { timeout: 6000 });
+  r = await pg.evaluate(() => {
+    const row = [...document.querySelectorAll('#wtList .wt-row')].find(e => e.querySelector('.wt-l1 b').textContent === '늦은대기');
+    return { pill: (row.querySelector('.wt-cs') || {}).textContent, info: row.querySelector('.wt-info').textContent, via: document.getElementById('wtViaRow').style.display,
+      ag: [...document.querySelectorAll('#wtAgenda button')].map(b => b.textContent), agh: (document.querySelector('#wtAgenda .ah') || {}).textContent,
+      st: [...document.querySelectorAll('#wtFilt button[data-f="fst"]')].map(b => b.textContent.replace(/\s+/g, ' ').trim()) };
+  });
+  ok('단계 알약 「상담 예정」 · 정보에 문의 경로·상담 일시(오후 4:00)·이은지 팀장님', r.pill === '상담 예정' && /문의카카오톡/.test(r.info) && /상담.*오후 4:00 · 이은지 팀장님/.test(r.info), JSON.stringify(r));
+  ok('다가오는 상담·입학테스트 1건 — 날짜·상담·이름·맡은 분', r.ag.length === 1 && /상담/.test(r.ag[0]) && /늦은대기/.test(r.ag[0]) && /이은지 팀장님/.test(r.ag[0]) && /1건/.test(r.agh), JSON.stringify(r.ag));
+  ok('상담 단계 거르기 = 전체 · 상담 예정 1 · 기록 없음 1 · 등록 폼에 문의 경로', r.st.join('|') === '전체|상담 예정1|기록 없음1' && r.via === 'flex', JSON.stringify(r));
+  await pg.click('#wtFilt button[data-f="fst"][data-v="상담 예정"]');
+  r = await pg.evaluate(() => [...document.querySelectorAll('#wtList .wt-row:not(.done) .wt-l1 b')].map(b => b.textContent));
+  ok('「상담 예정」을 고르면 그 학생만', r.join(',') === '늦은대기', r.join(','));
+  await pg.click('#wtFilt button[data-f="fst"][data-v=""]');
+  // 문의 접수로 등록
+  await pg.fill('#wt-name', '문의학생'); await pg.selectOption('#wt-via', '전화'); await pg.click('#wtSave');
+  await pg.waitForFunction(() => /문의학생/.test(document.getElementById('wtStatus').textContent));
+  let pb = posts[posts.length - 1];
+  ok('문의 경로를 고르고 올리면 cs_stage 문의 · cs_via 전화 · 기록 한 줄', pb.cs_stage === '문의' && pb.cs_via === '전화' && pb.cs_log.length === 1 && /문의 접수 · 전화/.test(pb.cs_log[0].what) && pb.cs_log[0].by === '김현지', JSON.stringify(pb));
+  // 입학상담 창 — 상담 잡기 + DM
+  const openCs = async name => { await pg.evaluate(n => { const row = [...document.querySelectorAll('#wtList .wt-row')].find(e => e.querySelector('.wt-l1 b').textContent === n); row.querySelector('button[data-act="cs"]').click(); }, name); await pg.waitForSelector('#wtList .wt-cspan'); };
+  await openCs('문의학생'); const qid = WL.find(x => x.name === '문의학생').id;
+  r = await pg.evaluate(() => ({ steps: [...document.querySelectorAll('.wt-cspan .cs-steps button')].map(b => b.textContent), by: [...document.querySelectorAll('.wt-cspan .c-by optgroup')].map(g => g.label + ':' + [...g.querySelectorAll('option')].map(o => o.textContent).join(',')) }));
+  ok('입학상담 창 — 단계 6개 · 맡은 분 드롭다운 맨 위 입학상담 세 분', r.steps.join(',') === '문의,상담 예정,상담 완료,입테 예정,입테 완료,결과 안내' && r.by[0] === '입학상담:박언호 대표님,이은지 팀장님,남주혜 센터장님' && /그 밖의 선생님:김현지/.test(r.by[1]), JSON.stringify(r));
+  await pg.selectOption('.wt-cspan .c-by', 'u-park'); await pg.fill('.wt-cspan .c-at', tmr + 'T15:00'); await pg.selectOption('.wt-cspan .c-via', '방문');
+  const n0 = patches.length;
+  await pg.click('.wt-cspan button[data-act="cssave"]');
+  await pg.waitForFunction(() => /저장했습니다/.test((document.querySelector('.wt-cspan .c-st') || {}).textContent || ''), null, { timeout: 5000 });
+  await pg.waitForTimeout(300);
+  let pt = patches.slice(n0).find(x => x[0] === qid)[1];
+  ok('저장 PATCH — 단계는 적은 내용대로 「상담 예정」 · 일시 +09:00 · 맡은 분 id·이름 · 기록', pt.cs_stage === '상담 예정' && pt.cs_at === tmr + 'T15:00:00+09:00' && pt.cs_by === 'u-park' && pt.cs_by_name === '박언호대표님' && pt.cs_via === '방문' && pt.cs_log.length === 2 && /상담 예정 · 문의 경로 방문 · 상담 .*오후 3:00 박언호 대표님/.test(pt.cs_log[1].what), JSON.stringify(pt));
+  let nt = notes[notes.length - 1];
+  ok('맡은 분께 슈톡 DM(msg_note_send) — 첫 줄 「[입학상담] 문의학생 상담 날짜 오후 3:00」 · 300자 안', notes.length === 1 && nt.p_to.join() === 'u-park' && /^\[입학상담\] 문의학생 상담 .*오후 3:00\n/.test(nt.p_text) && nt.p_text.length <= 300 && /문의 경로: 방문/.test(nt.p_text), JSON.stringify(nt));
+  ok('DM 할 일의 휴대폰 알림(msg-push hand)', pushes.some(x => x.action === 'hand' && x.task_id === 901), JSON.stringify(pushes));
+  r = await pg.evaluate(() => ({ st: document.querySelector('.wt-cspan .c-st').textContent, log: document.querySelector('.wt-cspan .cs-log').textContent }));
+  ok('저장 안내에 DM 보낸 것 · 창 아래 기록', /박언호 대표님 상담 일정을 슈톡 DM으로 알렸어요/.test(r.st) && /김현지 · 상담 예정/.test(r.log), JSON.stringify(r));
+  // 같은 내용으로 다시 저장 — 바뀐 게 없으면 저장·DM 없음
+  const n1 = patches.length; await pg.click('.wt-cspan button[data-act="cssave"]'); await pg.waitForTimeout(300);
+  r = await pg.evaluate(() => document.querySelector('.wt-cspan .c-st').textContent);
+  ok('바뀐 게 없으면 저장하지 않음', patches.length === n1 && notes.length === 1 && /바뀐 내용이 없어요/.test(r), r);
+  // 입학테스트를 내가 맡음 — 본인에게는 DM 없음
+  await pg.fill('.wt-cspan .c-note', '모의고사 3등급, 문학 약함'); await pg.selectOption('.wt-cspan .c-tby', 'u-hj'); await pg.fill('.wt-cspan .c-tat', tmr + 'T17:00');
+  await pg.click('.wt-cspan button[data-act="cssave"]');
+  await pg.waitForFunction(() => /본인이 맡은/.test((document.querySelector('.wt-cspan .c-st') || {}).textContent || ''), null, { timeout: 5000 });
+  pt = patches[patches.length - 1][1];
+  ok('상담 내용 + 테스트 일정 → 단계 「입테 예정」 · 상담 DM은 다시 안 감 · 본인 테스트는 DM 없다고 안내', pt.cs_stage === '입테 예정' && pt.test_by_name === '김현지' && notes.length === 2 && notes[1].p_to.join() === 'u-hj', JSON.stringify([pt.cs_stage, notes.length]));
+  r = await pg.evaluate(() => [...document.querySelectorAll('#wtGrp button')].map(b => b.textContent.replace(/\s+/g, ' ').trim() + (b.classList.contains('on') ? '*' : '')));
+  ok('입학테스트 일정을 잡으면 저절로 「입학 진행중」 탭으로 옮겨 가고 열린 창도 따라감', /^입학 진행중 [1-9]\d*\*$/.test(r[0]) && !!(await pg.$('.wt-cspan')), JSON.stringify(r));
+  // 단계를 손으로 고르기
+  await pg.click('.wt-cspan .cs-steps button[data-st="상담 완료"]'); await pg.fill('.wt-cspan .c-tnote', '다시 잡기로');
+  await pg.click('.wt-cspan button[data-act="cssave"]'); await pg.waitForTimeout(400);
+  ok('단계 알약을 직접 누르면 그 단계로 저장', patches[patches.length - 1][1].cs_stage === '상담 완료', patches[patches.length - 1][1].cs_stage);
+  // 상태 드롭다운에서 입학 진행중 ↔ 계속 대기(2026-12-07 원장님 "입학 진행중 상태가 없어요")
+  const csRow = () => pg.evaluate(() => { const row = [...document.querySelectorAll('#wtList .wt-row')].find(e => e.querySelector('.wt-cspan')) || null; return row && row.getAttribute('data-id'); });
+  let cid = await csRow();
+  r = await pg.evaluate(id => [...document.querySelector('#wtList .wt-row[data-id="' + id + '"] select[data-act="status"]').options].map(o => o.textContent).join('/'), cid);
+  ok('상담 완료로 되돌린 줄은 계속 대기 — 상태 드롭다운 맨 위에 「입학 진행중」', /^상태 바꾸기…\/입학 진행중\/등록/.test(r), r);
+  await pg.selectOption('#wtList .wt-row[data-id="' + cid + '"] select[data-act="status"]', '진행'); await pg.waitForTimeout(400);
+  pt = patches[patches.length - 1][1];
+  r = await pg.evaluate(() => [...document.querySelectorAll('#wtGrp button')].map(b => b.textContent.replace(/\s+/g, ' ').trim() + (b.classList.contains('on') ? '*' : '')));
+  ok('「입학 진행중」을 고르면 상태 대기 · 단계 입테 예정 · 기록 한 줄 · 입학 진행중 탭으로', pt.status === '대기' && pt.cs_stage === '입테 예정' && /입학 진행중으로/.test(JSON.stringify(pt.cs_log)) && /^입학 진행중 [1-9]\d*\*$/.test(r[0]), JSON.stringify([pt.status, pt.cs_stage, r[0]]));
+  await pg.selectOption('#wtList .wt-row[data-id="' + cid + '"] select[data-act="status"]', '대기'); await pg.waitForTimeout(400);
+  pt = patches[patches.length - 1][1];
+  ok('「계속 대기」를 고르면 단계를 상담 완료로 돌리고 계속 대기 탭으로', pt.status === '대기' && pt.cs_stage === '상담 완료', JSON.stringify([pt.status, pt.cs_stage]));
+  await pg.click('#wtGrp button[data-grp="대기"]').catch(() => {});
+  if (!(await pg.$('#wtList .wt-cspan'))) await openCs(await pg.evaluate(id => document.querySelector('#wtList .wt-row[data-id="' + id + '"] .wt-l1 b').textContent, cid));
+  // 상담 방식·테스트 장소 (2026-12-07 원장님 — 일정은 대기 슈스에서 잡는다)
+  await pg.click('.wt-cspan .cs-mode button[data-mode="전화"]'); await pg.selectOption('.wt-cspan .c-tloc', '화정센터'); await pg.selectOption('.wt-cspan .c-tby', 'u-park');
+  const nn = notes.length; await pg.click('.wt-cspan button[data-act="cssave"]');
+  await pg.waitForFunction(() => /저장했습니다/.test((document.querySelector('.wt-cspan .c-st') || {}).textContent || ''), null, { timeout: 5000 });
+  pt = patches[patches.length - 1][1];
+  ok('상담 방식 전화 · 테스트 장소 화정센터 저장 · DM 첫 줄에 장소', pt.cs_mode === '전화' && pt.test_loc === '화정센터' && notes.length === nn + 1 && /입학테스트 .* · 화정센터\n/.test(notes[notes.length - 1].p_text) && /상담 방식 전화/.test(pt.cs_log[pt.cs_log.length - 1].what), JSON.stringify([pt.cs_mode, pt.test_loc, (notes[notes.length - 1] || {}).p_text]));
+  // 탈락 → 상태 입테탈락
+  dialogs = [];
+  await pg.fill('.wt-cspan .c-score', '41점'); await pg.selectOption('.wt-cspan .c-tres', '탈락');
+  await pg.click('.wt-cspan button[data-act="cssave"]');
+  await pg.waitForFunction(() => !document.querySelector('.wt-cspan'), null, { timeout: 5000 });
+  pt = patches[patches.length - 1];
+  ok('테스트 결과 탈락 → 「입테탈락으로 바꿀까요?」 확인 뒤 상태 입테탈락(메모 점수)', dialogs.some(d => /입테탈락/.test(d)) && pt[0] === qid && pt[1].status === '입테탈락' && /41점/.test(pt[1].done_note) && patches[patches.length - 2][1].cs_stage === '입테 완료', JSON.stringify(pt));
+  // 통화 기록(2026-12-08 원장님 "이미 통화한 계속 대기자와 한번도 연락하지 않은 신규 대기자가 구분되지 않아요")
+  await pg.click('#wtGrp button[data-grp="대기"]'); await pg.waitForTimeout(200);
+  r = await pg.evaluate(() => [...document.querySelectorAll('#wtList .wt-sec')].map(e => e.textContent));
+  ok('계속 대기 = 「아직 연락하지 않은 신규 대기」 묶음이 먼저 · 줄마다 「연락 전」', /^아직 연락하지 않은 신규 대기 \d+명/.test(r[0] || '') && !!(await pg.$('#wtList .wt-call.new')), JSON.stringify(r));
+  const calRow = await pg.evaluate(() => { const e = document.querySelector('#wtList .wt-call.new'); return e && e.closest('.wt-row').getAttribute('data-id'); });
+  promptAnswer = '1월부터 원함';
+  await pg.click('#wtList .wt-row[data-id="' + calRow + '"] button[data-act="call"]'); await pg.waitForTimeout(400);
+  pt = patches[patches.length - 1][1];
+  r = await pg.evaluate(id => { const row = document.querySelector('#wtList .wt-row[data-id="' + id + '"]'); return row && [row.querySelector('.wt-call') && row.querySelector('.wt-call').textContent, [...document.querySelectorAll('#wtList .wt-sec, #wtList .wt-row')].findIndex(e => e === row) > [...document.querySelectorAll('#wtList .wt-sec')].findIndex(e => /통화한 계속 대기/.test(e.textContent))]; }, calRow);
+  ok('[통화했어요] → 기록에 「통화 · 메모」 · 「통화 M/D」 표시 · 통화한 계속 대기 묶음으로', /^통화 · 1월부터 원함$/.test(pt.cs_log[pt.cs_log.length - 1].what) && /^통화 \d+\/\d+/.test(r[0] || '') && r[1] === true, JSON.stringify([pt.cs_log, r]));
+  promptAnswer = '';
+  if (process.env.SHOT){ await openCs('늦은대기'); await pg.locator('#wtListCard').screenshot({ path: path.join(process.env.SHOT, 'wait-consult.png') }); await pg.click('.wt-cspan button[data-act="cs"]'); }
+
   // ⑧ 표 없음(마이그레이션 전)
   wlMissing = true;
   await pg.click('#wtListCard .wt-head .bt .wt-pill:last-child');
@@ -430,6 +561,9 @@ function serve(){
   r = await pg.evaluate(() => document.getElementById('wtSave').disabled);
   ok('표가 없으면 마이그레이션 안내 + 올리기 잠김', r);
 
+  // 2026-12-07 대기 리스트 확인 / 대기 등록 화면 나눔
+  r = await pg.evaluate(() => { wtSetMode('list'); const v = id => getComputedStyle(document.getElementById(id)).display !== 'none'; const a = { form: v('wtFormCard'), list: v('wtListCard') }; wtSetMode('add'); a.form2 = v('wtFormCard'); a.list2 = v('wtListCard'); a.on = document.querySelector('#wtKinds button.on').textContent + '|' + document.querySelector('#wtKinds button.on').getAttribute('data-kind'); wtSetKind('재원'); a.lbl = document.querySelector('#wtKinds button.on').getAttribute('data-kind'); a.keep = WT.mode; wtSetMode(''); a.none = !v('wtFormCard') && !v('wtListCard') && !v('wtStatCard'); wtSetKind('예비'); wtSetMode('list'); return a; });
+  ok('[명단 보기]는 현황·명단만 · [대기 등록]은 등록 폼만 · 종류를 바꾸면 그 카드 버튼이 켜짐 · 다시 닫으면 모두 닫힘', !r.form && r.list && r.form2 && !r.list2 && r.on === '대기 등록|예비' && r.lbl === '재원' && r.keep === 'add' && r.none, JSON.stringify(r));
   ok('페이지 오류 없음', perr === 0);
   await br.close(); srv.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
