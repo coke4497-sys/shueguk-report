@@ -486,15 +486,15 @@ function serve(){
   await openCs('문의학생'); const qid = WL.find(x => x.name === '문의학생').id;
   r = await pg.evaluate(() => ({ steps: [...document.querySelectorAll('.wt-cspan .cs-steps button')].map(b => b.textContent), by: [...document.querySelectorAll('.wt-cspan .c-by optgroup')].map(g => g.label + ':' + [...g.querySelectorAll('option')].map(o => o.textContent).join(',')) }));
   ok('입학상담 창 — 단계 6개 · 맡은 분 드롭다운 맨 위 입학상담 세 분', r.steps.join(',') === '문의,상담 예정,상담 완료,입테 예정,입테 완료,결과 안내' && r.by[0] === '입학상담:박언호 대표님,이은지 팀장님,남주혜 센터장님' && /그 밖의 선생님:김현지/.test(r.by[1]), JSON.stringify(r));
-  await pg.selectOption('.wt-cspan .c-by', 'u-park'); await pg.fill('.wt-cspan .c-at', tmr + 'T15:00'); await pg.selectOption('.wt-cspan .c-via', '방문');
+  await pg.selectOption('.wt-cspan .c-by', 'u-park'); await pg.selectOption('.wt-cspan .c-via', '방문');
   const n0 = patches.length;
   await pg.click('.wt-cspan button[data-act="cssave"]');
   await pg.waitForFunction(() => /저장했습니다/.test((document.querySelector('.wt-cspan .c-st') || {}).textContent || ''), null, { timeout: 5000 });
   await pg.waitForTimeout(300);
   let pt = patches.slice(n0).find(x => x[0] === qid)[1];
-  ok('저장 PATCH — 단계는 적은 내용대로 「상담 예정」 · 일시 +09:00 · 맡은 분 id·이름 · 기록', pt.cs_stage === '상담 예정' && pt.cs_at === tmr + 'T15:00:00+09:00' && pt.cs_by === 'u-park' && pt.cs_by_name === '박언호대표님' && pt.cs_via === '방문' && pt.cs_log.length === 2 && /상담 예정 · 문의 경로 방문 · 상담 .*오후 3:00 박언호 대표님/.test(pt.cs_log[1].what), JSON.stringify(pt));
+  ok('저장 PATCH — 상담 일시 칸 없음 · 단계 「상담 예정」 · 맡은 분 id·이름 · 기록', !(await pg.$('.wt-cspan .c-at')) && pt.cs_stage === '상담 예정' && !pt.cs_at && pt.cs_by === 'u-park' && pt.cs_by_name === '박언호대표님' && pt.cs_via === '방문' && pt.cs_log.length === 2 && /상담 예정 · 문의 경로 방문 · 상담 박언호 대표님/.test(pt.cs_log[1].what), JSON.stringify(pt));
   let nt = notes[notes.length - 1];
-  ok('맡은 분께 슈톡 DM(msg_note_send) — 첫 줄 「[입학상담] 문의학생 상담 날짜 오후 3:00」 · 300자 안', notes.length === 1 && nt.p_to.join() === 'u-park' && /^\[입학상담\] 문의학생 상담 .*오후 3:00\n/.test(nt.p_text) && nt.p_text.length <= 300 && /문의 경로: 방문/.test(nt.p_text), JSON.stringify(nt));
+  ok('맡은 분께 슈톡 DM(msg_note_send) — 첫 줄 「[입학상담] 문의학생 상담 맡음」 · 300자 안', notes.length === 1 && nt.p_to.join() === 'u-park' && /^\[입학상담\] 문의학생 상담 맡음/.test(nt.p_text) && nt.p_text.length <= 300 && /문의 경로: 방문/.test(nt.p_text), JSON.stringify(nt));
   ok('DM 할 일의 휴대폰 알림(msg-push hand)', pushes.some(x => x.action === 'hand' && x.task_id === 901), JSON.stringify(pushes));
   r = await pg.evaluate(() => ({ st: document.querySelector('.wt-cspan .c-st').textContent, log: document.querySelector('.wt-cspan .cs-log').textContent }));
   ok('저장 안내에 DM 보낸 것 · 창 아래 기록', /박언호 대표님 상담 일정을 슈톡 DM으로 알렸어요/.test(r.st) && /김현지 · 상담 예정/.test(r.log), JSON.stringify(r));

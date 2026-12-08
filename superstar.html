@@ -521,7 +521,10 @@
   .wt-cspan .cs-mode{display:flex;gap:6px;margin:4px 0 2px;}
   .wt-cspan .cs-mode button{border:0;border-radius:999px;background:#f3f5f1;color:#54655c;font:inherit;font-size:13px;padding:6px 16px;cursor:pointer;}
   .wt-cspan .cs-mode button.on{background:#e6e2f2;color:#4a4266;font-weight:700;}
-  .wt-cspan input[type=datetime-local],.wt-cspan input[type=text]{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:14px;background:#fafbfa;color:var(--ink);}
+  .wt-cspan input[type=datetime-local],.wt-cspan input[type=text]{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:14px;background:#fafbfa;color:var(--ink);}
+  /* 아이패드·아이폰 사파리는 날짜 칸을 글자 폭만큼 넓혀 상자 밖으로 밀어낸다 — 기본 모양을 끄고 왼쪽 정렬 */
+  .wt-cspan input[type=datetime-local]{-webkit-appearance:none;appearance:none;min-height:44px;text-align:left;}
+  .wt-cspan input[type=datetime-local]::-webkit-date-and-time-value{text-align:left;}
   .wt-cspan .cs-dm{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:13px;color:#4a4266;background:#f3f1f8;border-radius:10px;padding:9px 12px;}
   .wt-cspan .cs-dm input{width:auto;margin:0;}
   .wt-cspan .cs-log{margin:12px 0 0;padding:10px 12px;background:#fafbf9;border-radius:10px;font-size:12.5px;color:#54655c;display:flex;flex-direction:column;gap:3px;}
@@ -4073,8 +4076,7 @@
       '<p class="help" style="margin:2px 0 0;">단계를 고르지 않으면 적은 내용에 맞춰 저장할 때 저절로 바뀌어요.</p>' +
       '<label>문의 경로</label><select class="c-via"><option value="">고르지 않음</option>' + WT_CS_VIA.map(function(v){ return '<option' + (v === r.cs_via ? ' selected' : '') + '>' + v + '</option>'; }).join('') + '</select>' +
       '<p class="cs-sub">1 상담</p>' +
-      '<div class="row2"><div><label>상담 맡은 분</label><select class="c-by">' + wtCsByOpts(r.cs_by, r.cs_by_name) + '</select></div>' +
-      '<div><label>상담 일시</label><input type="datetime-local" class="c-at" value="' + esc(wtKst(r.cs_at)) + '" /></div></div>' +
+      '<label>상담 맡은 분</label><select class="c-by">' + wtCsByOpts(r.cs_by, r.cs_by_name) + '</select>' +
       ('cs_mode' in r ? '<label>상담 방식</label><div class="cs-mode">' + ['대면', '전화'].map(function(v){ return '<button type="button" data-act="csmode" data-mode="' + v + '"' + (r.cs_mode === v ? ' class="on"' : '') + '>' + v + '</button>'; }).join('') + '</div>' : '') +
       '<label>상담 내용 <span class="help">(성적·고민·희망 요일 등)</span></label><textarea class="c-note" maxlength="2000">' + esc(r.cs_note || '') + '</textarea>' +
       '<p class="cs-sub">2 입학테스트</p>' +
@@ -4097,20 +4099,19 @@
     if (p.test_result || p.test_score) return '입테 완료';
     if (p.test_at) return '입테 예정';
     if (p.cs_note) return '상담 완료';
-    if (p.cs_at) return '상담 예정';
+    if (p.cs_at || p.cs_by) return '상담 예정';
     return '문의';
   }
   function wtCsSave(r, row){
     var ed = row.querySelector('.wt-cspan'), stEl = ed.querySelector('.c-st');
     var say = function(m, k){ stEl.textContent = m; stEl.className = 'status c-st' + (k ? ' ' + k : ''); };
     var by = wtCsPickBy(ed.querySelector('.c-by')), tby = wtCsPickBy(ed.querySelector('.c-tby'));
-    var p = { cs_via: ed.querySelector('.c-via').value, cs_by: by.id, cs_by_name: by.name, cs_at: wtFromLocal(ed.querySelector('.c-at').value), cs_note: ed.querySelector('.c-note').value.trim(),
+    var p = { cs_via: ed.querySelector('.c-via').value, cs_by: by.id, cs_by_name: by.name, cs_at: r.cs_at || null, cs_note: ed.querySelector('.c-note').value.trim(),
       test_by: tby.id, test_by_name: tby.name, test_at: wtFromLocal(ed.querySelector('.c-tat').value), test_score: ed.querySelector('.c-score').value.trim(),
       test_result: ed.querySelector('.c-tres').value, test_note: ed.querySelector('.c-tnote').value.trim(), result_note: ed.querySelector('.c-rnote').value.trim() };
     var mOn = ed.querySelector('.cs-mode button.on'), tl = ed.querySelector('.c-tloc');
     if (ed.querySelector('.cs-mode')) p.cs_mode = mOn ? mOn.getAttribute('data-mode') : '';
     if (tl) p.test_loc = tl.value;
-    if (ed.querySelector('.c-at').value && !p.cs_at){ say('상담 일시를 확인해 주세요.', 'err'); return; }
     if (ed.querySelector('.c-tat').value && !p.test_at){ say('테스트 일시를 확인해 주세요.', 'err'); return; }
     var steps = ed.querySelector('.cs-steps'), picked = steps.querySelector('button.on');
     if (steps.getAttribute('data-touched') && picked) p.cs_stage = picked.getAttribute('data-st');
@@ -4134,7 +4135,7 @@
     p.cs_log = (r.cs_log || []).concat([{ at: new Date().toISOString(), by: who, what: ch.join(' · ') }]).slice(-50);
     p.updated_by_name = who;
     var dm = ed.querySelector('.c-dm').checked, jobs = [];
-    if (dm && csMove && p.cs_at && p.cs_by) jobs.push({ to: p.cs_by, toName: p.cs_by_name, kind: '상담', at: p.cs_at });
+    if (dm && csMove && p.cs_by) jobs.push({ to: p.cs_by, toName: p.cs_by_name, kind: '상담', at: p.cs_at });
     if (dm && tMove && p.test_at && p.test_by) jobs.push({ to: p.test_by, toName: p.test_by_name, kind: '입학테스트', at: p.test_at });
     say('저장 중…');
     wtPatch(r.id, p).then(function(nr){
@@ -4159,7 +4160,7 @@
     var sent = [], self = [], fail = [];
     return jobs.reduce(function(pr, j){
       return pr.then(function(){
-        var lines = ['[입학상담] ' + r.name + ' ' + j.kind + ' ' + wtDtLabel(j.at) + (j.kind === '입학테스트' && r.test_loc ? ' · ' + r.test_loc : '') + (j.kind === '상담' && r.cs_mode ? ' · ' + r.cs_mode : ''),
+        var lines = ['[입학상담] ' + r.name + ' ' + j.kind + (j.at ? ' ' + wtDtLabel(j.at) : ' 맡음') + (j.kind === '입학테스트' && r.test_loc ? ' · ' + r.test_loc : '') + (j.kind === '상담' && r.cs_mode ? ' · ' + r.cs_mode : ''),
           '학생: ' + [r.year, r.grade, r.school].filter(Boolean).join(' '),
           r.phone_parent ? '학부모님: ' + wtPhone(r.phone_parent) : '', r.cs_via ? '문의 경로: ' + r.cs_via : '',
           j.kind === '상담' && r.memo ? '메모: ' + r.memo : '', j.kind === '입학테스트' && r.cs_note ? '상담 내용: ' + r.cs_note : '',
