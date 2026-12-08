@@ -374,7 +374,9 @@ function loadBase(){
     a[0].forEach(function(c){ cls[c.book + '|' + c.class_id] = c; cls['*' + c.class_id] = c; });
     // 반 행을 지운 반 — 변경일 전 날짜에는 snap으로 이름·담당·명단을 되살린다
     Object.keys(spans).forEach(function(k){
-      var sn = spans[k][0].snap; if (cls[k] || !sn) return;
+      // 종강 기록의 사본(가장 늦은 것) — 앞선 담당 변경 기록이 있는 반도 되살린다(timetable.html classesOn과 같은 규칙)
+      var sns = spans[k].filter(function(x){ return x.end && x.snap; }), sn = sns.length ? sns[sns.length - 1].snap : null;
+      if (cls[k] || !sn) return;
       var bk = k.split('|')[0], id = k.slice(bk.length + 1);
       var g = { book: bk, class_id: id, name: sn.name, day: sn.day, start_time: sn.start, end_time: sn.end, teacher: sn.teacher, location: sn.location, roster: sn.roster || '', ghost: true };
       a[0].push(g); cls[k] = g; if (!cls['*' + id]) cls['*' + id] = g;
@@ -485,7 +487,7 @@ function buildSessions(R){
       if (!tr(c.roster) && !isW) return;
       if (off[c.class_id + '|' + d]) return;
       var sa = spanAt(c.book, c.class_id, d);
-      if (sa ? (sa.hide || (c.ghost && !sa.before)) : c.ghost) return;   // 종강 뒤·지운 반의 변경일 뒤는 기록 없는 수업이 아니다
+      if (sa ? sa.hide : c.ghost) return;   // 종강 뒤는 기록 없는 수업이 아니다(지운 반은 종강 기록 날짜부터 hide)
       if (S[c.book + '|' + c.class_id + '|' + d]) return;
       if (d === today){ var e = mins(c.end_time || c.start_time); if (e <= mins(c.start_time)) e += 720; if (nowM < e) return; }
       var s = get(c.book, c.class_id, d); s.none = true; s.part = partOf(s.cls, s.book); s.grade = gradeOfName(s.cls);

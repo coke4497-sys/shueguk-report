@@ -6553,8 +6553,10 @@ function classesOn(dstr){
   Object.keys(m).forEach(function(id){
     if (seen[book + '|' + id]) return;
     var ls = m[id], st = spanAt(ls, dstr);
-    if (st.hide || !st.before) return;
-    var sp = ls[0]; if (!sp.snap) return;
+    if (st.hide) return;
+    // snap = 그 날짜 뒤 첫 종강(end) 기록의 사본 — 담당 변경 등 앞선 기록이 있는 반도 변경일 사이 날짜에 되살린다
+    // (2026-12-08 Codex 검토: 2027 개편으로 지우는 반 중 11/7 인계 기록이 있는 반이 11/7~12/13 화면에서 사라졌다)
+    var sp = ls.filter(function(x){ return x.end && x.snap && x.d > dstr; })[0]; if (!sp) return;
     if (have[sp.snap.name + '|' + sp.snap.day + '|' + sp.snap.start]) return;   // 같은 수업이 이미 있으면 겹쳐 그리지 않는다
     out.push(spanApply(spanSnapClass(book, id, sp.snap), st, book + '|' + id));
   });

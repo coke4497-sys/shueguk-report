@@ -55,8 +55,38 @@ def g2027(g):
     return SH[LAD[i]] if 0 <= i < len(LAD) else ''
 
 
-def sbase(s):
-    return re.sub(r'(고등학교|중학교|초등학교|고|중|초)$', '', (s or '').strip())
+def snorm(s):
+    """학교 이름 표기만 통일한다 — '화정고등학교'→'화정고'. 초·중·고 구분은 남긴다(학교가 다르면 잇지 않는다)."""
+    s = re.sub(r'\s+', '', s or '')
+    return re.sub(r'(고|중|초)등?학교$', r'\1', s)
+
+
+def same_school(a, b):
+    a, b = snorm(a), snorm(b)
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    # 한쪽이 '화정'처럼 초·중·고 없이 적혔을 때만 이름 부분으로 비교한다
+    ka, kb = re.search(r'[고중초]$', a), re.search(r'[고중초]$', b)
+    if ka and kb:
+        return False
+    return re.sub(r'[고중초]$', '', a) == re.sub(r'[고중초]$', '', b)
+
+
+PENDING = re.compile(r'\(([^()]*)\)\s*$')
+PENDING_WORD = re.compile(r'입학|예비|미정|입테|상담|체험')
+
+
+def pending(n):
+    """등록 전 표기('김가나(입학예정)')면 참 — 어떤 학생과도 잇지 않는다."""
+    m = PENDING.search(n or '')
+    return bool(m and PENDING_WORD.search(m.group(1)))
+
+
+def front_school(n):
+    m = re.match(r'\s*\(([^()]+)\)', n or '')
+    return m.group(1).strip() if m else ''
 
 
 def plain(n):
@@ -85,13 +115,17 @@ def build():
         by.setdefault(s['name'].strip(), []).append(s)
 
     def match(name, school, grade):
+        # 등록 전 표기는 잇지 않는다 · 끝 알파벳은 A만 떼고 붙인다(B·C는 다른 학생) · 학교가 다르면 잇지 않는다
+        if pending(name):
+            return None
+        school = front_school(name) or school
         nm = plain(name)
         cands = by.get(nm, []) + ([] if re.search(r'[A-Z]$', nm) else by.get(nm + 'A', []))
-        if not cands and re.search(r'[A-Z]$', nm):
+        if not cands and nm.endswith('A'):
             cands = by.get(nm[:-1], [])
         cands = [s for s in cands if g2027(s['grade']) == grade]
         if school:
-            cands = [s for s in cands if sbase(s['school']) == sbase(school)]
+            cands = [s for s in cands if same_school(s['school'], school)]
         return cands[0] if len(cands) == 1 else None
 
     cur = all_rows('/tt_classes?select=*&order=book,class_id')
