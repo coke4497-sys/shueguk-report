@@ -104,12 +104,17 @@ function serve(){
   r = await pg.evaluate(() => { const c = document.getElementById('statCard'), b = c.querySelector('.stat-body'); const closed = getComputedStyle(b).display === 'none'; document.getElementById('statToggle').click(); return { closed, open: getComputedStyle(b).display !== 'none', wide: getComputedStyle(document.querySelector('#menuGrid .mcard[data-tab=link]')).gridColumnStart }; });
   ok('슈스 현황은 접혀 있다가 누르면 펼침 · 슈스 링크 한 단', r.closed && r.open && r.wide !== 'auto', JSON.stringify(r));
   await pg.click('#menuGrid .mcard[data-tab="wait"]');
+  await pg.waitForTimeout(500);
+  r = await pg.evaluate(() => { const v = id => getComputedStyle(document.getElementById(id)).display !== 'none'; return { list: v('wtListCard'), stat: v('wtStatCard'), form: v('wtFormCard'), pick: getComputedStyle(document.querySelector('.wt-pick')).display !== 'none', on: document.querySelectorAll('#wtKinds button.on').length, btn: document.querySelectorAll('#wtKinds button[data-wmode]').length }; });
+  ok('처음엔 명단·현황·등록 폼 모두 닫혀 있고 안내 한 줄 · 카드마다 [명단 보기][대기 등록] 버튼', !r.list && !r.stat && !r.form && r.pick && r.on === 0 && r.btn === 4, JSON.stringify(r));
+  if (process.env.SHOT) await pg.locator('#tab-wait').screenshot({ path: path.join(process.env.SHOT, 'wait-first.png') });
+  await pg.click('#wtKinds button[data-kind="예비"][data-wmode="list"]');
   await pg.waitForFunction(() => document.querySelectorAll('#wtList .wt-row').length >= 2, null, { timeout: 8000 });
-  r = await pg.evaluate(() => ({ hash: location.hash, on: document.querySelector('#wtKinds button.on').textContent, title: document.getElementById('wtListTitle').textContent, tab: document.getElementById('tabWaitBtn').classList.contains('on'),
+  r = await pg.evaluate(() => ({ hash: location.hash, on: document.querySelector('#wtKinds .wk.on').textContent + '|' + document.querySelector('#wtKinds button.on').textContent, title: document.getElementById('wtListTitle').textContent, tab: document.getElementById('tabWaitBtn').classList.contains('on'),
     names: [...document.querySelectorAll('#wtList .wt-row .wt-l1 b')].map(e => e.textContent), no: [...document.querySelectorAll('#wtList .wt-row .wt-no')].map(e => e.textContent),
     can: [...document.querySelectorAll('#wtList .wt-row')].map(e => e.classList.contains('can')), cnt: document.getElementById('wtCount').textContent,
     who: document.getElementById('wt-who').value, year: document.getElementById('wt-year').value, start: document.getElementById('wt-start').value, past: document.getElementById('wtPast').textContent }));
-  ok('주소 #wait · 예비 슈스가 기본 · 탭 켜짐', r.hash === '#wait' && /^예비 슈스 대기 명단/.test(r.on) && r.title === '2027 예비 슈스 대기 명단' && r.tab, JSON.stringify(r));
+  ok('주소 #wait · 예비 슈스가 기본 · 탭 켜짐', r.hash === '#wait' && /^예비 슈스 대기[^]*\|명단 보기$/.test(r.on) && r.title === '2027 예비 슈스 대기 명단' && r.tab, JSON.stringify(r));
   ok('예비 대기 2명 — 기본 정렬 최근(늦은대기 → 이른대기), 완료 줄은 안 보임 · [최근] 켜짐', r.names.join(',') === '늦은대기,이른대기' && r.no.join(',') === '1,2' && (await pg.$eval('#wtSort button.on', e => e.textContent)) === '최근', r.names.join(','));
   // 정렬 알약(2026-12-07 원장님 "최근 오래된 가나다") — 가나다 확인 뒤 아래 검사는 오래된 순으로
   await pg.click('#wtSort button[data-sort="name"]');
@@ -536,6 +541,17 @@ function serve(){
   await pg.waitForFunction(() => !document.querySelector('.wt-cspan'), null, { timeout: 5000 });
   pt = patches[patches.length - 1];
   ok('테스트 결과 탈락 → 「입테탈락으로 바꿀까요?」 확인 뒤 상태 입테탈락(메모 점수)', dialogs.some(d => /입테탈락/.test(d)) && pt[0] === qid && pt[1].status === '입테탈락' && /41점/.test(pt[1].done_note) && patches[patches.length - 2][1].cs_stage === '입테 완료', JSON.stringify(pt));
+  // 통화 기록(2026-12-08 원장님 "이미 통화한 계속 대기자와 한번도 연락하지 않은 신규 대기자가 구분되지 않아요")
+  await pg.click('#wtGrp button[data-grp="대기"]'); await pg.waitForTimeout(200);
+  r = await pg.evaluate(() => [...document.querySelectorAll('#wtList .wt-sec')].map(e => e.textContent));
+  ok('계속 대기 = 「아직 연락하지 않은 신규 대기」 묶음이 먼저 · 줄마다 「연락 전」', /^아직 연락하지 않은 신규 대기 \d+명/.test(r[0] || '') && !!(await pg.$('#wtList .wt-call.new')), JSON.stringify(r));
+  const calRow = await pg.evaluate(() => { const e = document.querySelector('#wtList .wt-call.new'); return e && e.closest('.wt-row').getAttribute('data-id'); });
+  promptAnswer = '1월부터 원함';
+  await pg.click('#wtList .wt-row[data-id="' + calRow + '"] button[data-act="call"]'); await pg.waitForTimeout(400);
+  pt = patches[patches.length - 1][1];
+  r = await pg.evaluate(id => { const row = document.querySelector('#wtList .wt-row[data-id="' + id + '"]'); return row && [row.querySelector('.wt-call') && row.querySelector('.wt-call').textContent, [...document.querySelectorAll('#wtList .wt-sec, #wtList .wt-row')].findIndex(e => e === row) > [...document.querySelectorAll('#wtList .wt-sec')].findIndex(e => /통화한 계속 대기/.test(e.textContent))]; }, calRow);
+  ok('[통화했어요] → 기록에 「통화 · 메모」 · 「통화 M/D」 표시 · 통화한 계속 대기 묶음으로', /^통화 · 1월부터 원함$/.test(pt.cs_log[pt.cs_log.length - 1].what) && /^통화 \d+\/\d+/.test(r[0] || '') && r[1] === true, JSON.stringify([pt.cs_log, r]));
+  promptAnswer = '';
   if (process.env.SHOT){ await openCs('늦은대기'); await pg.locator('#wtListCard').screenshot({ path: path.join(process.env.SHOT, 'wait-consult.png') }); await pg.click('.wt-cspan button[data-act="cs"]'); }
 
   // ⑧ 표 없음(마이그레이션 전)
@@ -546,8 +562,8 @@ function serve(){
   ok('표가 없으면 마이그레이션 안내 + 올리기 잠김', r);
 
   // 2026-12-07 대기 리스트 확인 / 대기 등록 화면 나눔
-  r = await pg.evaluate(() => { wtSetMode('list'); const v = id => getComputedStyle(document.getElementById(id)).display !== 'none'; const a = { form: v('wtFormCard'), list: v('wtListCard') }; wtSetMode('add'); a.form2 = v('wtFormCard'); a.list2 = v('wtListCard'); a.on = document.querySelector('#wtModes button.on').textContent; wtSetKind('재원'); a.lbl = document.getElementById('wtModeAdd').textContent; a.keep = WT.mode; wtSetKind('예비'); wtSetMode('list'); return a; });
-  ok('[대기 리스트 확인]은 현황·명단만 · [대기 등록]은 등록 폼만 · 재원은 「반 이동 대기 등록」', !r.form && r.list && r.form2 && !r.list2 && /예비 슈스 대기 등록/.test(r.on) && /반 이동 대기 등록/.test(r.lbl) && r.keep === 'add');
+  r = await pg.evaluate(() => { wtSetMode('list'); const v = id => getComputedStyle(document.getElementById(id)).display !== 'none'; const a = { form: v('wtFormCard'), list: v('wtListCard') }; wtSetMode('add'); a.form2 = v('wtFormCard'); a.list2 = v('wtListCard'); a.on = document.querySelector('#wtKinds button.on').textContent + '|' + document.querySelector('#wtKinds button.on').getAttribute('data-kind'); wtSetKind('재원'); a.lbl = document.querySelector('#wtKinds button.on').getAttribute('data-kind'); a.keep = WT.mode; wtSetMode(''); a.none = !v('wtFormCard') && !v('wtListCard') && !v('wtStatCard'); wtSetKind('예비'); wtSetMode('list'); return a; });
+  ok('[명단 보기]는 현황·명단만 · [대기 등록]은 등록 폼만 · 종류를 바꾸면 그 카드 버튼이 켜짐 · 다시 닫으면 모두 닫힘', !r.form && r.list && r.form2 && !r.list2 && r.on === '대기 등록|예비' && r.lbl === '재원' && r.keep === 'add' && r.none, JSON.stringify(r));
   ok('페이지 오류 없음', perr === 0);
   await br.close(); srv.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
