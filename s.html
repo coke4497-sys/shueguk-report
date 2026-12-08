@@ -3552,6 +3552,12 @@ document.addEventListener('click', function(e){
   e.preventDefault(); e.stopPropagation();
   window.open(b.getAttribute('data-redo'), '_blank', 'noopener');
 }, true);
+document.addEventListener('keydown', function(e){   // 키보드로도 (Enter·Space) — 2026-12-08 Codex 검토
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  var b = e.target.closest && e.target.closest('.hw-redo[data-redo]'); if(!b) return;
+  e.preventDefault(); e.stopPropagation();
+  window.open(b.getAttribute('data-redo'), '_blank', 'noopener');
+}, true);
 /* 클리어 뒤 '다음 챕터에 도전할까요?'(2026-11-19 원장님) — 아직 안 낸 과제를 교재 순서로, 이 과제 다음 것부터 최대 6개 */
 function hwNextOf(todo, h){
   var at = todo.indexOf(h);
