@@ -221,7 +221,7 @@ function serve(){
   // ⑤ 묶음 탭(2026-12-07 원장님 — 입학 진행중 · 계속 대기 · 등록 · 불합격 · 입학 의사 없음 · 블랙) + 상태 바꾸기 → 삭제
   const tabs = () => pg.evaluate(() => [...document.querySelectorAll('#wtGrp button')].map(b => b.textContent.replace(/\s+/g, ' ').trim() + (b.classList.contains('on') ? '*' : '')));
   r = await tabs();
-  ok('예비 명단 묶음 탭 여섯 개 · 처음은 계속 대기(진행중 0) · 옛 완료 줄은 등록에', r.length === 6 && r[0] === '입학 진행중 0' && /^계속 대기 \d+\*$/.test(r[1]) && r[2] === '등록 1' && r[5] === '블랙 0', JSON.stringify(r));
+  ok('예비 명단 묶음 탭 일곱 개(맨 앞 NEW 입학 문의) · 처음은 계속 대기(진행중 0) · 옛 완료 줄은 등록에', r.length === 7 && r[0] === 'NEW 입학 문의 0' && r[1] === '입학 진행중 0' && /^계속 대기 \d+\*$/.test(r[2]) && r[3] === '등록 1' && r[6] === '블랙 0', JSON.stringify(r));
   promptAnswer = '다른 학원 등록'; dialogs = [];
   await pg.selectOption('#wtList .wt-row[data-id="11"] select[data-act="status"]', '의사없음');
   await pg.waitForFunction(() => !document.querySelector('#wtList .wt-row[data-id="11"]'), null, { timeout: 5000 });
@@ -462,6 +462,10 @@ function serve(){
   const CS0 = { cs_stage: '', cs_via: '', cs_by: null, cs_by_name: '', cs_at: null, cs_note: '', test_by: null, test_by_name: '', test_at: null, test_score: '', test_result: '', test_note: '', result_note: '', cs_log: [], cs_mode: '', test_loc: '' };
   WL.forEach(x => Object.assign(x, JSON.parse(JSON.stringify(CS0)), x.id === 11 ? { cs_stage: '상담 예정', cs_via: '카카오톡', cs_by: 'u-ej', cs_by_name: '이은지', cs_at: tmr + 'T07:00:00Z' } : {}));
   await pg.click('#wtListCard .wt-head .bt .wt-pill:last-child');
+  await pg.waitForFunction(() => /^NEW 입학 문의 [1-9]/.test((document.querySelector('#wtGrp button[data-grp="문의"]') || {}).textContent || ''), null, { timeout: 6000 });
+  r = await pg.evaluate(() => [...document.querySelectorAll('#wtGrp button')].map(b => b.textContent.replace(/\s+/g, ' ').trim()));
+  ok('묶음 탭 맨 앞 「NEW 입학 문의」 — 통화 기록이 없는 대기 학생', /^NEW 입학 문의 [1-9]/.test(r[0] || ''), JSON.stringify(r));
+  await pg.click('#wtGrp button[data-grp="문의"]');
   await pg.waitForFunction(() => document.querySelectorAll('#wtList button[data-act="cs"]').length >= 1, null, { timeout: 6000 });
   r = await pg.evaluate(() => {
     const row = [...document.querySelectorAll('#wtList .wt-row')].find(e => e.querySelector('.wt-l1 b').textContent === '늦은대기');
@@ -509,7 +513,7 @@ function serve(){
   pt = patches[patches.length - 1][1];
   ok('상담 내용 + 테스트 일정 → 단계 「입테 예정」 · 상담 DM은 다시 안 감 · 본인 테스트는 DM 없다고 안내', pt.cs_stage === '입테 예정' && pt.test_by_name === '김현지' && notes.length === 2 && notes[1].p_to.join() === 'u-hj', JSON.stringify([pt.cs_stage, notes.length]));
   r = await pg.evaluate(() => [...document.querySelectorAll('#wtGrp button')].map(b => b.textContent.replace(/\s+/g, ' ').trim() + (b.classList.contains('on') ? '*' : '')));
-  ok('입학테스트 일정을 잡으면 저절로 「입학 진행중」 탭으로 옮겨 가고 열린 창도 따라감', /^입학 진행중 [1-9]\d*\*$/.test(r[0]) && !!(await pg.$('.wt-cspan')), JSON.stringify(r));
+  ok('입학테스트 일정을 잡으면 저절로 「입학 진행중」 탭으로 옮겨 가고 열린 창도 따라감', /^입학 진행중 [1-9]\d*\*$/.test(r[1]) && !!(await pg.$('.wt-cspan')), JSON.stringify(r));
   // 단계를 손으로 고르기
   await pg.click('.wt-cspan .cs-steps button[data-st="상담 완료"]'); await pg.fill('.wt-cspan .c-tnote', '다시 잡기로');
   await pg.click('.wt-cspan button[data-act="cssave"]'); await pg.waitForTimeout(400);
@@ -522,7 +526,7 @@ function serve(){
   await pg.selectOption('#wtList .wt-row[data-id="' + cid + '"] select[data-act="status"]', '진행'); await pg.waitForTimeout(400);
   pt = patches[patches.length - 1][1];
   r = await pg.evaluate(() => [...document.querySelectorAll('#wtGrp button')].map(b => b.textContent.replace(/\s+/g, ' ').trim() + (b.classList.contains('on') ? '*' : '')));
-  ok('「입학 진행중」을 고르면 상태 대기 · 단계 입테 예정 · 기록 한 줄 · 입학 진행중 탭으로', pt.status === '대기' && pt.cs_stage === '입테 예정' && /입학 진행중으로/.test(JSON.stringify(pt.cs_log)) && /^입학 진행중 [1-9]\d*\*$/.test(r[0]), JSON.stringify([pt.status, pt.cs_stage, r[0]]));
+  ok('「입학 진행중」을 고르면 상태 대기 · 단계 입테 예정 · 기록 한 줄 · 입학 진행중 탭으로', pt.status === '대기' && pt.cs_stage === '입테 예정' && /입학 진행중으로/.test(JSON.stringify(pt.cs_log)) && /^입학 진행중 [1-9]\d*\*$/.test(r[1]), JSON.stringify([pt.status, pt.cs_stage, r[1]]));
   await pg.selectOption('#wtList .wt-row[data-id="' + cid + '"] select[data-act="status"]', '대기'); await pg.waitForTimeout(400);
   pt = patches[patches.length - 1][1];
   ok('「계속 대기」를 고르면 단계를 상담 완료로 돌리고 계속 대기 탭으로', pt.status === '대기' && pt.cs_stage === '상담 완료', JSON.stringify([pt.status, pt.cs_stage]));
@@ -542,15 +546,17 @@ function serve(){
   pt = patches[patches.length - 1];
   ok('테스트 결과 탈락 → 「입테탈락으로 바꿀까요?」 확인 뒤 상태 입테탈락(메모 점수)', dialogs.some(d => /입테탈락/.test(d)) && pt[0] === qid && pt[1].status === '입테탈락' && /41점/.test(pt[1].done_note) && patches[patches.length - 2][1].cs_stage === '입테 완료', JSON.stringify(pt));
   // 통화 기록(2026-12-08 원장님 "이미 통화한 계속 대기자와 한번도 연락하지 않은 신규 대기자가 구분되지 않아요")
-  await pg.click('#wtGrp button[data-grp="대기"]'); await pg.waitForTimeout(200);
+  await pg.click('#wtGrp button[data-grp="문의"]'); await pg.waitForTimeout(200);
   r = await pg.evaluate(() => [...document.querySelectorAll('#wtList .wt-sec')].map(e => e.textContent));
-  ok('계속 대기 = 「아직 연락하지 않은 신규 대기」 묶음이 먼저 · 줄마다 「연락 전」', /^아직 연락하지 않은 신규 대기 \d+명/.test(r[0] || '') && !!(await pg.$('#wtList .wt-call.new')), JSON.stringify(r));
+  ok('NEW 입학 문의 = 「안내 전화 전」 묶음 · 줄마다 「통화 전」', /^안내 전화 전 \d+명/.test(r[0] || '') && (await pg.$eval('#wtList .wt-call.new', e => e.textContent)) === '통화 전', JSON.stringify(r));
   const calRow = await pg.evaluate(() => { const e = document.querySelector('#wtList .wt-call.new'); return e && e.closest('.wt-row').getAttribute('data-id'); });
   promptAnswer = '1월부터 원함';
   await pg.click('#wtList .wt-row[data-id="' + calRow + '"] button[data-act="call"]'); await pg.waitForTimeout(400);
   pt = patches[patches.length - 1][1];
-  r = await pg.evaluate(id => { const row = document.querySelector('#wtList .wt-row[data-id="' + id + '"]'); return row && [row.querySelector('.wt-call') && row.querySelector('.wt-call').textContent, [...document.querySelectorAll('#wtList .wt-sec, #wtList .wt-row')].findIndex(e => e === row) > [...document.querySelectorAll('#wtList .wt-sec')].findIndex(e => /통화한 계속 대기/.test(e.textContent))]; }, calRow);
-  ok('[통화했어요] → 기록에 「통화 · 메모」 · 「통화 M/D」 표시 · 통화한 계속 대기 묶음으로', /^통화 · 1월부터 원함$/.test(pt.cs_log[pt.cs_log.length - 1].what) && /^통화 \d+\/\d+/.test(r[0] || '') && r[1] === true, JSON.stringify([pt.cs_log, r]));
+  const gone = await pg.evaluate(id => !document.querySelector('#wtList .wt-row[data-id="' + id + '"]'), calRow);
+  await pg.click('#wtGrp button[data-grp="대기"]'); await pg.waitForTimeout(200);
+  r = await pg.evaluate(id => { const row = document.querySelector('#wtList .wt-row[data-id="' + id + '"]'); return row && row.querySelector('.wt-call') && row.querySelector('.wt-call').textContent; }, calRow);
+  ok('[통화했어요] → 기록에 「통화 · 메모」 · NEW 입학 문의에서 빠져 계속 대기에 「통화 M/D」', /^통화 · 1월부터 원함$/.test(pt.cs_log[pt.cs_log.length - 1].what) && gone && /^통화 \d+\/\d+/.test(r || ''), JSON.stringify([pt.cs_log, gone, r]));
   promptAnswer = '';
   if (process.env.SHOT){ await openCs('늦은대기'); await pg.locator('#wtListCard').screenshot({ path: path.join(process.env.SHOT, 'wait-consult.png') }); await pg.click('.wt-cspan button[data-act="cs"]'); }
 
