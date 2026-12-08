@@ -352,6 +352,7 @@
   .wt-grp button b{font-family:"Do Hyeon",sans-serif;font-weight:400;margin-left:2px;}
   .wt-grp button.on{background:#4a4266;color:#fff;font-weight:700;}
   .wt-grp button.g-진행:not(.on){background:#e6e2f2;color:#4a4266;}
+  .wt-grp button.g-문의:not(.on){background:#f7e2de;color:#8a3f35;}
   .wt-grp button.g-블랙:not(.on){color:#333;}
   .wt-kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px;}
   .wt-kinds .wk{background:#fff;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;}
@@ -3572,7 +3573,7 @@
     h += '<div class="wt-l1"><b>' + wtQMark(r.name) + '</b><span class="wt-sub">' + esc([r.year, r.grade].filter(Boolean).join(' ') + (r.school ? ' · ' + r.school : '')) + '</span>';
     if (WT.csCol && r.kind === '예비' && r.cs_stage) h += '<span class="wt-cs s' + (WT_CS_STAGES.indexOf(r.cs_stage) + 1) + '">' + esc(r.cs_stage) + '</span>';
     var call = !past && WT.csCol && r.kind === '예비' ? wtCallOf(r) : undefined;
-    if (call === null) h += '<span class="wt-call new">연락 전</span>';
+    if (call === null) h += '<span class="wt-call new">통화 전</span>';
     else if (call) h += '<span class="wt-call ok"' + (call.what ? ' title="' + esc(call.what) + '"' : '') + '>' + (call.at ? '통화 ' + esc(wtMd(call.at)) + (call.by ? ' · ' + esc(call.by) : '') + (call.n > 1 ? ' · ' + call.n + '번' : '') : '상담함') + '</span>';
     if (past) h += '<span class="wt-st ' + (WT_ST_CLS[r.status] || '') + '">' + esc(wtStLabel(r, r.status)) + (r.done_note ? ' · ' + esc(r.done_note) : '') + (r.done_by_name ? ' (' + esc(r.done_by_name) + ')' : '') + '</span>';
     h += '</div><div class="wt-info">';
@@ -3661,17 +3662,15 @@
     if (grpOn){
       var gn = {}, all = mine.filter(function(r){ return !filt || keep(r); }).filter(function(r){ return !qOn || wtQHit(r, q); });
       all.forEach(function(r){ var g = wtGrpOf(r); gn[g] = (gn[g] || 0) + 1; });
-      if (!WT.grp) WT.grp = gn['진행'] ? '진행' : '대기';
+      if (!WT.grp) WT.grp = gn['문의'] ? '문의' : gn['진행'] ? '진행' : '대기';
       var csr = WT.cs && mine.filter(function(r){ return r.id === WT.cs; })[0]; if (csr) WT.grp = wtGrpOf(csr);   // [입학상담] 창을 연 학생은 묶음이 바뀌어도 따라간다(입테 일정을 잡으면 입학 진행중으로)
       $('wtGrp').innerHTML = WT_GRP.map(function(g){ return '<button type="button" class="' + (WT.grp === g[0] ? 'on ' : '') + 'g-' + g[0] + '" data-grp="' + g[0] + '">' + g[1] + ' <b>' + (gn[g[0]] || 0) + '</b></button>'; }).join('');
       var shown = all.filter(function(r){ return wtGrpOf(r) === WT.grp; });
       wtSortRows(shown);
       $('wtPast').style.display = 'none';
       var gl = (WT_GRP.filter(function(g){ return g[0] === WT.grp; })[0] || [])[1];
-      if (WT.grp === '대기' && WT.csCol && shown.length){   // 계속 대기 = 연락 전(신규) 먼저, 통화한 학생 다음
-        var nw = shown.filter(function(r){ return wtCallOf(r) === null; }), cd = shown.filter(function(r){ return wtCallOf(r) !== null; });
-        box.innerHTML = (nw.length ? '<div class="wt-sec">아직 연락하지 않은 신규 대기 ' + nw.length + '명<small>통화한 뒤 [통화했어요]를 눌러 주세요</small></div>' + nw.map(wtRowHtml).join('') : '')
-          + (cd.length ? '<div class="wt-sec">통화한 계속 대기 ' + cd.length + '명</div>' + cd.map(wtRowHtml).join('') : '');
+      if (WT.grp === '문의' && shown.length){   // 통화 전 문의 — 안내 전화를 한 뒤 [통화했어요]를 누르면 계속 대기로
+        box.innerHTML = '<div class="wt-sec">안내 전화 전 ' + shown.length + '명<small>조교가 받은 문의입니다. 통화한 뒤 [통화했어요]를 누르면 계속 대기로 옮겨 가요</small></div>' + shown.map(wtRowHtml).join('');
       } else
       box.innerHTML = shown.length ? shown.map(wtRowHtml).join('') : '<div class="mgr-empty">' + esc(gl) + (qOn ? '에 찾는 학생이 없어요.' : filt ? '에 고른 학년·학교 학생이 없어요.' : '에 학생이 없어요.') + '</div>';
       WT.vis = shown.map(function(r){ return r.id; });
@@ -3766,10 +3765,11 @@
   // 재원(반 이동 대기)은 종전대로 대기 · 완료(이동 완료) · 취소. 옛 '완료'·'취소' 줄은 그대로 보이고 다시 고를 수 있다(허브 마이그레이션 202610300001).
   var WT_STATUS = ['대기', '입학', '입테탈락', '의사없음', '블랙'];   // 회신없음은 2026-12-07 원장님 결정으로 의사없음에 합침(옛 값은 읽기만)
   // 예비 명단 묶음(2026-12-07 원장님 "입학 진행중(입테 스케쥴 잡힘), 등록, 불합격, 계속 대기, 입학 의사 없음" + "블랙도 필요")
-  var WT_GRP = [['진행', '입학 진행중'], ['대기', '계속 대기'], ['등록', '등록'], ['불합격', '불합격'], ['의사없음', '입학 의사 없음'], ['블랙', '블랙']];
+  var WT_GRP = [['문의', 'NEW 입학 문의'], ['진행', '입학 진행중'], ['대기', '계속 대기'], ['등록', '등록'], ['불합격', '불합격'], ['의사없음', '입학 의사 없음'], ['블랙', '블랙']];
   var WT_ST_NAME = { '대기': '계속 대기', '입학': '등록', '완료': '등록', '입테탈락': '불합격', '의사없음': '입학 의사 없음', '회신없음': '입학 의사 없음', '취소': '대기 취소', '블랙': '블랙' };
   function wtGrpOf(r){
-    if (r.status === '대기') return WT_CS_GO.indexOf(r.cs_stage) >= 0 ? '진행' : '대기';
+    // NEW 입학 문의 = 조교가 전화를 받아 메모만 남기고 안내 전화를 아직 못 한 학생(통화 기록 없음) — [통화했어요]를 누르면 계속 대기로(2026-12-08 원장님)
+    if (r.status === '대기') return WT_CS_GO.indexOf(r.cs_stage) >= 0 ? '진행' : (WT.csCol && wtCallOf(r) === null ? '문의' : '대기');
     if (r.status === '입학' || r.status === '완료') return '등록';
     if (r.status === '입테탈락') return '불합격';
     if (r.status === '블랙') return '블랙';
@@ -3783,7 +3783,7 @@
     var head = '<select class="wt-stsel" data-act="status" title="상태 바꾸기"><option value="">상태 바꾸기…</option>';
     if (r.kind === '예비'){
       var g = wtGrpOf(r), opts = [['진행', '입학 진행중'], ['대기', '계속 대기']].concat(WT_STATUS.filter(function(s){ return s !== '대기'; }).map(function(s){ return [s, WT_ST_NAME[s]]; }))
-        .filter(function(o){ return o[0] === '진행' ? WT.csCol && g !== '진행' : o[0] === '대기' ? o[0] !== g : o[0] !== r.status; });
+        .filter(function(o){ return o[0] === '진행' ? WT.csCol && g !== '진행' : o[0] === '대기' ? g !== '대기' && g !== '문의' : o[0] !== r.status; });
       return head + opts.map(function(o){ return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select>';
     }
     var cur = r.status, ro = WT_STATUS.filter(function(s){ return s !== cur && (s !== '대기' || cur !== '대기'); });
