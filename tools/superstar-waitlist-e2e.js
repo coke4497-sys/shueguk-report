@@ -466,9 +466,14 @@ function serve(){
   r = await pg.evaluate(() => [...document.querySelectorAll('#wtGrp button')].map(b => b.textContent.replace(/\s+/g, ' ').trim()));
   ok('묶음 탭 맨 앞 「NEW 입학 문의」 — 통화 기록이 없는 대기 학생', /^NEW 입학 문의 [1-9]/.test(r[0] || ''), JSON.stringify(r));
   await pg.click('#wtGrp button[data-grp="문의"]');
-  await pg.waitForFunction(() => document.querySelectorAll('#wtList button[data-act="cs"]').length >= 1, null, { timeout: 6000 });
+  await pg.waitForFunction(() => document.querySelectorAll('#wtList .wt-l1 a.wt-nm').length >= 1, null, { timeout: 6000 });
+  r = await pg.evaluate(() => { const row = document.querySelector('#wtList .wt-row'); const id = row.getAttribute('data-id');
+    return { id, nm: row.querySelector('.wt-l1 a.wt-nm').getAttribute('href'), menu: [...row.querySelectorAll('.wt-more .mm a')].map(a => a.textContent + '|' + a.getAttribute('href')), cs: row.querySelectorAll('button[data-act="cs"]').length, conv: row.querySelectorAll('[data-act="conv"]').length }; });
+  ok('학생 이름 = 입학 화면 링크 · ⋯ 메뉴 [입학 화면 열기 ↗] · [입학상담]·[신입 폼으로 등록] 버튼 없음', /admission\.html\?w=/.test(r.nm) && r.nm.endsWith('?w=' + r.id) && r.menu.length === 1 && /^입학 화면 열기 ↗\|.*admission\.html\?w=/.test(r.menu[0]) && r.cs === 0 && r.conv === 0, JSON.stringify(r));
+  r = await pg.evaluate(() => { const o = window.open; let got = ''; window.open = u => { got = u; }; wtCsOpen(11); window.open = o; return got; });
+  ok('다가오는 일정·오늘 할 일에서 학생을 누르면 입학 화면이 새 창으로', /admission\.html\?w=11$/.test(r), r);
   r = await pg.evaluate(() => {
-    const row = [...document.querySelectorAll('#wtList .wt-row')].find(e => e.querySelector('.wt-l1 b').textContent === '늦은대기');
+    const row = [...document.querySelectorAll('#wtList .wt-row')].find(e => e.querySelector('.wt-l1 > :first-child').textContent === '늦은대기');
     return { pill: (row.querySelector('.wt-stg') || {}).textContent, info: row.querySelector('.wt-info').textContent, via: document.getElementById('wtViaRow').style.display,
       ag: [...document.querySelectorAll('#wtAgenda button')].map(b => b.textContent), agh: (document.querySelector('#wtAgenda .ah') || {}).textContent,
       st: [...document.querySelectorAll('#wtFilt button[data-f="fst"]')].map(b => b.textContent.replace(/\s+/g, ' ').trim()) };
@@ -482,7 +487,7 @@ function serve(){
   let pb = posts[posts.length - 1];
   ok('문의 경로를 고르고 올리면 cs_stage 문의 · cs_via 전화 · 기록 한 줄', pb.cs_stage === '문의' && pb.cs_via === '전화' && pb.cs_log.length === 1 && /문의 접수 · 전화/.test(pb.cs_log[0].what) && pb.cs_log[0].by === '김현지', JSON.stringify(pb));
   // 입학상담 창 — 상담 잡기 + DM
-  const openCs = async name => { await pg.evaluate(n => { const row = [...document.querySelectorAll('#wtList .wt-row')].find(e => e.querySelector('.wt-l1 b').textContent === n); row.querySelector('button[data-act="cs"]').click(); }, name); await pg.waitForSelector('#wtList .wt-cspan'); };
+  const openCs = async name => { await pg.evaluate(n => { const row = [...document.querySelectorAll('#wtList .wt-row')].find(e => e.querySelector('.wt-l1 > :first-child').textContent === n); WT.cs = +row.getAttribute('data-id'); wtRender(); }, name); await pg.waitForSelector('#wtList .wt-cspan'); };
   await openCs('문의학생'); const qid = WL.find(x => x.name === '문의학생').id;
   r = await pg.evaluate(() => ({ steps: [...document.querySelectorAll('.wt-cspan .cs-steps button')].map(b => b.textContent), by: [...document.querySelectorAll('.wt-cspan .c-by optgroup')].map(g => g.label + ':' + [...g.querySelectorAll('option')].map(o => o.textContent).join(',')) }));
   ok('입학상담 창 — 단계 6개 · 맡은 분 드롭다운 맨 위 입학상담 세 분', r.steps.join(',') === '문의,상담 예정,상담 완료,입테 예정,입테 완료,결과 안내' && r.by[0] === '입학상담:박언호 대표님,이은지 팀장님,남주혜 센터장님' && /그 밖의 선생님:김현지/.test(r.by[1]), JSON.stringify(r));
@@ -550,8 +555,8 @@ function serve(){
   pt = patches[patches.length - 1][1];
   const gone = await pg.evaluate(id => !document.querySelector('#wtList .wt-row[data-id="' + id + '"]'), calRow);
   await pg.click('#wtGrp button[data-grp="통화"]'); await pg.waitForTimeout(200);
-  r = await pg.evaluate(id => { const row = document.querySelector('#wtList .wt-row[data-id="' + id + '"]'); return row && [row.querySelector('.wt-stg').textContent, (row.querySelector('.wt-acts > button.pri') || {}).textContent]; }, calRow);
-  ok('[통화했어요] → 기록에 「통화 · 메모」 · 통화함에 「통화함 M/D · 누가」 · 다음 할 일 [입테 일정 잡기]', /^통화 · 1월부터 원함$/.test(pt.cs_log[pt.cs_log.length - 1].what) && gone && /^통화함\d+\/\d+ · 김현지$/.test((r || [])[0] || '') && (r || [])[1] === '입테 일정 잡기', JSON.stringify([pt.cs_log, gone, r]));
+  r = await pg.evaluate(id => { const row = document.querySelector('#wtList .wt-row[data-id="' + id + '"]'); return row && [row.querySelector('.wt-stg').textContent, (row.querySelector('.wt-acts > .pri') || {}).textContent, (row.querySelector('.wt-acts > a.pri') || { getAttribute(){ return ''; } }).getAttribute('href')]; }, calRow);
+  ok('[통화했어요] → 기록에 「통화 · 메모」 · 통화함에 「통화함 M/D · 누가」 · 다음 할 일 [입테 일정 잡기 ↗](입학 화면)', /^통화 · 1월부터 원함$/.test(pt.cs_log[pt.cs_log.length - 1].what) && gone && /^통화함\d+\/\d+ · 김현지$/.test((r || [])[0] || '') && (r || [])[1] === '입테 일정 잡기 ↗' && /admission\.html\?w=\d+$/.test((r || [])[2] || ''), JSON.stringify([pt.cs_log, gone, r]));
   // ④ 오늘 할 일(2026-12-08) — 오늘 입학테스트 · 안내 전화할 학생
   const tdRow = WL.find(x => x.kind === '예비' && x.status === '대기' && x.id !== +calRow && x.cs_stage !== '입테 예정');
   Object.assign(tdRow, { cs_stage: '입테 예정', test_at: today + 'T08:00:00Z', test_loc: '본원' });

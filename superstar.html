@@ -379,7 +379,9 @@
   .wt-more summary::-webkit-details-marker{display:none;}
   .wt-more .mm{position:absolute;right:0;top:calc(100% + 6px);z-index:20;background:#fff;border-radius:14px;box-shadow:0 8px 24px rgba(40,60,50,.16);padding:8px;display:flex;flex-direction:column;gap:4px;min-width:200px;}
   .wt-more .mm button{justify-content:flex-start;border:0 !important;width:100%;}
-  .wt-more .mm button:hover{background:#f3f5f1;}
+  .wt-more .mm button:hover,.wt-more .mm a:hover{background:#f3f5f1;}
+  .wt-more .mm a{display:block;padding:8px 10px;border-radius:10px;font-size:13.5px;color:#4a4266;text-decoration:none;}
+  .wt-l1 a.wt-nm{font-family:"Do Hyeon",var(--sans);font-weight:400;font-size:20px;color:#2b3a33;text-decoration:none;border-bottom:1px dashed #b9b0d6;} .wt-l1 a.wt-nm:hover{color:#4a4266;}
   .wt-more .mm .ms{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#7a847e;padding:4px 8px;}
   .wt-more .mm button.del{margin:0;}
   .wt-grp button.g-문의:not(.on){background:#f7e2de;color:#8a3f35;}
@@ -3563,7 +3565,7 @@
         wtRender();
         return wtCsProbe().then(function(on){ var was = WT.csCol; WT.csCol = on; $('wtViaRow').style.display = WT.kind === '예비' && on ? 'flex' : 'none'; if (on && !was) wtRender(); if (on) wtCsMembers();
           var ck = /[?&]cs=(\d+)/.exec(location.search);   // 신입 슈스 입학 화면의 [대기 슈스에서 고치기] — superstar.html?cs=번호#wait
-          if (ck && on && !WT.csKick){ WT.csKick = true; wtSetMode('list'); if (WT.rows.some(function(x){ return x.id === +ck[1] && x.kind === '예비'; })) wtCsOpen(+ck[1]); } });
+          if (ck && on && !WT.csKick){ WT.csKick = true; wtSetMode('list'); if (WT.rows.some(function(x){ return x.id === +ck[1] && x.kind === '예비'; })) location.replace(WT_ADM + '?w=' + ck[1]); } });
       })
       .catch(function(e){
         if (WT_ERR_MISSING.test(String(e && e.message))){ WT.missing = true; WT.rows = []; }
@@ -3610,7 +3612,7 @@
     var dn = wtDayN(r.started_on);
     var h = '<div class="wt-row' + (can ? ' can' : '') + (past ? ' done' : '') + '" data-id="' + r.id + '"><div class="wt-top">';
     h += '<span class="wt-no">' + (past ? '·' : (i + 1)) + '</span><div class="wt-main">';
-    h += '<div class="wt-l1"><b>' + wtQMark(r.name) + '</b><span class="wt-sub">' + esc([r.year, r.grade].filter(Boolean).join(' ') + (r.school ? ' · ' + r.school : '')) + '</span>';
+    h += '<div class="wt-l1">' + (r.kind === '예비' && WT.csCol ? '<a class="wt-nm" href="' + WT_ADM + '?w=' + r.id + '" target="_blank" rel="noopener" title="입학 화면 열기">' + wtQMark(r.name) + '</a>' : '<b>' + wtQMark(r.name) + '</b>') + '<span class="wt-sub">' + esc([r.year, r.grade].filter(Boolean).join(' ') + (r.school ? ' · ' + r.school : '')) + '</span>';
     if (r.kind === '예비') h += wtStageHtml(r);
     else if (past) h += '<span class="wt-st ' + (WT_ST_CLS[r.status] || '') + '">' + esc(wtStLabel(r, r.status)) + (r.done_note ? ' · ' + esc(r.done_note) : '') + (r.done_by_name ? ' (' + esc(r.done_by_name) + ')' : '') + '</span>';
     h += '</div><div class="wt-info">';
@@ -3626,10 +3628,10 @@
     if (r.memo) h += '<span class="wt-memo">' + esc(r.memo) + '</span>';
     if (r.kind === '예비'){
       var more = '';
-      if (WT.csCol && wtGrpOf(r) !== '통화') more += '<button type="button" data-act="cs">' + (WT.cs === r.id ? '입학상담 창 닫기' : '입학상담 · 일정') + '</button>';
+      if (WT.csCol) more += '<a href="' + WT_ADM + '?w=' + r.id + '" target="_blank" rel="noopener">입학 화면 열기 ↗</a>';
       if (WT.csCol && !past && wtGrpOf(r) !== '문의') more += '<button type="button" data-act="call">통화 기록 더하기</button>';
       if (!past) more += '<button type="button" data-act="edit">' + (WT.editing === r.id ? '고치기 닫기' : '고치기') + '</button>';
-      if (!past && (WT.csCol || wtGrpOf(r) !== '통화')) more += '<button type="button" data-act="conv">신입 폼으로 등록</button>';
+      if (!past && !WT.csCol && wtGrpOf(r) !== '통화') more += '<button type="button" data-act="conv">신입 폼으로 등록</button>';   // 입학상담 칸이 있으면 등록은 입학 화면에서만(2026-12-08)
       more += '<label class="ms">단계 바꾸기 ' + wtStSelHtml(r) + '</label>';
       more += '<button type="button" class="del" data-act="del">삭제</button>';
       h += '<div class="wt-acts">' + (wtGrpOf(r) === '종료' ? '' : '<span class="nxt">다음 할 일</span>') + wtNextHtml(r) + '<details class="wt-more"><summary aria-label="더 보기">⋯</summary><div class="mm">' + more + '</div></details></div>';
@@ -3900,7 +3902,7 @@
   function wtNextHtml(r){
     var g = wtGrpOf(r), a = function(label, w){ return '<a class="pri" href="' + WT_ADM + '?w=' + r.id + '" target="_blank" rel="noopener">' + label + ' ↗</a>'; };
     if (g === '문의') return '<button type="button" class="pri" data-act="call">통화했어요</button>';
-    if (g === '통화') return WT.csCol ? '<button type="button" class="pri" data-act="cs">' + (WT.cs === r.id ? '일정 창 닫기' : '입테 일정 잡기') + '</button>' : '<button type="button" class="pri" data-act="conv">등록으로 전환</button>';
+    if (g === '통화') return WT.csCol ? a('입테 일정 잡기') : '<button type="button" class="pri" data-act="conv">등록으로 전환</button>';
     if (g === '입테예정') return a('입테 진행하기');
     if (g === '입테완료') return a('결과 안내 · 등록하기');
     if (g === '등록') return wtPlaced(r) === false ? a('반 배치하기') : '';
@@ -4184,7 +4186,9 @@
         + '<span class="o"><b style="color:#2b3a33">' + esc(r.name) + '</b> ' + esc([r.grade, r.school].filter(Boolean).join(' ')) + (e.by ? ' · ' + esc(wtConsultLabel(e.by)) : ' · 맡은 분 미정') + '</span></button>';
     }).join('');
   }
+  // 학생 한 명은 입학 화면(허브 admission.html?w=) 한 곳에서 — 대기 슈스 [입학상담] 창 대신(2026-12-08 원장님 "네 순서대로")
   function wtCsOpen(id){
+    if (WT.csCol){ window.open(WT_ADM + '?w=' + id, '_blank', 'noopener'); return; }
     WT.cs = id; WT.fst = ''; wtRender();
     var el = document.querySelector('#wtList .wt-row[data-id="' + id + '"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
