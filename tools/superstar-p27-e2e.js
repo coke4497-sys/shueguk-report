@@ -59,6 +59,11 @@ function serve(){ return new Promise(res => { const s = http.createServer((q, r)
   ok('2027 고1 나 반 두 개(인원 1·0명)', r.na.length === 3 && /1명/.test(r.na[1]) && /0명/.test(r.na[2]), r.na.join('|'));
   ok('안내 — 지금 중3 → 2027 고1, 지금 시간표에는 넣지 않음', /지금 중3 → 2027 고1/.test(r.note) && /지금 시간표에는 넣지 않아요/.test(r.note), r.note);
 
+  // 계획 반이 없는 학년으로 바꾸면 고른 반도 비운다 (2026-12-08 Codex 검토)
+  await pg.selectOption('#f-p27g', 'hj-g01');
+  await pg.selectOption('#f-grade', '2026 중등 2학년'); await pg.waitForTimeout(300);
+  ok('숨긴 칸의 고른 반은 비움', await pg.evaluate(() => document.getElementById('f-p27g').value === '' && p27Picks().ga === ''));
+  await pg.selectOption('#f-grade', '2026 중등 3학년'); await pg.waitForTimeout(300);
   await pg.fill('#f-name', '새학생'); await pg.fill('#f-school', '화수중');
   await pg.fill('#f-pstu', '01099990000'); await pg.fill('#f-pp1', '01012341234');
   await pg.selectOption('#f-p27g', 'hj-g01'); await pg.selectOption('#f-p27n', 'hj-n18');
