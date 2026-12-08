@@ -926,6 +926,13 @@
   .modal .mbtns .primary{background:var(--btn);border-color:var(--btn);color:#fff;}
   .modal .merr{color:#B4574E;font-size:.8rem;min-height:1.1em;margin:6px 0 0;}
   .modal .subnote{font-size:.76rem;color:var(--ink-soft);margin-top:8px;}
+  .rs-list{max-height:56vh;overflow:auto;margin-top:10px;}
+  .rs-row{display:flex;gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);}
+  .rs-row:last-child{border-bottom:0;}
+  .rs-t{flex:1;min-width:0;font-size:.9rem;}
+  .rs-m{color:var(--ink-soft);font-size:.82rem;}
+  .rs-s{color:var(--ink-soft);font-size:.74rem;margin-top:2px;overflow-wrap:anywhere;}
+  .rs-row button{flex:none;font:inherit;font-size:.82rem;padding:6px 12px;border-radius:999px;border:0;background:#EDE4F4;color:#5A4A6A;cursor:pointer;}
   .pick-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-height:200px;overflow:auto;}
   .pick-list button{font:inherit;font-size:.84rem;background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 11px;cursor:pointer;}
   .pick-list button small{color:var(--ink-soft);font-size:.72rem;margin-left:4px;}
@@ -1481,6 +1488,7 @@
             <button id="e-add" onclick="setEdit('add')">학생 추가</button>
             <button id="e-del" onclick="setEdit('del')">반 삭제</button>
             <button onclick="openAddClass()">반 추가</button>
+            <button id="e-restore" onclick="openRestoreClass()">반 되살리기</button>
           </span>
           <!-- 주차별 = 그 주에만 적용되는 변경 -->
           <span class="eset-grp" id="eset-week">
@@ -1982,6 +1990,37 @@
 
   /* ── GET 핸들러 ── */
   var GETS = {
+    /* 지운 반 목록 — 편집 도구 [반 되살리기] (2026-12-08 원장님). 반삭제 기록(최근 것부터)에서 지금 없는 반만,
+     * 요일·시간·담당·센터는 지울 때 남긴 적용일 변경 snap 이 있으면 그것, 없으면 기록의 '반이름 (요일시작)'. */
+    timetableDeletedList: function(p){
+      var book = bookOf(p.get('book'));
+      return Promise.all([
+        sbGet('/tt_log?kind=eq.' + q('반삭제') + '&book=eq.' + q(book) + '&order=id.desc&limit=400&select=id,at,from_class_id,from_class,reason,author'),
+        fetchClasses(book)
+      ]).then(function(r){
+        var have = {}; r[1].forEach(function(c){ have[c.id] = 1; });
+        var sp = (window.__ttSpans && window.__ttSpans[book]) || {};
+        var seen = {}, list = [];
+        r[0].forEach(function(g){
+          var cid = String(g.from_class_id || '').trim();
+          if (!/^[rn]\d+$/.test(cid) || seen[cid] || have[cid]) return;
+          seen[cid] = 1;
+          var snap = null;
+          (sp[cid] || []).forEach(function(x){ if (x.end && x.snap) snap = x.snap; });
+          var it = { classId: cid, logId: g.id, at: g.at, by: g.author || '', reason: g.reason || '' };
+          if (snap){
+            it.cls = snap.name; it.day = snap.day; it.start = snap.start; it.end = snap.end;
+            it.loc = snap.location || ''; it.teacher = snap.teacher || ''; it.roster = snap.roster || ''; it.full = true;
+          } else {
+            var m = String(g.from_class || '').match(/^(.*) \(([월화수목금토일])(.+)\)$/);
+            it.cls = m ? m[1] : String(g.from_class || ''); it.day = m ? m[2] : ''; it.start = m ? m[3] : '';
+            it.end = ''; it.loc = ''; it.teacher = ''; it.roster = ''; it.full = false;
+          }
+          if (it.cls) list.push(it);
+        });
+        return ok({ list: list.slice(0, 60) });
+      });
+    },
     ttBoot: function(p){
       var book = bookOf(p.get('book'));
       var dateStr = (p.get('date') || '').trim();
@@ -3344,6 +3383,42 @@
               .catch(function(e){ console.warn('반삭제 기록 실패', e); });
             legacyBg(b);
             return ok({});
+          });
+      });
+    },
+    /* 지운 반 되살리기 (2026-12-08 원장님 "되살리기 버튼") — 같은 반ID로 다시 넣고(그 사이 다른 반이 그 ID를 쓰면 새 ID),
+     * 지울 때 남긴 '이 날부터 수업 없음'(적용일 변경 end) 기록을 지운다. 학생은 넣지 않는다(빈 반으로). */
+    timetableRestoreClass: function(b){
+      var book = bookOf(b.book), want = String(b.classId || '').trim();
+      var d = String(b.day || '').trim(), st = String(b.start || '').trim(), en = String(b.end || '').trim();
+      var loc = String(b.loc || '').trim(), teacher = String(b.teacher || '').trim(), cls = String(b.cls || '').trim();
+      if (!/^[rn]\d+$/.test(want) || !d || !st || !en || !cls) return Promise.resolve({ result:'error', message:'되살릴 반 정보가 부족합니다.' });
+      if ('월화수목금토일'.indexOf(d) < 0) return Promise.resolve({ result:'error', message:'요일이 올바르지 않아요.' });
+      var pre = (book === '내신') ? 'n' : 'r', preRe = new RegExp('^' + pre + '(\\d+)$');
+      return fetchClasses(book).then(function(cs){
+        var id = want;
+        if (byId(cs, want) || want.charAt(0) !== pre){
+          var maxN = 0;
+          cs.forEach(function(c){ var m = String(c.id || '').match(preRe); if (m) maxN = Math.max(maxN, parseInt(m[1], 10)); });
+          id = pre + ('000' + (maxN + 1)).slice(-3);
+        }
+        return sbWrite('POST', '/tt_classes', { book: book, class_id: id, day: d, start_time: st, end_time: en,
+                                                location: loc, teacher: teacher, name: cls, roster: '' })
+          .then(function(){
+            if (id !== want) return null;   // 새 ID면 옛 기록과 무관
+            return sbGet('/tt_log?kind=eq.' + q('적용일변경') + '&book=eq.' + q(book) + '&from_class_id=eq.' + q(want) + '&select=id,reason')
+              .then(function(rows){
+                var ids = rows.filter(function(g){ var x = specOf(g.reason); return x && x.end; }).map(function(g){ return g.id; });
+                if (!ids.length) return null;
+                return sbWrite('DELETE', '/tt_log?id=in.(' + ids.join(',') + ')&kind=eq.' + q('적용일변경'));
+              });
+          })
+          .then(function(){
+            insertLog({ kind:'반추가', student:'(되살린 반)', book: book, to_class_id: id,
+                        to_class: cls + ' (' + d + st + ')', reason: '반 되살리기' + (id !== want ? ' (새 반ID — 옛 ' + want + ')' : '') })
+              .catch(function(e){ console.warn('반추가 기록 실패', e); });
+            legacyBg({ action:'timetableAddClass', pw: b.pw, book: book, day: d, start: st, end: en, loc: loc, teacher: teacher, cls: cls, id: id });
+            return fetchSpans(book).then(function(){ return ok({ id: id, sameId: id === want }); });
           });
       });
     },
@@ -6991,7 +7066,7 @@ function onWeekClick(e, c, dstr){
 var CH_ACTIONS = { timetableMove:1, timetableOnce:1, timetableOnceEdit:1, timetableOnceCancel:1,
                    timetableWeekAdd:1, timetableWeekRemove:1, timetableWeekCancel:1, timetableWeekClass:1,
                    timetableAdd:1, timetableRemove:1, timetableClassMove:1, timetableClassAdd:1,
-                   timetableClassDel:1, timetableRenameStudent:1,
+                   timetableClassDel:1, timetableRenameStudent:1, timetableRestoreClass:1,
                    timetableWeekClassMove:1, timetableWeekClassExtra:1, timetableWeekClassDel:1, timetableWeekClassRename:1,
                    timetableWeekClassOff:1, timetableWeekClassOn:1 };
 function chOpenFromBar(){
@@ -12636,6 +12711,72 @@ function submitAddClass(){
     '반을 만드는 중…', function(res){
       if (res && res.result === 'success'){ setStatus(cls + ' 반을 만들었어요. 이제 학생을 추가해 주세요.', 'ok'); load(true); }
       else setStatus('반 추가 실패: ' + ((res && res.message) || '오류'), 'err');
+    });
+}
+
+/* ── 지운 반 되살리기 (2026-12-08 원장님 "되살리기 버튼") ── */
+var restoreList = [];
+function openRestoreClass(){
+  openModal('<h3>반 되살리기 — '+esc(book)+' 시간표</h3><p class="subnote">불러오는 중…</p>', true);
+  fetch(ENDPOINT + '?action=timetableDeletedList&book=' + encodeURIComponent(book) + '&pw=' + encodeURIComponent(pw) + '&t=' + Date.now())
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (!d || d.result !== 'success') throw new Error((d && d.message) || '오류');
+      restoreList = d.list || [];
+      var rows = restoreList.map(function(it, i){
+        var when = it.at ? String(it.at).slice(5,10).replace('-','/') : '';
+        var time = it.day ? (it.day + ' ' + it.start + (it.end ? '~' + it.end : '')) : '';
+        var who = [it.teacher ? it.teacher + 'T' : '', it.loc].filter(Boolean).join(' · ');
+        return '<div class="rs-row"><div class="rs-t"><b>'+esc(it.cls)+'</b> <span class="rs-m">'+esc(time)+(who ? ' · '+esc(who) : '')+'</span>'+
+          '<div class="rs-s">'+esc(it.classId)+' · '+esc(when)+' 지움'+(it.by ? ' · '+esc(it.by) : '')+(it.reason ? ' · '+esc(it.reason) : '')+'</div></div>'+
+          '<button data-rs="'+i+'">되살리기</button></div>';
+      }).join('');
+      $('modal-box').innerHTML = '<h3>반 되살리기 — '+esc(book)+' 시간표</h3>'+
+        '<p class="subnote">지운 반을 다시 만듭니다. 학생은 빈 채로 돌아오니 [학생 추가]로 넣어 주세요. 정규·내신은 위 탭을 바꿔 따로 되살립니다.</p>'+
+        (rows ? '<div class="rs-list">'+rows+'</div>' : '<p class="subnote">되살릴 반이 없어요.</p>')+
+        '<div class="mbtns"><button onclick="closeModal()">닫기</button></div>';
+      $('modal-box').querySelectorAll('[data-rs]').forEach(function(bt){ bt.onclick = function(){ openRestoreForm(+bt.getAttribute('data-rs')); }; });
+    })
+    .catch(function(e){
+      $('modal-box').innerHTML = '<h3>반 되살리기</h3><p class="merr">지운 반 목록을 불러오지 못했어요. ('+esc(e.message)+')</p><div class="mbtns"><button onclick="closeModal()">닫기</button></div>';
+    });
+}
+function openRestoreForm(i){
+  var it = restoreList[i]; if (!it) return;
+  openModal(
+    '<h3>반 되살리기 — '+esc(it.cls)+'</h3>'+
+    '<p class="subnote">'+(it.full ? '지울 때의 요일·시간·담당·센터를 채워 두었어요. 고칠 것이 있으면 고쳐 주세요.'
+                                    : '옛 기록에 요일·시작만 남아 있어요. 끝 시간·담당·센터를 채워 주세요.')+
+    (it.roster ? '<br>지울 때 명단: '+esc(it.roster)+' — 학생은 되살리지 않아요.' : '')+'</p>'+
+    classFormHtml('')+
+    '<p class="merr" id="nc-err"></p>'+
+    '<div class="mbtns"><button onclick="openRestoreClass()">목록으로</button>'+
+    '<button class="primary" onclick="submitRestoreClass('+i+')">되살리기</button></div>'
+  );
+  if (it.day) $('nc-day').value = it.day;
+  if (it.start) $('nc-start').value = timeValOf(mins(it.start));
+  if (it.end) $('nc-end').value = timeValOf(minsEnd({ start: it.start, end: it.end }));
+  $('nc-loc').value = it.loc || '';
+  $('nc-teacher').value = it.teacher || '';
+  $('nc-cls').value = it.cls || '';
+}
+function submitRestoreClass(i){
+  var it = restoreList[i]; if (!it) return;
+  var d = $('nc-day').value, st = $('nc-start').value, en = $('nc-end').value;
+  var loc = $('nc-loc').value.trim(), teacher = $('nc-teacher').value.trim(), cls = $('nc-cls').value.trim();
+  if (!cls){ $('nc-err').textContent = '반이름을 입력해 주세요.'; return; }
+  var st0 = mins(st), en0 = mins(en);
+  if (en0 <= st0) en0 += 12*60;
+  if (en0 <= st0 || en0 > 24*60){ $('nc-err').textContent = '끝 시간이 시작보다 빨라요. (수업은 오전 7시 ~ 밤 12시)'; return; }
+  var hit = regOverlapHit(d, st0, en0, teacher);
+  if (hit.length){ $('nc-err').textContent = overlapMsg(teacher, hit).replace(/\n+/g, ' '); return; }
+  closeModal();
+  post({ action:'timetableRestoreClass', book:book, classId:it.classId, day:d, start:st, end:en, loc:loc, teacher:teacher, cls:cls },
+    '반을 되살리는 중…', function(res){
+      if (res && res.result === 'success'){
+        setStatus(cls + ' 반을 되살렸어요' + (res.sameId ? '' : ' (새 반ID ' + res.id + ')') + '. 학생은 [학생 추가]로 넣어 주세요.', 'ok');
+        load(true);
+      } else setStatus('반 되살리기 실패: ' + ((res && res.message) || '오류'), 'err');
     });
 }
 
