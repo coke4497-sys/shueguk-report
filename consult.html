@@ -95,8 +95,13 @@
   function $(id){ return document.getElementById(id); }
   var EMBED = /[?&]embed=1/.test(location.search);
   if (EMBED) document.body.classList.add('embed');
-  function tellH(){ if (EMBED && parent !== window) parent.postMessage({ shuegukConsultH: document.documentElement.scrollHeight }, '*'); }
-  if (EMBED) { new ResizeObserver(tellH).observe(document.body); window.addEventListener('load', tellH); }
+  // .wrap 의 실제 내용 높이 — scrollHeight 는 창 높이보다 작아지지 않아 줄어들 때 맞출 수 없다(2026-12-08 Codex 검토)
+  function tellH(){
+    if (!EMBED || parent === window) return;
+    var w = document.querySelector('.wrap'), h = w ? Math.ceil(w.getBoundingClientRect().bottom + window.scrollY) : document.documentElement.scrollHeight;
+    parent.postMessage({ shuegukConsultH: h }, '*');
+  }
+  if (EMBED) { new ResizeObserver(tellH).observe(document.querySelector('.wrap') || document.body); window.addEventListener('load', tellH); }
   var sel = $('school');
   SCHOOLS.forEach(function(g){
     var og = document.createElement('optgroup'); og.label = g[0];
