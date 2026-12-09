@@ -174,6 +174,10 @@
   .notice-item .nh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px;}
   .notice-item .ntitle{font-family:var(--serif);font-weight:700;font-size:1.04rem;color:var(--ink);line-height:1.4;}
   .notice-item .ndate{font-size:.76rem;color:var(--ink-soft);white-space:nowrap;}
+  /* H WORK 목록의 날짜(배정일·마감) — 연보라 알약 (2026-12-09 원장님) */
+  .hwd{display:inline-block;background:#EDE4F4;color:#5A4A6A;border-radius:999px;padding:2px 9px;font-size:.76rem;line-height:1.5;white-space:nowrap;font-weight:600}
+  .notice-item.hw-card .ndate.hwd{color:#5A4A6A}
+  .hw-part .pt small .hwd,.hw-card .nbody .hwd{margin-right:4px}
   .notice-item .nbody{font-family:var(--serif);font-size:.93rem;color:var(--ink);line-height:1.85;white-space:pre-wrap;}
   .nchk-btn{display:inline-flex;align-items:center;gap:5px;margin-top:12px;border:none;border-radius:11px;
     background:var(--accent);color:#fff;font-family:var(--sans);font-size:.86rem;font-weight:700;
@@ -3668,10 +3672,11 @@ function renderHomework(keepScroll){
     var partHtml = function(h){
       var c = String(h.code||''), i = c.lastIndexOf(' · '), name = i > 0 ? c.slice(i + 3) : c;
       var href = hwGoHref(base, h, hwNextOf(todo, h));
-      var sub = []; if(h.due) sub.push('마감 '+hwFmtDue(h.due)); if(h.memo) sub.push(h.memo);
+      var sub = []; if(h.memo) sub.push(esc(h.memo));
+      if(h.due) sub.unshift('<span class="hwd">마감 '+esc(hwFmtDue(h.due))+'</span>');
       /* 줄 전체가 링크 — 누르면 바로 풀러 가기·오답하기 (2026-11-22 원장님 "풀러가기 버튼이 불편해요") */
       return '<a class="hw-part'+(h.done?' done':'')+'" href="'+esc(h.done ? hwDoneHref(href) : href)+'" target="_blank" rel="noopener">' +
-        '<span class="pt">'+hwWeekPill(hwWeekOf(h.date, h.code))+esc(name)+(sub.length?'<small>'+esc(sub.join(' · '))+'</small>':'')+'</span>' +
+        '<span class="pt">'+hwWeekPill(hwWeekOf(h.date, h.code))+esc(name)+(sub.length?'<small>'+sub.join(' ')+'</small>':'')+'</span>' +
         '<span class="ps">'+(h.done?'제출 완료':'아직 안 냄')+'</span>' +
         (h.done ? hwRedoHtml(hwDoneHref(href)) : '') +
         '<span class="hw-go'+(h.done?' hw-re':'')+'">'+(h.done?'오답하기':'풀러 가기')+' '+svg(ICON.arrow)+'</span></a>';
@@ -3692,8 +3697,8 @@ function renderHomework(keepScroll){
     function itemHtml(h){
       var title = (h.teacher ? (h.teacher+' · ') : '') + (h.code||'과제');
       var meta = [];
-      if(h.due)  meta.push('마감 '+hwFmtDue(h.due));
-      if(h.memo) meta.push(h.memo);
+      if(h.due)  meta.push('<span class="hwd">마감 '+esc(hwFmtDue(h.due))+'</span>');
+      if(h.memo) meta.push(esc(h.memo));
       var href = hwGoHref(base, h, hwNextOf(todo, h));
       /* 카드 전체가 링크 — 어디를 눌러도 바로 풀러 가기·오답하기 (2026-11-22 원장님 "풀러가기 버튼이 불편해요") */
       var action = h.done
@@ -3704,8 +3709,8 @@ function renderHomework(keepScroll){
       return '<a class="notice-item hw-card'+(h.done?' done':'')+'" href="'+esc(h.done ? hwDoneHref(href) : href)+'" target="_blank" rel="noopener">' +
         '<span class="ntag">'+(h.done?'제출 완료':'배정 과제')+'</span>' +
         '<div class="nh"><span class="ntitle">'+hwWeekPill(hwWeekOf(h.date, h.code))+hwKwTitle(title, h.code)+'</span>' +
-        (h.date ? '<span class="ndate">'+esc(h.date)+'</span>' : '') + '</div>' +
-        (meta.length ? '<div class="nbody">'+esc(meta.join(' · '))+'</div>' : '') +
+        (h.date ? '<span class="ndate hwd">'+esc(h.date)+'</span>' : '') + '</div>' +
+        (meta.length ? '<div class="nbody">'+meta.join(' ')+'</div>' : '') +
         '<div class="hw-act">'+action+'</div>' +
         '</a>';
     }
