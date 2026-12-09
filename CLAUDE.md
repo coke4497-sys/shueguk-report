@@ -1376,3 +1376,6 @@ clasp update-deployment -d "설명" <DEPLOYMENT_ID>   # 기존 배포 새 버전
 - **고3·중3 정규·내신 분리**: 12/14부터 짝 반 끝(timetable `twinOf`·superstar `ttTwinCls`·백엔드 `ttTwinRowOf_` — 날짜 기준), 수업 기록 정규 규칙 `crAlwaysReg`(수업 날짜 < `TWIN_END`)·class_report `part_of`·sessions `bookOf`(12월 달부터)·s.html 출석 기록 '내신' 표기(반이름·날짜) 모두 12/13까지만. 신입 등록의 중3·고3 '주 1회 반 하나'도 12/14부터 없음.
 - **정원 칸 = 099** `tt_classes.cap`(1~99, 선택). 반 카드 인원 옆 '여석 n'·'마감'·'정원 초과 n'(`seatHtml`), 전체 시간표에서 누르면 고침(`capEdit` → 어댑터 `timetableSetCap`). 열이 없는 DB면 표시 없음(`capCol`). **적용 상태: 099 실제 적용 전(관리 토큰 필요).**
 - 2027 계획 정리(같은 날): 이소율(입학예정) → 이소율B(지도중), 예비 고1 36명 학교 = 지금 중학교, 퇴원 3명(김동건·이지훈·정효재) excluded. 캘린더 12/16 주 = 정규.
+
+## H WORK 서술형 사진 답안 — 100 (2026-12-09 원장님 — 백지 테스트)
+- 표 `hwork_answer_photos`(sub_id → hwork_submissions cascade, q, data = data URL ≤1.5M자, w·h — 교사 읽기·지우기, 공개 키는 함수로만) + 학생 함수 `hwork_photo_list`·`hwork_photo_put`(서술형 문항만, 문항마다 3장)·`hwork_photo_del`(제출 열쇠 hwork_row_), `hwork_meta` = 098 본문 + 문항마다 `photo`. **020·067·068·098 을 다시 돌리면 100 도.** **2026-12-09 실제 적용 완료**(관리 API, 두 번 실행 — 공개 키로 표 401·잘못된 열쇠 거절, 한 거래 안에서 실제 제출로 올리기·목록을 돌리고 되돌림). 화면은 H WORK CLAUDE.md 같은 절.
