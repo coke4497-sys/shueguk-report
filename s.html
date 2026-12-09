@@ -3690,14 +3690,14 @@ function renderHomework(keepScroll){
       var open = HW_GOPEN[k] ? ' open' : '';
       return '<div class="notice-item hw-grp'+open+'" data-hwg="'+esc(k)+'">' +
         '<span class="ntag">'+(left?'배정 과제 · 단원':'제출 완료 · 단원')+'</span>' +
-        '<button type="button" class="hw-gh" onclick="hwGroupToggle(this)"><span class="ntitle">'+hwWeekPill(gw)+hwKwTitle((t?t+' · ':'')+unit, unit)+'</span>' +
+        '<button type="button" class="hw-gh" onclick="hwGroupToggle(this)"><span class="ntitle">'+hwWeekPill(gw)+hwKwTitle(unit, unit)+'</span>' +
         '<span class="hw-gcnt">문제지 '+hs2.length+'개 · '+(left?'<b>남은 '+left+'개</b>':'모두 제출')+'</span>' +
         '<svg class="hw-gar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>' +
         '<div class="hw-parts">'+hs2.map(partHtml).join('')+'</div></div>';
     };
     list.innerHTML = seq.map(function(x){ return x.g ? groupHtml(x.g) : itemHtml(x.h); }).join('');
     function itemHtml(h){
-      var title = (h.teacher ? (h.teacher+' · ') : '') + (h.code||'과제');
+      var title = h.code||'과제';   // 선생님 이름은 빼고 과제 이름만(2026-12-09 원장님 "과제 리스트에서 이수경 불필요")
       var meta = [];
       if(h.due)  meta.push('<span class="hwd">마감 '+esc(hwFmtDue(h.due))+'</span>');
       if(h.memo) meta.push(esc(h.memo));
