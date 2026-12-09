@@ -3501,7 +3501,7 @@ function hwRtHtml(){
   return '<div class="hwqa"><div class="hwqa-h">개인 리테스트 · 선생님이 낸 다시 풀기</div>' + L.map(function(x){
     var href = base + '?rt=' + encodeURIComponent(x.id) + (who.key ? '&k=' + encodeURIComponent(who.key) : '&st=' + encodeURIComponent(who.student));
     var tag = x.submitted_at ? '<span class="hwqa-n">'+esc(x.got)+' / '+esc(x.total)+' · 결과 보기</span>' : '<span class="hwqa-new">리테스트 풀기 · '+esc(x.n)+'문항</span>';
-    return '<a class="hwqa-row" href="'+esc(href)+'" target="_blank" rel="noopener"><span class="hwqa-t">'+esc(x.code||'')+
+    return '<a class="hwqa-row" href="'+esc(href)+'" target="_blank" rel="noopener"><span class="hwqa-t">'+esc(hwNiceName(x.code||''))+
            '<small>'+esc(x.teacher||'')+' · '+esc(String(x.created_at||'').slice(5))+'</small></span>'+tag+'</a>';
   }).join('') + '</div>';
 }
@@ -3517,7 +3517,7 @@ function hwQaHtml(){
     var tags = (x.unread ? '<span class="hwqa-new">질문에 답장이 왔습니다</span>' : '') +
                (x.done ? '' : '<span class="hwqa-n">남은 오답이 있습니다</span>') +
                (!x.unread && x.done ? '<span class="hwqa-n">지난 질문 보기</span>' : '');
-    return '<a class="hwqa-row" href="'+esc(href)+'" target="_blank" rel="noopener"><span class="hwqa-t">'+esc(x.code||'')+
+    return '<a class="hwqa-row" href="'+esc(href)+'" target="_blank" rel="noopener"><span class="hwqa-t">'+esc(hwNiceName(x.code||''))+
            '<small>'+esc(x.teacher||'')+' · '+esc(String(x.ts||'').slice(5))+'</small></span><span class="hwqa-tags">'+tags+'</span></a>';
   }).join('') + '</div>';
 }
@@ -3604,8 +3604,10 @@ function hwKwOf(code){
   for(var i=0;i<HW_KW.length;i++) if(HW_KW[i].re.test(t)) return HW_KW[i];
   return null;
 }
+/* 화면 이름: 'wkly shueguk 고1 1호' → '주간 과제 고1 1호' (2026-12-09 원장님 — 저장된 과제 이름은 그대로, 학생 목록에서만) */
+function hwNiceName(t){ return String(t==null?'':t).replace(/wkly shueguk /gi, '주간 과제 '); }
 function hwKwTitle(text, code){
-  var w = hwKwOf(code), h = esc(text);
+  var w = hwKwOf(code), h = esc(hwNiceName(text));
   if(!w) return h;
   var re = new RegExp(w.re.source);
   return '<span class="hwk k'+w.c+'">'+esc(w.k)+'</span>' + h.replace(re, function(m){ return '<mark class="hwm k'+w.c+'">'+m+'</mark>'; });
@@ -3676,7 +3678,7 @@ function renderHomework(keepScroll){
       if(h.due) sub.unshift('<span class="hwd">마감 '+esc(hwFmtDue(h.due))+'</span>');
       /* 줄 전체가 링크 — 누르면 바로 풀러 가기·오답하기 (2026-11-22 원장님 "풀러가기 버튼이 불편해요") */
       return '<a class="hw-part'+(h.done?' done':'')+'" href="'+esc(h.done ? hwDoneHref(href) : href)+'" target="_blank" rel="noopener">' +
-        '<span class="pt">'+hwWeekPill(hwWeekOf(h.date, h.code))+esc(name)+(sub.length?'<small>'+sub.join(' ')+'</small>':'')+'</span>' +
+        '<span class="pt">'+hwWeekPill(hwWeekOf(h.date, h.code))+esc(hwNiceName(name))+(sub.length?'<small>'+sub.join(' ')+'</small>':'')+'</span>' +
         '<span class="ps">'+(h.done?'제출 완료':'아직 안 냄')+'</span>' +
         (h.done ? hwRedoHtml(hwDoneHref(href)) : '') +
         '<span class="hw-go'+(h.done?' hw-re':'')+'">'+(h.done?'오답하기':'풀러 가기')+' '+svg(ICON.arrow)+'</span></a>';
