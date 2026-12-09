@@ -1379,3 +1379,4 @@ clasp update-deployment -d "설명" <DEPLOYMENT_ID>   # 기존 배포 새 버전
 
 ## H WORK 서술형 사진 답안 — 100 (2026-12-09 원장님 — 백지 테스트)
 - 표 `hwork_answer_photos`(sub_id → hwork_submissions cascade, q, data = data URL ≤1.5M자, w·h — 교사 읽기·지우기, 공개 키는 함수로만) + 학생 함수 `hwork_photo_list`·`hwork_photo_put`(서술형 문항만, 문항마다 3장)·`hwork_photo_del`(제출 열쇠 hwork_row_), `hwork_meta` = 098 본문 + 문항마다 `photo`. **020·067·068·098 을 다시 돌리면 100 도.** **2026-12-09 실제 적용 완료**(관리 API, 두 번 실행 — 공개 키로 표 401·잘못된 열쇠 거절, 한 거래 안에서 실제 제출로 올리기·목록을 돌리고 되돌림). 화면은 H WORK CLAUDE.md 같은 절.
+- **101** `hwork_meta` = 100 본문 + 문항마다 `sec`(절 제목)·`lab`(교재 번호) — 주간지 복습 빈칸·문법을 인쇄 교재 번호로 보여 주려고(H WORK CLAUDE.md '교재 번호'). **2026-12-09 실제 적용 완료.** 100 을 다시 돌리면 101 도.
