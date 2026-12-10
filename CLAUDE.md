@@ -1386,3 +1386,6 @@ clasp update-deployment -d "설명" <DEPLOYMENT_ID>   # 기존 배포 새 버전
 - `hwork_submissions.marks` {q:{v, by, at}}(v = '12/16' 또는 A·B·C·F) + `hwork_qa_drafts.mark`(클로슈 제안) + `hwork_retry_state`(094 실제 본문 + marks). **2026-12-09 실제 적용**(두 번 실행). 094·078 등의 hwork_retry_state 를 다시 돌리면 103 도.
 - 문항 정보 `mark`: 'count'(+ `of` 칸 수 — 허브 wkly.html 복습 빈칸 사진 문항) / 'abcf'(백지 테스트 사진 문항). 기준은 클로슈 제안값 — A 핵심 내용이 모두 있고 근거가 정확함 · B 대부분 맞고 한두 가지 빠짐 · C 일부만 맞음 · F 거의 없거나 백지(원장님이 바꾸라면 순찰 프롬프트와 이 줄).
 - **H WORK 사진 첨삭 초안**: 매시 순찰(trig_0199vw8KzAPfQJNJqC3PsZcu · trig_0163pgqKUTVSEQ7i8aDAZ3Df)이 `python3 tools/hwork_qa_draft.py photos <폴더>`로 첨삭 전 사진(문항·예시 답·mark·of 포함)을 받아 Read 로 보고 초안(after_id = −마지막 사진 id, mark 제안)을 `put`. 사진에서 읽은 것만, 읽기 어려운 칸은 짐작하지 않고 '확인 필요'. 학생에게 자동으로 가지 않는다 — 선생님이 결과 화면에서 초안을 고쳐 [답장 보내기], 검사 기록은 A·B·C·F 버튼/맞힌 수 [기록]을 눌러야 저장(제안은 '클로슈 제안' 알약). 학생 결과 화면에는 '검사 기록 v · 선생님'.
+
+## H WORK 빈칸 과제 직접 입력 — 104 (2026-12-10 원장님)
+- `hwork_meta` = 102 본문 + 문항마다 `bl`(절 제목·빈칸 수, 정답 없음). **2026-12-10 실제 적용 완료**(적용 전 함수 md5가 102 본문과 같음 확인, 두 번 실행). 100·101·102 의 hwork_meta 를 다시 돌리면 그 뒤 104 도. 화면은 H WORK CLAUDE.md 같은 절.
