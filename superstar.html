@@ -3757,7 +3757,7 @@
       wtSortRows(shown);
       $('wtPast').style.display = 'none';
       var gl = wtStageName(WT.grp);
-      var GRP_TIP = { '문의': '조교가 받은 문의입니다. [통화 결과 기록]에서 통화하며 결과(입테 일정 잡기 · 계속 대기 · 대기하지 않음 · 블랙)를 고르면 그 묶음으로 옮겨 가요',
+      var GRP_TIP = { '문의': '조교가 받은 문의입니다. [통화 결과 기록]에서 통화하며 결과(입테 일정 잡기 · 계속 대기 · 대기하지 않음 · 입학 제한)를 고르면 그 묶음으로 옮겨 가요',
         '통화': '안내 전화를 마친 학생입니다. 입학테스트 일정을 잡으면 입테 예정으로 옮겨 가요',
         '입테예정': '입학테스트 날 [입테 진행하기]로 입학 화면을 엽니다',
         '입테완료': '결과를 안내하고 입학 화면에서 등록합니다' };
@@ -3866,7 +3866,7 @@
   var WT_GRP = [['문의', 'NEW 입학 문의'], ['통화', '통화함'], ['입테예정', '입테 예정'], ['입테완료', '입테 완료'], ['등록', '등록'], ['종료', '등록 안 함']];
   var WT_STAGE = { '문의': 'NEW 입학 문의', '통화': '통화함', '입테예정': '입테 예정', '입테완료': '입테 완료', '등록': '등록', '종료': '등록 안 함' };
   function wtStageName(g){ return g === '통화' && !WT.csCol ? '대기' : WT_STAGE[g]; }   // 입학상담 칸이 없는 DB(적용 전)는 통화 기록이 없어 '대기'
-  var WT_ST_NAME = { '대기': '계속 대기', '입학': '등록', '완료': '등록', '입테탈락': '불합격', '의사없음': '입학 의사 없음', '회신없음': '입학 의사 없음', '취소': '대기 취소', '블랙': '블랙' };
+  var WT_ST_NAME = { '대기': '계속 대기', '입학': '등록', '완료': '등록', '입테탈락': '불합격', '의사없음': '입학 의사 없음', '회신없음': '입학 의사 없음', '취소': '대기 취소', '블랙': '입학 제한' };
   function wtGrpOf(r){
     // NEW 입학 문의 = 조교가 전화를 받아 메모만 남기고 안내 전화를 아직 못 한 학생(통화 기록 없음) — [통화했어요]를 누르면 계속 대기로(2026-12-08 원장님)
     if (r.status === '대기'){
@@ -3917,12 +3917,12 @@
     var head = '<select class="wt-stsel" data-act="status" title="상태 바꾸기"><option value="">상태 바꾸기…</option>';
     if (r.kind === '예비'){
       var g = wtGrpOf(r), pre = g === '입테예정' || g === '입테완료';
-      var opts = [['진행', '입테 예정으로'], ['대기', r.status === '대기' ? '입테 전으로 되돌리기' : '다시 대기로'], ['입학', '등록'], ['입테탈락', '등록 안 함 · 불합격'], ['의사없음', '등록 안 함 · 입학 의사 없음'], ['블랙', '등록 안 함 · 블랙']]
+      var opts = [['진행', '입테 예정으로'], ['대기', r.status === '대기' ? '입테 전으로 되돌리기' : '다시 대기로'], ['입학', '등록'], ['입테탈락', '등록 안 함 · 불합격'], ['의사없음', '등록 안 함 · 입학 의사 없음'], ['블랙', '등록 안 함 · 입학 제한']]
         .filter(function(o){ return o[0] === '진행' ? WT.csCol && r.status === '대기' && !pre : o[0] === '대기' ? r.status !== '대기' || pre : o[0] !== r.status; });
       return head + opts.map(function(o){ return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select>';
     }
     var cur = r.status, ro = WT_STATUS.filter(function(s){ return s !== cur && (s !== '대기' || cur !== '대기'); });
-    return head + ro.map(function(s){ return '<option value="' + s + '">' + (s === '대기' ? '다시 대기로' : s) + '</option>'; }).join('') + '</select>';
+    return head + ro.map(function(s){ return '<option value="' + s + '">' + (s === '대기' ? '다시 대기로' : s === '블랙' ? '입학 제한' : s) + '</option>'; }).join('') + '</select>';
   }
   function wtErrMsg(e){ var m = String(e && e.message || e); return /23514|check constraint|status_check/.test(m) ? '이 상태는 아직 쓸 수 없어요. 허브 마이그레이션 202610300001을 적용해 주세요.' : '저장하지 못했어요: ' + m; }
   function wtSetStatus(r, st){
