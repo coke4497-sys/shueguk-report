@@ -116,6 +116,13 @@ const RT = [{ id: 5, teacher: '이현지', code: '[테스트] 문장 1회', n: 2
   const wk = await pg.evaluate(() => [...document.querySelectorAll('#homeworkList > .notice-item')].map(e => { const w = e.querySelector('.hwwk'); return w ? w.textContent : ''; }));
   ok('주차 표시 — 11/10·11/20·11/25 (11/1은 1주차 전이라 없음)', JSON.stringify(wk) === JSON.stringify(['2주차', '3주차', '3주차', '4주차', '', '2주차']), JSON.stringify(wk));
   ok('안 낸 과제는 오래된 배정부터 · 같은 날은 먼저 배정한 것 · 낸 과제도 아래에 오래된 배정부터', JSON.stringify(ord) === JSON.stringify(['오래된 과제 A', '같은 날 과제 B1', '같은 날 과제 B2', '새 과제 C', '낸 과제 Z', '낸 과제 Y']), JSON.stringify(ord));
+  if (process.env.SHOT) {   // 날짜 연보라 알약 보기 (2026-12-09)
+    await pg.evaluate(() => { STATE.homework = [{ teacher: '이수경', code: 'wkly shueguk 고1 1호 · DAY01 · 01 문학 복습 빈칸 채우기', date: '2026-12-10', due: '2026-12-16', done: false },
+      { teacher: '이수경', code: 'wkly shueguk 고1 1호 · DAY01 · 02 백지 테스트 · 화자의 세 모습', date: '2026-12-10', due: '2026-12-16', done: false },
+      { teacher: '이수경', code: '[테스트] 어휘 1회', date: '2026-12-08', due: '2026-12-12', memo: '꼭 풀기', done: false }]; renderHomework();
+      const g = document.querySelector('#homeworkList .hw-grp .hw-gh'); if (g) g.click(); });
+    await pg.waitForTimeout(300); await pg.locator('#homeworkList').screenshot({ path: process.env.SHOT + '/hw-dates.png' });
+  }
   await br.close(); srv.close();
   console.log(`통과 ${pass} · 실패 ${fail}`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

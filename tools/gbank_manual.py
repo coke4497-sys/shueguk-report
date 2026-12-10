@@ -108,6 +108,8 @@ def render(it):
             attr = ' data-hw="text"'
             if it.get('btns'):
                 attr += ' data-btns="' + '|'.join(str(x).replace('"', '&quot;').replace('|', '／') for x in it['btns']) + '"'
+            if it.get('multi'):
+                attr += ' data-multi="1"'   # 모두 고르기 — H WORK 가 여러 개를 골라 쉼표로 잇고 꼭 같은 모음이어야 정답(2026-12-09, 리포트 102)
         h += f'<div class="sa"{attr}><span class="sal">답</span><span class="sat"></span></div>'
     elif it.get('rows'):
         head = ''.join(f'<th>{oh(c)}</th>' for c in it['head'])

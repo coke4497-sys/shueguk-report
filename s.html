@@ -174,6 +174,12 @@
   .notice-item .nh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px;}
   .notice-item .ntitle{font-family:var(--serif);font-weight:700;font-size:1.04rem;color:var(--ink);line-height:1.4;}
   .notice-item .ndate{font-size:.76rem;color:var(--ink-soft);white-space:nowrap;}
+  /* H WORK 목록의 날짜(배정일·마감) — 연보라 알약 (2026-12-09 원장님) */
+  .hwd{display:inline-block;background:#EDE4F4;color:#5A4A6A;border-radius:999px;padding:2px 9px;font-size:.76rem;line-height:1.5;white-space:nowrap;font-weight:600}
+  .notice-item.hw-card .ndate.hwd{color:#5A4A6A}
+  /* 주간 과제 DAY 알약 — 아이들 눈에 띄게(2026-12-09 원장님): 도현체·크게·진한 연보라 */
+  .hwd.hwday,.notice-item.hw-card .ndate.hwd.hwday{font-family:'Do Hyeon',var(--sans);font-weight:400;font-size:1.02rem;letter-spacing:.02em;background:#D9CAE7;color:#3F3559;padding:3px 12px;vertical-align:1px;margin-right:6px}
+  .hw-part .pt small .hwd,.hw-card .nbody .hwd{margin-right:4px}
   .notice-item .nbody{font-family:var(--serif);font-size:.93rem;color:var(--ink);line-height:1.85;white-space:pre-wrap;}
   .nchk-btn{display:inline-flex;align-items:center;gap:5px;margin-top:12px;border:none;border-radius:11px;
     background:var(--accent);color:#fff;font-family:var(--sans);font-size:.86rem;font-weight:700;
@@ -3497,7 +3503,7 @@ function hwRtHtml(){
   return '<div class="hwqa"><div class="hwqa-h">개인 리테스트 · 선생님이 낸 다시 풀기</div>' + L.map(function(x){
     var href = base + '?rt=' + encodeURIComponent(x.id) + (who.key ? '&k=' + encodeURIComponent(who.key) : '&st=' + encodeURIComponent(who.student));
     var tag = x.submitted_at ? '<span class="hwqa-n">'+esc(x.got)+' / '+esc(x.total)+' · 결과 보기</span>' : '<span class="hwqa-new">리테스트 풀기 · '+esc(x.n)+'문항</span>';
-    return '<a class="hwqa-row" href="'+esc(href)+'" target="_blank" rel="noopener"><span class="hwqa-t">'+esc(x.code||'')+
+    return '<a class="hwqa-row" href="'+esc(href)+'" target="_blank" rel="noopener"><span class="hwqa-t">'+esc(hwNiceName(x.code||''))+
            '<small>'+esc(x.teacher||'')+' · '+esc(String(x.created_at||'').slice(5))+'</small></span>'+tag+'</a>';
   }).join('') + '</div>';
 }
@@ -3513,7 +3519,7 @@ function hwQaHtml(){
     var tags = (x.unread ? '<span class="hwqa-new">질문에 답장이 왔습니다</span>' : '') +
                (x.done ? '' : '<span class="hwqa-n">남은 오답이 있습니다</span>') +
                (!x.unread && x.done ? '<span class="hwqa-n">지난 질문 보기</span>' : '');
-    return '<a class="hwqa-row" href="'+esc(href)+'" target="_blank" rel="noopener"><span class="hwqa-t">'+esc(x.code||'')+
+    return '<a class="hwqa-row" href="'+esc(href)+'" target="_blank" rel="noopener"><span class="hwqa-t">'+esc(hwNiceName(x.code||''))+
            '<small>'+esc(x.teacher||'')+' · '+esc(String(x.ts||'').slice(5))+'</small></span><span class="hwqa-tags">'+tags+'</span></a>';
   }).join('') + '</div>';
 }
@@ -3600,8 +3606,10 @@ function hwKwOf(code){
   for(var i=0;i<HW_KW.length;i++) if(HW_KW[i].re.test(t)) return HW_KW[i];
   return null;
 }
+/* 화면 이름: 'wkly shueguk 고1 1호' → '주간 과제 고1 1호' (2026-12-09 원장님 — 저장된 과제 이름은 그대로, 학생 목록에서만) */
+function hwNiceName(t){ return String(t==null?'':t).replace(/wkly shueguk /gi, '주간 과제 '); }
 function hwKwTitle(text, code){
-  var w = hwKwOf(code), h = esc(text);
+  var w = hwKwOf(code), h = esc(hwNiceName(text));
   if(!w) return h;
   var re = new RegExp(w.re.source);
   return '<span class="hwk k'+w.c+'">'+esc(w.k)+'</span>' + h.replace(re, function(m){ return '<mark class="hwm k'+w.c+'">'+m+'</mark>'; });
@@ -3620,6 +3628,11 @@ function hwWeekOf(s, code){
   return n >= 1 ? n : 0;
 }
 function hwWeekName(n){ return !n ? '' : n >= HW_REG_FROM ? '정규 '+(n-HW_REG_FROM+1)+'주차' : n+'주차'; }
+/* 주간 과제(wkly) 는 연보라 알약에 배정한 날짜 대신 DAY 번호 (2026-12-09 원장님 "연보라 알약은 배정한 날짜가 아니라 DAY01") */
+function hwDayOf(code){ var m = String(code||'').match(/^wkly shueguk .*? · (DAY\s*\d+)/i); return m ? m[1].replace(/\s+/, '').toUpperCase() : ''; }
+/* 단원 = 과제 이름의 마지막 ' · ' 앞 — 주간 과제는 'DAYnn' 까지(뒤 단원 이름에 ' · '가 또 있어도 한 DAY 로) */
+function hwUnitSplit(code){ var c = String(code||''), m = c.match(/^(wkly shueguk .*? · DAY\s*\d+) · (.+)$/i);
+  if(m) return [m[1], m[2]]; var i = c.lastIndexOf(' · '); return i > 0 ? [c.slice(0, i), c.slice(i + 3)] : ['', c]; }
 function hwWeekPill(n){ return n ? '<span class="hwwk">'+hwWeekName(n)+'</span>' : ''; }
 function hwDateNum(s){
   var m = String(s||'').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})(?:\D+(\d{1,2}):(\d{2}))?/);
@@ -3654,7 +3667,7 @@ function renderHomework(keepScroll){
     var todo = hwOldFirst(hs.filter(function(h){ return !h.done; }));
     var ordered = todo.concat(hwOldFirst(hs.filter(function(h){ return h.done; })));
     /* 같은 단원으로 나뉜 과제(제목의 마지막 ' · ' 앞이 같고 강사가 같음, 2개 이상)는 단원 카드 하나로 묶는다 (2026-11-21 원장님) */
-    var gkOf = function(h){ var c = String(h.code||''), i = c.lastIndexOf(' · '); return i > 0 ? (h.teacher||'') + '\t' + c.slice(0, i) : ''; };
+    var gkOf = function(h){ var u = hwUnitSplit(h.code)[0]; return u ? (h.teacher||'') + '\t' + u : ''; };
     var gcnt = {}; ordered.forEach(function(h){ var k = gkOf(h); if(k) gcnt[k] = (gcnt[k]||0) + 1; });
     var grp = {}, seq = [];
     ordered.forEach(function(h){
@@ -3666,12 +3679,13 @@ function renderHomework(keepScroll){
     seq = seq.filter(function(x){ return x.h ? !x.h.done : grp[x.g].some(function(h){ return !h.done; }); })
       .concat(seq.filter(function(x){ return x.h ? x.h.done : grp[x.g].every(function(h){ return h.done; }); }));
     var partHtml = function(h){
-      var c = String(h.code||''), i = c.lastIndexOf(' · '), name = i > 0 ? c.slice(i + 3) : c;
+      var name = hwUnitSplit(h.code)[1];
       var href = hwGoHref(base, h, hwNextOf(todo, h));
-      var sub = []; if(h.due) sub.push('마감 '+hwFmtDue(h.due)); if(h.memo) sub.push(h.memo);
+      var sub = []; if(h.memo) sub.push(esc(h.memo));
+      if(h.due) sub.unshift('<span class="hwd">마감 '+esc(hwFmtDue(h.due))+'</span>');
       /* 줄 전체가 링크 — 누르면 바로 풀러 가기·오답하기 (2026-11-22 원장님 "풀러가기 버튼이 불편해요") */
       return '<a class="hw-part'+(h.done?' done':'')+'" href="'+esc(h.done ? hwDoneHref(href) : href)+'" target="_blank" rel="noopener">' +
-        '<span class="pt">'+hwWeekPill(hwWeekOf(h.date, h.code))+esc(name)+(sub.length?'<small>'+esc(sub.join(' · '))+'</small>':'')+'</span>' +
+        '<span class="pt">'+hwWeekPill(hwWeekOf(h.date, h.code))+esc(hwNiceName(name))+(sub.length?'<small>'+sub.join(' ')+'</small>':'')+'</span>' +
         '<span class="ps">'+(h.done?'제출 완료':'아직 안 냄')+'</span>' +
         (h.done ? hwRedoHtml(hwDoneHref(href)) : '') +
         '<span class="hw-go'+(h.done?' hw-re':'')+'">'+(h.done?'오답하기':'풀러 가기')+' '+svg(ICON.arrow)+'</span></a>';
@@ -3679,21 +3693,22 @@ function renderHomework(keepScroll){
     var groupHtml = function(k){
       var hs2 = grp[k].slice().sort(function(a, b){ return String(a.code||'').localeCompare(String(b.code||''), 'ko', { numeric:true }); }), left = hs2.filter(function(h){ return !h.done; }).length;
       var unit = k.split('\t')[1], t = hs2[0].teacher;
+      var gday = hwDayOf(unit + ' · '), gname = gday ? unit.replace(/ · DAY\s*\d+$/i, '') : unit;
       var gw = 0; hs2.forEach(function(h){ var n = hwWeekOf(h.date, h.code); if(n && (!gw || n < gw)) gw = n; });
       var open = HW_GOPEN[k] ? ' open' : '';
       return '<div class="notice-item hw-grp'+open+'" data-hwg="'+esc(k)+'">' +
         '<span class="ntag">'+(left?'배정 과제 · 단원':'제출 완료 · 단원')+'</span>' +
-        '<button type="button" class="hw-gh" onclick="hwGroupToggle(this)"><span class="ntitle">'+hwWeekPill(gw)+hwKwTitle((t?t+' · ':'')+unit, unit)+'</span>' +
+        '<button type="button" class="hw-gh" onclick="hwGroupToggle(this)"><span class="ntitle">'+hwWeekPill(gw)+(gday ? '<span class="hwd hwday">'+esc(gday)+'</span> ' : '')+hwKwTitle(gname, unit)+'</span>' +
         '<span class="hw-gcnt">문제지 '+hs2.length+'개 · '+(left?'<b>남은 '+left+'개</b>':'모두 제출')+'</span>' +
         '<svg class="hw-gar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>' +
         '<div class="hw-parts">'+hs2.map(partHtml).join('')+'</div></div>';
     };
     list.innerHTML = seq.map(function(x){ return x.g ? groupHtml(x.g) : itemHtml(x.h); }).join('');
     function itemHtml(h){
-      var title = (h.teacher ? (h.teacher+' · ') : '') + (h.code||'과제');
+      var title = h.code||'과제';   // 선생님 이름은 빼고 과제 이름만(2026-12-09 원장님 "과제 리스트에서 이수경 불필요")
       var meta = [];
-      if(h.due)  meta.push('마감 '+hwFmtDue(h.due));
-      if(h.memo) meta.push(h.memo);
+      if(h.due)  meta.push('<span class="hwd">마감 '+esc(hwFmtDue(h.due))+'</span>');
+      if(h.memo) meta.push(esc(h.memo));
       var href = hwGoHref(base, h, hwNextOf(todo, h));
       /* 카드 전체가 링크 — 어디를 눌러도 바로 풀러 가기·오답하기 (2026-11-22 원장님 "풀러가기 버튼이 불편해요") */
       var action = h.done
@@ -3704,8 +3719,8 @@ function renderHomework(keepScroll){
       return '<a class="notice-item hw-card'+(h.done?' done':'')+'" href="'+esc(h.done ? hwDoneHref(href) : href)+'" target="_blank" rel="noopener">' +
         '<span class="ntag">'+(h.done?'제출 완료':'배정 과제')+'</span>' +
         '<div class="nh"><span class="ntitle">'+hwWeekPill(hwWeekOf(h.date, h.code))+hwKwTitle(title, h.code)+'</span>' +
-        (h.date ? '<span class="ndate">'+esc(h.date)+'</span>' : '') + '</div>' +
-        (meta.length ? '<div class="nbody">'+esc(meta.join(' · '))+'</div>' : '') +
+        (hwDayOf(h.code) ? '<span class="ndate hwd hwday">'+esc(hwDayOf(h.code))+'</span>' : h.date ? '<span class="ndate hwd">'+esc(h.date)+'</span>' : '') + '</div>' +
+        (meta.length ? '<div class="nbody">'+meta.join(' ')+'</div>' : '') +
         '<div class="hw-act">'+action+'</div>' +
         '</a>';
     }
