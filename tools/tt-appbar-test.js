@@ -80,7 +80,7 @@ const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('  ✗ ' + n
   /* ⑤ 창으로 여는 기능 — 예전처럼 상시 버튼 (2026-09-21 "수정 요청 메뉴가 사라졌어요") */
   const tools = await page.$$eval('.ab-tools button', bs => bs.map(x => [x.id, x.textContent.trim(), x.offsetTop, x.offsetWidth > 0]));
   ok('도구 버튼 3개 · 순서', JSON.stringify(tools.map(t => t[0])) === JSON.stringify(['ab-makeup','ab-alim','ab-req']), JSON.stringify(tools));
-  ok('이름 그대로', JSON.stringify(tools.map(t => t[1])) === JSON.stringify(['결석자 관리','알림톡','수정 요청']), JSON.stringify(tools.map(t => t[1])));
+  ok('이름 그대로', JSON.stringify(tools.map(t => t[1])) === JSON.stringify(['결석자 관리','알림톡','슈콩이 요청']), JSON.stringify(tools.map(t => t[1])));
   ok('세 개 모두 처음부터 보인다(한 줄)', tools.every(t => t[3] && t[2] === tools[0][2]), JSON.stringify(tools));
   ok('출석 관리 묶음 라벨', (await page.textContent('.ab-tools .cluster .clabel')).trim() === '출석 관리');
   await page.evaluate(() => { window.__hit = ''; window.openEditReq = function(){ window.__hit = 'req'; };
