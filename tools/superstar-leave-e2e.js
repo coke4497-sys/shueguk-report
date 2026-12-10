@@ -31,6 +31,7 @@ const srv = http.createServer((q, r) => {
         const b = JSON.parse(q.postData()); patches.push({ u, b });
         if (/\/students\?/.test(u)){ enrolled = b.enrolled; return j([{ id: 7 }]); }
         if (/\/tt_classes\?/.test(u)){ roster = b.roster; return j([{ class_id: 'r001' }]); }
+        if (/\/tt_plan_students\?/.test(u)){ const ids = (u.match(/id=in\.\(([^)]*)\)/)||[])[1]||''; return j(ids.split(',').map(x => ({ id: +x, excluded: true }))); }
         return j([]);
       }
       if (m === 'POST'){ if (/tt_log/.test(u)) logs.push(JSON.parse(q.postData())); return j([], 201); }
@@ -38,6 +39,9 @@ const srv = http.createServer((q, r) => {
       if (/\/submissions\?/.test(u)) return j([{ id: 31, name: '강구현', parent_phone: '12345678', submitted_at: '2026-10-01', exam: '26-2-중간', school: '백양고' }]);
       if (/\/tt_classes\?select=book/.test(u)) return j([{ book: '정규', class_id: 'r001', name: '고1 가', day: '수', start_time: '5:30', teacher: '슈', roster }]);
       if (/\/tt_classes\?book/.test(u)) return j([{ roster }]);
+      if (/\/tt_plan_students\?/.test(u)) return j([
+        { id: 11, student: '강구현', school: '백양고등학교' }, { id: 12, student: '강구현(입학예정)', school: '백양고' },
+        { id: 13, student: '강구현', school: '화정고' }, { id: 14, student: '강구현A', school: '백양고' }]);
       return j([]);
     }
     if (/script\.google/.test(u)){
@@ -66,12 +70,15 @@ const srv = http.createServer((q, r) => {
   ok('기록은 하나도 지우지 않음', dels.length === 0, dels.join(' '));
   ok('시트 사본 studentEnrolledSet', posts.some(b => b.action === 'studentEnrolledSet' && b.items[0].code === 'Mj9mS2FACpG8' && b.items[0].enrolled === '퇴원'));
   ok('시간표 명단에서 빠짐 + 빼기 기록', roster === '박보검' && logs.some(l => l.kind === '빼기'), roster);
+  const pp = patches.find(p => /\/tt_plan_students\?/.test(p.u));
+  ok('2027 계획 — 이름·학교가 맞는 줄만 excluded (다른 학교·다른 이름 제외)', pp && pp.b.excluded === true && /id=in\.\(11,12\)/.test(pp.u), pp && pp.u);
   r = await pg.evaluate(() => ({ st: document.getElementById('leaveStatus').textContent, back: getComputedStyle(document.getElementById('backBtn')).display }));
-  ok('완료 안내 — 기록은 모두 남김', /퇴원 처리 1명/.test(r.st) && /기록은 모두 남겨/.test(r.st), r.st);
+  ok('완료 안내 — 기록은 모두 남김', /퇴원 처리 1명/.test(r.st) && /기록은 모두 남겨/.test(r.st) && /2027 시간표 계획 2건/.test(r.st), r.st);
   ok('퇴원 뒤 다시 검색하면 [재원으로 되돌리기]가 보임', r.back !== 'none');
   await pg.click('#backBtn');
   await pg.waitForFunction(() => /재원으로 되돌림 1명/.test(document.getElementById('leaveStatus').textContent), null, { timeout: 8000 });
   ok('재원으로 되돌리기 = enrolled 재원', enrolled === '재원');
+  ok('되돌릴 때는 2027 계획을 건드리지 않음', patches.filter(p => /tt_plan_students/.test(p.u)).length === 1);
   await br.close(); srv.close();
   console.log(pass + ' 통과, ' + fail + ' 실패'); process.exit(fail ? 1 : 0);
 })();
