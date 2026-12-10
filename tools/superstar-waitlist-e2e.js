@@ -166,7 +166,7 @@ function serve(){
   ok('희망 반 줄 — 반 이름·시간·담당T·12명 / 정원 13 · 자리 있음', /정규 고1 가 · 금 5:30 · 지원T/.test(r) && /12명 \/ 정원 13 · 자리 있음/.test(r), r);
   r = await pg.evaluate(() => { const e = document.querySelector('#wtList .wt-row[data-id="12"]'); const ks = [...e.querySelectorAll('.wt-info .k')].map(x => x.textContent); const d = e.querySelector('.wt-days');
     return { ks, days: d.textContent, long: d.classList.contains('long'), memo: (e.querySelector('.wt-memo') || {}).textContent, acts: [...e.querySelectorAll('.wt-acts button,.wt-acts select')].map(b => b.tagName === 'SELECT' ? '[' + [...b.options].map(o => o.textContent).join('/') + ']' : b.textContent.trim()), start: (() => { const ks = [...e.querySelectorAll('.wt-info .k')]; return ks[ks.findIndex(x => x.textContent === '대기 시작')].nextElementSibling.textContent; })() }; });
-  ok('카드(디자인 1d) — 정보 표 희망 반·학부모님·대기 시작·작성자 · 대기 일수 배지 · 메모 띠 · 액션 [삭제][상태 바꾸기…: 등록·불합격·입학 의사 없음·블랙][고치기][등록으로 전환]', r.ks.join(',') === '희망 반,대기 시작,작성자' && /일째/.test(r.days) && !r.long && r.memo === '슈톡에서 올림' && r.acts.join(',') === '등록으로 전환,고치기,[상태 바꾸기…/등록/등록 안 함 · 불합격/등록 안 함 · 입학 의사 없음/등록 안 함 · 블랙],삭제' && r.start === '2026.10.1', JSON.stringify(r));
+  ok('카드(디자인 1d) — 정보 표 희망 반·학부모님·대기 시작·작성자 · 대기 일수 배지 · 메모 띠 · 액션 [삭제][상태 바꾸기…: 등록·불합격·입학 의사 없음·블랙][고치기][등록으로 전환]', r.ks.join(',') === '희망 반,대기 시작,작성자' && /일째/.test(r.days) && !r.long && r.memo === '슈톡에서 올림' && r.acts.join(',') === '등록으로 전환,고치기,[상태 바꾸기…/등록/등록 안 함 · 불합격/등록 안 함 · 입학 의사 없음/등록 안 함 · 입학 제한],삭제' && r.start === '2026.10.1', JSON.stringify(r));
 
   // ② 반 드롭다운(인원) · 정원 자동
   r = await pg.evaluate(() => [...document.querySelectorAll('#wt-class option')].map(o => o.textContent));
@@ -230,14 +230,14 @@ function serve(){
   await pg.click('#wtGrp button[data-grp="종료"]');
   r = await pg.evaluate(() => ({ rows: [...document.querySelectorAll('#wtList .wt-row')].map(e => e.getAttribute('data-id') + ':' + e.querySelector('.wt-stg').textContent + ':' + e.querySelector('.wt-stg').title),
     acts: [...document.querySelectorAll('#wtList .wt-row[data-id="11"] .wt-acts button,#wtList .wt-row[data-id="11"] .wt-acts select')].map(b => b.tagName === 'SELECT' ? '[' + [...b.options].map(o => o.textContent).join('/') + ']' : b.textContent.trim()) }));
-  ok('등록 안 함 탭 — 단계 알약 「등록 안 함 · 입학 의사 없음」(메모는 title) · 다음 할 일 [다시 대기로] + [⋯](단계 바꾸기·삭제)', r.rows.length === 1 && r.rows[0] === '11:등록 안 함입학 의사 없음:다른 학원 등록' && r.acts.join(',') === '다시 대기로,[상태 바꾸기…/다시 대기로/등록/등록 안 함 · 불합격/등록 안 함 · 블랙],삭제', JSON.stringify(r));
+  ok('등록 안 함 탭 — 단계 알약 「등록 안 함 · 입학 의사 없음」(메모는 title) · 다음 할 일 [다시 대기로] + [⋯](단계 바꾸기·삭제)', r.rows.length === 1 && r.rows[0] === '11:등록 안 함입학 의사 없음:다른 학원 등록' && r.acts.join(',') === '다시 대기로,[상태 바꾸기…/다시 대기로/등록/등록 안 함 · 불합격/등록 안 함 · 입학 제한],삭제', JSON.stringify(r));
   promptAnswer = ''; dialogs = [];
   await pg.selectOption('#wtList .wt-row[data-id="11"] select[data-act="status"]', '블랙');
-  await pg.waitForFunction(() => /블랙/.test((document.querySelector('#wtList .wt-row[data-id="11"] .wt-stg') || {}).textContent || ''), null, { timeout: 5000 });
+  await pg.waitForFunction(() => /입학 제한/.test((document.querySelector('#wtList .wt-row[data-id="11"] .wt-stg') || {}).textContent || ''), null, { timeout: 5000 });
   p = patches[patches.length - 1];
   await pg.click('#wtGrp button[data-grp="종료"]');
   r = await pg.evaluate(() => document.querySelector('#wtList .wt-row[data-id="11"] .wt-stg').textContent);
-  ok('블랙으로 바꾸면 등록 안 함 · 블랙(메모 비움)', p[0] === 11 && p[1].status === '블랙' && p[1].done_note === '' && r === '등록 안 함블랙', JSON.stringify(p) + ' ' + r);
+  ok('블랙(화면 이름 입학 제한)으로 바꾸면 등록 안 함 · 입학 제한(메모 비움)', p[0] === 11 && p[1].status === '블랙' && p[1].done_note === '' && r === '등록 안 함입학 제한', JSON.stringify(p) + ' ' + r);
   const actBefore = acts.length;
   await pg.click('#wtList .wt-row[data-id="11"] button[data-act="restore"]');
   await pg.waitForFunction(() => !document.querySelector('#wtList .wt-row[data-id="11"]'), null, { timeout: 5000 });
@@ -257,7 +257,7 @@ function serve(){
   await pg.waitForTimeout(700);
   r = await pg.evaluate(() => ({ empty: (document.querySelector('#wtList .mgr-empty') || {}).textContent || '', tab: document.querySelector('#wtGrp button[data-grp="등록"]').textContent }));
   ok('[삭제] 확인 → DELETE id=14 → 등록 탭 비어 있음', dels.join(',') === '14' && /등록에 학생이 없어요/.test(r.empty) && /등록 0/.test(r.tab), JSON.stringify(r) + ' ' + dels.join(','));
-  ok('상태 바꾸기·삭제는 티쳐스 활동 알림 묶음으로', acts.slice(actBefore).some(a => JSON.stringify(a).includes('삭제')) && acts.some(a => /상태 블랙/.test(JSON.stringify(a))), JSON.stringify(acts.slice(-2)).slice(0, 200));
+  ok('상태 바꾸기·삭제는 티쳐스 활동 알림 묶음으로', acts.slice(actBefore).some(a => JSON.stringify(a).includes('삭제')) && acts.some(a => /상태 입학 제한/.test(JSON.stringify(a))), JSON.stringify(acts.slice(-2)).slice(0, 200));
   await pg.click('#wtGrp button[data-grp="통화"]');
 
   // ⑥ 재원 슈스 반 이동 대기
@@ -521,7 +521,7 @@ function serve(){
   const csRow = () => pg.evaluate(() => { const row = [...document.querySelectorAll('#wtList .wt-row')].find(e => e.querySelector('.wt-cspan')) || null; return row && row.getAttribute('data-id'); });
   let cid = await csRow();
   r = await pg.evaluate(id => [...document.querySelector('#wtList .wt-row[data-id="' + id + '"] select[data-act="status"]').options].map(o => o.textContent).join('/'), cid);
-  ok('입테 예정 줄의 단계 바꾸기 = 입테 전으로 되돌리기 · 등록 · 등록 안 함 셋', r === '상태 바꾸기…/입테 전으로 되돌리기/등록/등록 안 함 · 불합격/등록 안 함 · 입학 의사 없음/등록 안 함 · 블랙', r);
+  ok('입테 예정 줄의 단계 바꾸기 = 입테 전으로 되돌리기 · 등록 · 등록 안 함 셋', r === '상태 바꾸기…/입테 전으로 되돌리기/등록/등록 안 함 · 불합격/등록 안 함 · 입학 의사 없음/등록 안 함 · 입학 제한', r);
   await pg.selectOption('#wtList .wt-row[data-id="' + cid + '"] select[data-act="status"]', '대기'); await pg.waitForTimeout(400);
   pt = patches[patches.length - 1][1];
   r = await pg.evaluate(() => [...document.querySelectorAll('#wtGrp button')].map(b => b.textContent.replace(/\s+/g, ' ').trim() + (b.classList.contains('on') ? '*' : '')));
