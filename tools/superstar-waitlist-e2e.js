@@ -548,7 +548,7 @@ function serve(){
   // 통화 기록(2026-12-08 원장님 "이미 통화한 계속 대기자와 한번도 연락하지 않은 신규 대기자가 구분되지 않아요")
   await pg.click('#wtGrp button[data-grp="문의"]'); await pg.waitForTimeout(200);
   r = await pg.evaluate(() => [...document.querySelectorAll('#wtList .wt-sec')].map(e => e.textContent));
-  ok('NEW 입학 문의 묶음 머리 · 줄마다 단계 알약 · 다음 할 일 [통화했어요]', /^NEW 입학 문의 \d+명/.test(r[0] || '') && (await pg.$eval('#wtList .wt-stg.s-문의', e => e.textContent)) === 'NEW 입학 문의' && /^통화 · 입테 일정 잡기/.test(await pg.$eval('#wtList .wt-row .wt-acts > a.pri', e => e.textContent)) && /admission\.html\?w=\d+&call=1$/.test(await pg.$eval('#wtList .wt-row .wt-acts > a.pri', e => e.getAttribute('href'))), JSON.stringify(r));
+  ok('NEW 입학 문의 묶음 머리 · 줄마다 단계 알약 · 다음 할 일 [통화했어요]', /^NEW 입학 문의 \d+명/.test(r[0] || '') && (await pg.$eval('#wtList .wt-stg.s-문의', e => e.textContent)) === 'NEW 입학 문의' && /^통화 결과 기록/.test(await pg.$eval('#wtList .wt-row .wt-acts > a.pri', e => e.textContent)) && /admission\.html\?w=\d+&call=1$/.test(await pg.$eval('#wtList .wt-row .wt-acts > a.pri', e => e.getAttribute('href'))), JSON.stringify(r));
   const calRow = await pg.evaluate(() => { const e = document.querySelector('#wtList .wt-stg.s-문의'); return e && e.closest('.wt-row').getAttribute('data-id'); });
   promptAnswer = '1월부터 원함';
   await pg.click('#wtList .wt-row[data-id="' + calRow + '"] button[data-act="call"]'); await pg.waitForTimeout(400);

@@ -3757,7 +3757,7 @@
       wtSortRows(shown);
       $('wtPast').style.display = 'none';
       var gl = wtStageName(WT.grp);
-      var GRP_TIP = { '문의': '조교가 받은 문의입니다. [통화 · 입테 일정 잡기]에서 통화하며 일정까지 한 번에 저장하면 입학 진행중으로, 통화만 남기면 계속 대기로 옮겨 가요',
+      var GRP_TIP = { '문의': '조교가 받은 문의입니다. [통화 결과 기록]에서 통화하며 결과(입테 일정 잡기 · 계속 대기 · 대기하지 않음 · 블랙)를 고르면 그 묶음으로 옮겨 가요',
         '통화': '안내 전화를 마친 학생입니다. 입학테스트 일정을 잡으면 입테 예정으로 옮겨 가요',
         '입테예정': '입학테스트 날 [입테 진행하기]로 입학 화면을 엽니다',
         '입테완료': '결과를 안내하고 입학 화면에서 등록합니다' };
@@ -3902,7 +3902,7 @@
   function wtNextHtml(r){
     var g = wtGrpOf(r), a = function(label, q){ return '<a class="pri" href="' + WT_ADM + '?w=' + r.id + (q || '') + '" target="_blank" rel="noopener">' + label + ' ↗</a>'; };
     // 통화하며 바로 입테 일정까지 — 입학 화면의 통화 상자로(2026-12-10 원장님 "통화함으로 넘어간 후 일정을 잡도록 되어 있어 번거로움"). [통화했어요]만 남기기는 ⋯ 안에
-    if (g === '문의') return WT.csCol ? a('통화 · 입테 일정 잡기', '&call=1') : '<button type="button" class="pri" data-act="call">통화했어요</button>';
+    if (g === '문의') return WT.csCol ? a('통화 결과 기록', '&call=1') : '<button type="button" class="pri" data-act="call">통화했어요</button>';
     if (g === '통화') return WT.csCol ? a('입테 일정 잡기', '&call=1') : '<button type="button" class="pri" data-act="conv">등록으로 전환</button>';
     if (g === '입테예정') return a('입테 진행하기');
     if (g === '입테완료') return a('결과 안내 · 등록하기');
