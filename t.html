@@ -47,6 +47,21 @@ body{font-family:'Noto Sans KR',sans-serif; background:var(--sage-fog); color:va
 .panel-card{background:#fff; border-radius:14px; padding:20px; box-shadow:0 2px 12px rgba(46,61,56,.06); margin-bottom:18px;}
 .panel h1{font-size:18px; font-weight:700; margin:0 0 4px;}
 .panel .desc{font-size:13px; color:var(--ink-mid); margin:0 0 16px; font-family:'Noto Serif KR',serif;}
+.rs-box{margin-top:12px; background:#F4F7F5; border-radius:14px; padding:14px 16px; font-size:14px;}
+.rs-box .rs-h{font-weight:700; margin-bottom:8px;}
+.rs-box .rs-h small{font-weight:400; color:#6F7A74; margin-left:6px;}
+.rs-sec{margin-top:10px;} .rs-sec b{font-size:13px; color:#4F5C56;}
+.rs-chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;}
+.rs-chip{border:none; border-radius:999px; padding:5px 11px; font-size:13px; font-family:inherit; cursor:pointer;}
+.rs-chip.ok{background:#DCEDE3; color:#2F5B45;} .rs-chip.ok.sent{background:#C9E3D3;}
+.rs-chip.no{background:#F7E2DE; color:#8A3F35;} .rs-chip.no.off{background:#EEF1EF; color:#9AA39E; text-decoration:line-through;}
+.rs-who{margin-top:10px; font-size:13px; color:#4F5C56;} .rs-who label{margin-right:10px;}
+.rs-go{margin-top:10px; border:none; border-radius:10px; padding:10px 16px; background:#EDE4F4; color:#5A4A6A; font-weight:700; font-family:inherit; font-size:14px; cursor:pointer;}
+.rs-go:disabled{opacity:.5; cursor:default;}
+.rs-res{margin-top:8px; font-size:13px;} .rs-res.err{color:#B0525D;} .rs-res.ok{color:#2F5B45;}
+.my-row{margin-top:8px; font-size:13px; color:var(--ink-mid);}
+.my-row input{vertical-align:-2px; margin-right:4px;}
+.my-row #myNote{margin-left:6px; color:#8A958F;}
 .ctl-row{display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;}
 .ctl{flex:1; min-width:160px;}
 .ctl label{display:block; font-size:13px; color:var(--ink-mid); margin-bottom:6px; font-weight:500;}
@@ -191,6 +206,7 @@ body{font-family:'Noto Sans KR',sans-serif; background:var(--sage-fog); color:va
       </div>
       <button class="btn ghost" onclick="loadReportList()">목록 새로고침</button>
     </div>
+    <div class="my-row" id="myRow" style="display:none"><label><input type="checkbox" id="myAll" onchange="fillReportSel()"> 다른 학교 시험도 보기</label> <span id="myNote"></span></div>
     <div style="margin-top:12px; text-align:right;">
       <button class="btn ghost" onclick="openBlankSheet()" style="margin-right:8px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;vertical-align:-3px;margin-right:6px;"><rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="8.5" cy="9" r="1.6"/><path d="M21 14l-4.5-4.5L5 21"/></svg>리포트 이미지로 저장</button>
       <a href="m.html" class="btn ghost" style="display:inline-block; text-decoration:none;">＋ 새 시험 등록</a>
@@ -202,6 +218,7 @@ body{font-family:'Noto Sans KR',sans-serif; background:var(--sage-fog); color:va
         <select id="studentSel" onchange="renderReport()"><option value="">— 먼저 학생을 불러오세요 —</option></select>
       </div>
     </div>
+    <div id="rosterBox" class="rs-box" style="display:none"></div>
     <div class="ctl-row" style="margin-top:14px;">
       <div class="ctl">
         <label>담당 선생님 <span class="lbl-note" id="teacherNameNote">허브에 로그인한 이름이 자동으로 들어옵니다</span></label>
@@ -875,11 +892,89 @@ function fillPeriodSel(){
     if(!p){ hasEtc = true; return; }
     if(!seen[p]){ seen[p] = true; periods.push(p); }
   });
-  periods.sort().reverse();   // 최근 기간 먼저
+  periods.sort(function(a, b){ return periodKey(b) - periodKey(a); });   // 최근 기간 먼저(기말이 중간보다 뒤)
   ps.innerHTML = '<option value="">전체</option>' +
     periods.map(function(p){ return '<option value="'+esc(p)+'">'+esc(p)+'</option>'; }).join('') +
     (hasEtc ? '<option value="__etc__">기간 없음</option>' : '');
-  if(periods.length) ps.value = periods[0];   // 기본: 가장 최근 기간
+  // 기본: 지금 날짜의 시험 기간(12월이면 26-2-기말) — 목록에 없으면 가장 최근 기간
+  var now = defaultPeriod();
+  if(periods.indexOf(now) >= 0) ps.value = now;
+  else if(periods.length) ps.value = periods[0];
+}
+function periodKey(p){ var m = String(p||'').match(/^(\d{2})-([12])-(중간|기말)$/); return m ? (+m[1])*10 + (+m[2])*2 + (m[3]==='기말'?1:0) : -1; }
+/* 지금(한국 날짜)의 시험 기간 — 3~4월 1-중간, 5~7월 1-기말, 8~9월 2-중간, 10~12월 2-기말, 1~2월 지난해 2-기말 */
+function defaultPeriod(){
+  var d = new Date(Date.now() + 9*3600*1000), y = d.getUTCFullYear() % 100, m = d.getUTCMonth() + 1;
+  if(m <= 2) return (y-1) + '-2-기말';
+  if(m <= 4) return y + '-1-중간';
+  if(m <= 7) return y + '-1-기말';
+  if(m <= 9) return y + '-2-중간';
+  return y + '-2-기말';
+}
+/* ===== 본인 학교 시험만 (2026-12-10 원장님 "드롭다운에 본인 학교만 뜨도록") =====
+ * 허브에 로그인한 선생님의 내신 진도 반(확인 반·w* 제외 — 없으면 확인 반까지) 명단 학생의 학교·학년으로 시험을 거른다.
+ * 학생 학년은 시험 기간의 해로 맞춘다(12/14 승급 뒤 '2027 고등 2학년' 학생은 26년 시험의 고1).
+ * 로그인·시간표를 못 읽거나 맞는 반이 없으면 거르지 않는다. [다른 학교 시험도 보기]로 모두 본다. */
+var MY = { ready:false, keys:null, name:'' };
+function myTr(v){ return String(v==null?'':v).trim(); }
+function mySchool(s){ return myTr(s).replace(/\s+/g,'').replace(/등학교$/,'').replace(/학교$/,''); }
+function myPlain(t){ return myTr(t).replace(/^\([^)]*\)/,'').replace(/\([^)]*\)$/,'').trim(); }
+function myTeacherHit(login, t){
+  login = myTr(login).replace(/\s*(대표님|선생님|쌤|T)$/,''); t = myTr(t).replace(/T$/,'');
+  if(!login || !t) return false;
+  if(t === '슈') t = '이수경';
+  return login === t || (t.length >= 2 && login.slice(-t.length) === t);
+}
+function myRepKey(rp){
+  var seg = String(rp.title || rp.id || '').split('-')[3] || '', mm = seg.match(/^(.*?(고|중))([1-3])$/);
+  var school = mm ? mm[1] : mySchool(rp.school), gr = myTr(rp.grade);
+  var lv = mm ? mm[2] : (/중/.test(gr) ? '중' : (/고/.test(gr) ? '고' : '')), dg = mm ? mm[3] : ((gr.match(/[1-3]/)||[''])[0]);
+  return school && dg ? mySchool(school) + '|' + lv + dg : '';
+}
+function myStuKey(st, yy){
+  var g = myTr(st.grade), lv = /중/.test(g) ? '중' : (/고/.test(g) ? '고' : ''), dg = +((g.match(/([1-3])\s*학년|[중고]\s*([1-3])/)||[])[1] || (g.match(/[중고]\s*([1-3])/)||[])[1] || 0);
+  var ym = g.match(/^(20\d{2})/); if(ym && yy) dg -= (+ym[1] - (2000 + yy));
+  if(!lv || dg < 1 || dg > 3 || !mySchool(st.school)) return '';
+  return mySchool(st.school) + '|' + lv + dg;
+}
+function myLoad(){
+  var REST = 'https://bangdbhqpphqqdwcledg.supabase.co/rest/v1', H = { headers:{ apikey:'sb_publishable_dE9d1KIbpgYaQkaS2MSrlg_-7SiRJuT' }, cache:'no-store' };
+  function all(path, off, acc){ off = off||0; acc = acc||[];
+    return fetch(REST + path + '&limit=1000&offset=' + off, H).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function(rows){ acc = acc.concat(rows); return rows.length < 1000 ? acc : all(path, off+1000, acc); }); }
+  var nameP = (typeof shuegukTeacherName === 'function') ? shuegukTeacherName() : Promise.resolve('');
+  Promise.all([ nameP,
+    all('/tt_classes?select=class_id,name,teacher,roster&book=eq.' + encodeURIComponent('내신') + '&class_id=not.like.w*'),
+    all('/students?select=name,school,grade,enrolled,student_id,code,phone_student,phone_parent1,phone_parent2&order=id')
+  ]).then(function(rs){
+    var login = rs[0] || '', cls = rs[1] || [], stus = rs[2] || [];
+    MY.name = login;
+    MY.all = stus.filter(function(st){ return myTr(st.name) && !/^(퇴원|n|no|off|x|중단|비재원|졸업)$/i.test(myTr(st.enrolled)); });
+    if(STUDENTS_RID) rosterDraw();
+    var mine = cls.filter(function(c){ return myTeacherHit(login, c.teacher); });
+    var prog = mine.filter(function(c){ return !/확인/.test(c.name||''); });
+    if(prog.length) mine = prog;
+    if(!login || !mine.length){ MY.keys = null; MY.ready = true; fillReportSel(); if(STUDENTS_RID) rosterDraw(); return; }
+    var byName = {};
+    stus.forEach(function(st){ if(/^(퇴원|n|no|off|x|중단|비재원)$/i.test(myTr(st.enrolled))) return; var n = myTr(st.name); (byName[n] = byName[n] || []).push(st); });
+    var names = {};
+    mine.forEach(function(c){ String(c.roster||'').split(/\s+/).map(myPlain).filter(Boolean).forEach(function(n){ names[n] = 1; }); });
+    var keys = {};
+    Object.keys(names).forEach(function(n){
+      var hit = byName[n] || byName[n.replace(/A$/,'')] || (/[A-Za-z]$/.test(n) ? null : byName[n + 'A']) || [];
+      hit.forEach(function(st){ keys[JSON.stringify(st)] = st; });
+    });
+    MY.stus = Object.keys(keys).map(function(k){ return keys[k]; });
+    MY.keys = true; MY.ready = true;
+    fillReportSel();
+    if(STUDENTS_RID) rosterDraw();
+  }).catch(function(){ MY.keys = null; MY.ready = true; fillReportSel(); });
+}
+function myOk(rp){
+  if(!MY.keys || document.getElementById('myAll').checked) return true;
+  var k = myRepKey(rp); if(!k) return true;
+  var yy = +((String(rp.title||'').match(/^(\d{2})-/)||[])[1] || 0);
+  return (MY.stus || []).some(function(st){ return myStuKey(st, yy) === k; });
 }
 function fillReportSel(){
   var sel = document.getElementById('reportSel');
@@ -890,12 +985,19 @@ function fillReportSel(){
     if(p === '__etc__') return !rp_p;
     return rp_p === p;
   });
+  var total = reps.length;
+  reps = reps.filter(myOk);
+  var note = document.getElementById('myNote'), row = document.getElementById('myRow');
+  if(row) row.style.display = MY.keys ? '' : 'none';
+  if(note) note.textContent = MY.keys ? (document.getElementById('myAll').checked ? '' : MY.name + ' 선생님 담당 학교 시험 ' + reps.length + '개' + (total > reps.length ? ' · 다른 학교 ' + (total - reps.length) + '개 숨김' : '')) : '';
+  var keep = sel.value;
   sel.innerHTML = '<option value="">— 시험을 선택하세요 —</option>' +
     reps.map(function(rp){
       var label = rp.title ? rp.title : rp.id;
       return '<option value="'+esc(rp.id)+'">'+esc(label)+'</option>';
     }).join('');
-  setStatus('시험을 선택하면 제출 학생을 불러옵니다.');
+  if(keep && reps.some(function(rp){ return String(rp.id) === keep; })) sel.value = keep;
+  if(!sel.value) setStatus('시험을 선택하면 제출 학생을 불러옵니다.');
 }
 function loadReportList(){
   setStatus('보고서 목록을 불러오는 중...');
@@ -932,6 +1034,7 @@ function onReportChange(){
   document.getElementById('report').classList.remove('show');
   document.getElementById('pdfBtn').disabled = true;
   document.getElementById('htmlBtn').disabled = true;
+  STUDENTS_RID = ''; rosterDraw();
   if(!rid){ setStatus(''); return; }
 
   loadStudents(rid);
@@ -949,6 +1052,7 @@ function loadStudents(rid){
     SCOPE = (rep.result==='success' && rep.scope) ? rep.scope : '';
     QUESTIONS = (rep.result==='success' && rep.questions) ? rep.questions : [];
     STUDENTS = (res.result==='success' && res.students) ? res.students : [];
+    STUDENTS_RID = rid; RS.off = {}; RS.res = ''; rosterDraw();
     var sel = document.getElementById('studentSel');
     if(STUDENTS.length===0){
       sel.innerHTML = '<option value="">제출한 학생이 없습니다</option>';
@@ -961,8 +1065,116 @@ function loadStudents(rid){
   }).catch(function(){ setStatus('불러오기에 실패했어요. 인터넷을 확인해주세요.'); });
 }
 
+
+/* ===== 담당 학생 제출 현황 · 미제출 알림톡 (2026-12-10 원장님 "시험을 선택하면 본인이 담당한 학생의 리스트가 보이고 제출한 친구와
+ * 제출하지 않은 친구가 한눈에" + "제출하지 않은 친구에게 알림톡 보내기 버튼") =====
+ * 담당 학생 = 로그인 선생님 내신 진도 반 학생 중 이 시험의 학교·학년(myLoad). 반을 못 찾으면 그 학교·학년 재원생 모두.
+ * 제출 판정 = 이 시험 제출 이름(끝 알파벳 떼고도). 알림톡 = 분석지 배정 화면과 같은 '지필고사 리포트 제작 안내'(notice_report),
+ * 중복 키도 같은 'N:날짜|제목'이라 두 화면에서 같은 날 두 번 가지 않는다. 같은 번호는 한 통. */
+var STUDENTS_RID = '', RS = { off:{}, res:'', busy:false };
+var RS_PHONE = { '학생':'phone_student', '학부모1':'phone_parent1', '학부모2':'phone_parent2' };
+function rsNice(t){ var m = String(t||'').match(/^\d{2}-([12])-(중간|기말)-(.+)$/); return m ? m[1]+'학기 '+m[2]+'고사 '+m[3].replace(/-/g,' ') : String(t||''); }
+function rsRep(){ return ALL_REPORTS.filter(function(rp){ return String(rp.id) === String(STUDENTS_RID); })[0]; }
+function rsList(){
+  var rp = rsRep(); if(!rp || !MY.ready || !MY.all) return null;
+  var k = myRepKey(rp); if(!k) return null;
+  var yy = +((String(rp.title||'').match(/^(\d{2})-/)||[])[1] || 0);
+  var mine = !!MY.keys, src = mine ? (MY.stus||[]) : MY.all;
+  var list = src.filter(function(st){ return myStuKey(st, yy) === k; });
+  if(mine && !list.length){ mine = false; list = MY.all.filter(function(st){ return myStuKey(st, yy) === k; }); }
+  var done = {};
+  (STUDENTS||[]).forEach(function(x){ var n = myTr(x.name); done[n] = x; done[n.replace(/[A-Za-z]$/,'')] = done[n.replace(/[A-Za-z]$/,'')] || x; });
+  var ok = [], no = [];
+  list.sort(function(a,b){ return myTr(a.name).localeCompare(myTr(b.name),'ko'); }).forEach(function(st){
+    var n = myTr(st.name), hit = done[n] || done[n.replace(/[A-Za-z]$/,'')];
+    if(hit) ok.push({ st:st, sub:hit }); else no.push(st);
+  });
+  return { rep:rp, mine:mine, ok:ok, no:no };
+}
+function rosterDraw(){
+  var box = document.getElementById('rosterBox'); if(!box) return;
+  if(!STUDENTS_RID){ box.style.display = 'none'; return; }
+  var L = rsList();
+  box.style.display = '';
+  if(!L){ box.innerHTML = '<div class="rs-h">담당 학생 제출 현황</div><div style="color:#6F7A74">학생 명단을 확인하는 중…</div>'; return; }
+  var whos = RS.whos || ['학생','학부모1','학부모2'];
+  var h = '<div class="rs-h">' + (L.mine ? esc(MY.name) + ' 선생님 담당 학생' : '이 학교·학년 재원생') + ' ' + (L.ok.length + L.no.length) + '명' +
+    '<small>제출 ' + L.ok.length + ' · 미제출 ' + L.no.length + '</small></div>';
+  if(!L.mine) h += '<div style="color:#6F7A74;font-size:13px">내신 진도 반에서 담당 학생을 찾지 못해 이 학교·학년 재원생을 모두 보여 드려요.</div>';
+  h += '<div class="rs-sec"><b>제출한 친구 ' + L.ok.length + '명</b> <span style="color:#8A958F;font-size:12px">누르면 그 학생 리포트가 열려요</span><div class="rs-chips">' +
+    (L.ok.length ? L.ok.map(function(o){ var i = STUDENTS.indexOf(o.sub);
+      return '<button type="button" class="rs-chip ok' + (o.sub.sentAt ? ' sent' : '') + '" data-rsi="' + i + '" title="' + (o.sub.sentAt ? '리포트 보냄' : '리포트 보내기 전') + '">' + esc(o.st.name) + (o.sub.sentAt ? ' ✓' : '') + '</button>'; }).join('') : '<span style="color:#8A958F">아직 없습니다</span>') + '</div></div>';
+  h += '<div class="rs-sec"><b>제출하지 않은 친구 ' + L.no.length + '명</b>' + (L.no.length ? ' <span style="color:#8A958F;font-size:12px">누르면 알림톡에서 빼요</span>' : '') + '<div class="rs-chips">' +
+    (L.no.length ? L.no.map(function(st){ var c = myTr(st.code) || myTr(st.name);
+      return '<button type="button" class="rs-chip no' + (RS.off[c] ? ' off' : '') + '" data-rso="' + esc(c) + '">' + esc(st.name) + '</button>'; }).join('') : '<span style="color:#2F5B45">모두 제출했습니다</span>') + '</div></div>';
+  if(L.no.length){
+    var plan = rsPlan(L, whos);
+    h += '<div class="rs-who">받는 분 ' + [['학생','학생'],['학부모1','학부모님1'],['학부모2','학부모님2']].map(function(w){
+      return '<label><input type="checkbox" class="rsW" value="' + w[0] + '"' + (whos.indexOf(w[0]) >= 0 ? ' checked' : '') + '> ' + w[1] + '</label>'; }).join('') + '</div>' +
+      '<button type="button" class="rs-go" id="rsGo"' + (plan.items.length && !RS.busy ? '' : ' disabled') + '>미제출 ' + plan.people + '명에게 알림톡 보내기 (' + plan.items.length + '건)</button>' +
+      (plan.miss.length ? '<div class="rs-res err">연락처나 학생 페이지 링크가 없어 못 보내는 친구: ' + plan.miss.map(esc).join(', ') + '</div>' : '') +
+      '<div style="color:#8A958F;font-size:12px;margin-top:6px">‘지필고사 리포트 제작 안내’ 알림톡 — ▶ ' + esc(rsNice(L.rep.title || L.rep.id)) + '</div>';
+  }
+  if(RS.res) h += '<div class="rs-res ' + (RS.resOk ? 'ok' : 'err') + '">' + esc(RS.res) + '</div>';
+  box.innerHTML = h;
+}
+function rsPlan(L, whos){
+  var items = [], miss = [], seen = {}, people = 0;
+  L.no.forEach(function(st){
+    var c = myTr(st.code) || myTr(st.name); if(RS.off[c]) return;
+    var tos = whos.map(function(w){ return { who:w, to:String(st[RS_PHONE[w]]||'').replace(/\D/g,'') }; }).filter(function(t){ return /^01\d{8,9}$/.test(t.to); });
+    if(!tos.length || !myTr(st.code)){ miss.push(myTr(st.name)); return; }
+    people++;
+    tos.forEach(function(t){ if(seen[t.to]) return; seen[t.to] = 1; items.push({ student:myTr(st.name), to:t.to, who:t.who, code:myTr(st.code) }); });
+  });
+  return { items:items, miss:miss, people:people };
+}
+document.getElementById('rosterBox').addEventListener('click', function(e){
+  var b = e.target.closest('[data-rsi]');
+  if(b){ var sel = document.getElementById('studentSel'); sel.value = b.getAttribute('data-rsi'); renderReport(); return; }
+  b = e.target.closest('[data-rso]');
+  if(b){ var c = b.getAttribute('data-rso'); RS.off[c] = !RS.off[c]; rosterDraw(); return; }
+  if(e.target.id === 'rsGo') rsSend();
+});
+document.getElementById('rosterBox').addEventListener('change', function(e){
+  if(!e.target.classList.contains('rsW')) return;
+  RS.whos = Array.prototype.slice.call(document.querySelectorAll('.rsW:checked')).map(function(x){ return x.value; });
+  rosterDraw();
+});
+function rsSend(){
+  var L = rsList(); if(!L || RS.busy) return;
+  var p = rsPlan(L, RS.whos || ['학생','학부모1','학부모2']); if(!p.items.length) return;
+  var title = rsNice(L.rep.title || L.rep.id);
+  if(!confirm('‘지필고사 리포트 제작 안내’ 알림톡을 아직 제출하지 않은 ' + p.people + '명에게 ' + p.items.length + '건 보낼까요?\n\n▶ ' + title)) return;
+  RS.busy = true; RS.res = '보내는 중…'; RS.resOk = true; rosterDraw();
+  var d = new Date(Date.now() + 9*3600*1000), ymd = d.toISOString().slice(0,10), ref = 'N:' + ymd + '|' + title;
+  var chunks = []; for(var i = 0; i < p.items.length; i += 50) chunks.push(p.items.slice(i, i+50));
+  var okN = 0, dup = 0, bad = [], err = '';
+  chunks.reduce(function(prev, ch){
+    return prev.then(function(){
+      if(err) return;
+      return fetch(ENDPOINT, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action:'alimSend', pw:'sh', kind:'notice_report', by: LOGIN_TEACHER || '',
+          items: ch.map(function(it){ return { student:it.student, to:it.to, who:it.who, cls:'공지', date:ref, vars:{ '학생명':it.student, '제목':title, '접근코드':it.code } }; }) }) })
+        .then(function(r){ return r.json(); })
+        .then(function(res){
+          if(!res || res.result !== 'success'){ err = (res && res.message) || '오류'; return; }
+          okN += res.okCount || 0;
+          (res.sent || []).forEach(function(x){ if(x.dup) dup++; else if(!x.ok) bad.push(x.student + ' (' + x.message + ')'); });
+        }).catch(function(){ err = '인터넷 연결을 확인해 주세요.'; });
+    });
+  }, Promise.resolve()).then(function(){
+    RS.busy = false;
+    if(err){ RS.resOk = false; RS.res = '알림톡을 보내지 못했습니다: ' + err + (okN ? ' (그전 ' + okN + '건은 보냈어요)' : ''); }
+    else { RS.resOk = !bad.length; RS.res = '알림톡 ' + okN + '건을 보냈습니다.' + (dup ? ' 오늘 같은 제목으로 이미 받은 ' + dup + '건은 건너뛰었어요.' : '') + (bad.length ? ' 실패: ' + bad.join(', ') : ''); }
+    rosterDraw();
+    if(typeof shuegukActivity === 'function') try { shuegukActivity('지필 리포트', '미제출 알림톡', title, okN + '건', true); } catch(e){}
+  });
+}
+
 // 페이지 로드 시 목록 자동 호출
 loadReportList();
+myLoad();
 
 /* 담당 선생님 이름(048) — 허브에 로그인한 이름(teacher-name.js)을 미리 채운다. 보낼 때 함께 저장돼 학생 페이지에
  * '○○ 선생님의 한 마디'로 보인다. 이미 보낸 학생은 그때 적은 이름이 먼저, 선생님이 직접 고친 값은 유지한다. */
