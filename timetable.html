@@ -9522,7 +9522,14 @@ function crNsProgBlock(sp, cleared, week, editable, last, memos){
 var crUrlDone = false;
 function crUrlKick(){
   if (crUrlDone) return; crUrlDone = true;
-  var v = new URLSearchParams(location.search).get('cr'); if (!v) return;
+  // 슈톡 [슈콩이 요청]으로 왔으면(?req=1) 이 창을 바로 연다 — 두 곳이 같은 창을 쓴다(2026-12-10 원장님 "시간표의 슈콩이 요청을 슈톡에서도 열 수 있게")
+  var q0 = new URLSearchParams(location.search);
+  if (q0.get('req')){
+    try { var u0 = new URL(location.href); u0.searchParams.delete('req'); history.replaceState(null, '', u0.pathname + u0.search + u0.hash); } catch(e){}
+    openEditReq();
+    return;
+  }
+  var v = q0.get('cr'); if (!v) return;
   try { var u = new URL(location.href); u.searchParams.delete('cr'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch(e){}
   var a = v.split('|'); if (a.length < 3) return;
   crOpenAt(a[0], a[1], a[2]);
