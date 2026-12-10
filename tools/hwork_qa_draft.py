@@ -9,7 +9,8 @@
       학생에게는 가지 않는다 — 선생님이 채점·질문 확인 화면(H WORK hwork_result.html)에서 고쳐 [답장 보내기]를 눌러야 간다.
   python3 tools/hwork_qa_draft.py photos <그림 폴더> [--days 30] > photos.json
       학생이 올린 서술형 사진 답안(리포트 100 hwork_answer_photos) 중 아직 첨삭 초안이 없는 문항 — 사진을 <그림 폴더>에
-      파일로 내려 두고(Read 로 본다) 문제·예시 답(answer_key)·학생이 적은 글과 함께 낸다. 초안의 after_id 는 -(마지막 사진 id)
+      파일로 내려 두고(Read 로 본다) 문제·예시 답(answer_key)·학생이 적은 글과 함께 낸다. 초안의 after_id 는 -(마지막 사진 id).
+      사진 없이 칸에 직접 적은 답(복습 빈칸·백지 테스트)도 함께 — photos 가 빈 item, after_id = -2000000000, student_text 로 평가
       — 학생이 사진을 새로 올리면 새 초안. put 으로 같은 표에 올린다(2026-12-09 원장님 "학생이 올린 사진을 클로슈가 첨삭 —
       확인하고, 순찰 때"). 문항에 mark('count' 맞힌 수 / 'abcf')가 있으면 초안에 "mark"('12/16' 또는 A·B·C·F)를 함께 넣는다
       — 선생님 화면에 '클로슈 제안'으로 보이고, 선생님이 눌러야 검사 기록(hwork_submissions.marks)이 된다.
@@ -171,8 +172,6 @@ def photos(folder, days=30):
     by = {}
     for x in ph:
         by.setdefault((x['sub_id'], str(x['q'])), []).append(x)
-    if not by:
-        return {'items': []}
     sids = sorted({k[0] for k in by})
     subs, done = {}, set()
     for i in range(0, len(sids), 100):
@@ -207,7 +206,51 @@ def photos(folder, days=30):
                       'item': question_of(s, q, cache),
                       'mark': (cache[(s['teacher'], s['code'])]['items'].get(q) or {}).get('mark') or '',   # count|abcf|'' (리포트 103)
                       'of': (cache[(s['teacher'], s['code'])]['items'].get(q) or {}).get('of') or None})
+    items += typed(days, by, cache)
     return {'items': items}
+
+
+TYPED = -2000000000   # 직접 입력 답 첨삭 초안의 after_id(사진 id 와 겹치지 않는 음수) — H WORK hwork_result.html TYPED 와 같은 값
+
+
+def typed(days, by, cache):
+    """사진 없이 칸에 직접 적은 답(2026-12-10 원장님 "직접 입력한 답도 클로슈가 평가") — 검사 기록(mark)이 있는
+    사진 문항인데 사진이 없고 글을 적은 제출. 사진이 있는 문항은 사진 쪽 item(student_text 포함)이 맡는다."""
+    since = (datetime.now(timezone.utc) + timedelta(hours=9) - timedelta(days=days)).strftime('%Y-%m-%d')
+    subs = get_all('/hwork_submissions?select=id,name,school,grade,teacher,code,ts,detail,checked,marks'
+                   '&ts=gte.%s&order=id' % U.quote(since))
+    want = []
+    for s in subs:
+        for q, d in (s.get('detail') or {}).items():
+            mine = str((d or {}).get('mine') or '').strip()
+            if not mine or mine == '(사진 답안)' or (s['id'], str(q)) in by:
+                continue
+            if ((s.get('marks') or {}).get(str(q)) or {}).get('v'):
+                continue   # 선생님이 이미 검사 기록
+            if ((s.get('checked') or {}).get(str(q)) or {}).get('at'):
+                continue
+            want.append((s, str(q), mine))
+    if not want:
+        return []
+    done = set()
+    sids = sorted({w[0]['id'] for w in want})
+    for i in range(0, len(sids), 100):
+        chunk = ','.join(map(str, sids[i:i + 100]))
+        for d in R.rest('GET', '/hwork_qa_drafts?select=sub_id,q&after_id=eq.%d&sub_id=in.(%s)' % (TYPED, chunk)) or []:
+            done.add((d['sub_id'], str(d['q'])))
+    out = []
+    for s, q, mine in want:
+        if (s['id'], q) in done:
+            continue
+        it = question_of(s, q, cache)
+        meta = (cache[(s['teacher'], s['code'])]['items'].get(q) or {})
+        if not meta.get('mark') or not meta.get('photo'):
+            continue   # 검사 기록이 있는 사진 문항(복습 빈칸·백지 테스트)만
+        out.append({'sub_id': s['id'], 'q': q, 'after_id': TYPED, 'photos': [],
+                    'student': {'name': s['name'], 'school': s['school'], 'grade': s['grade']},
+                    'teacher': s['teacher'], 'homework': s['code'], 'submitted': s.get('ts'),
+                    'student_text': mine, 'item': it, 'mark': meta.get('mark') or '', 'of': meta.get('of') or None})
+    return out
 
 
 def put(path):
