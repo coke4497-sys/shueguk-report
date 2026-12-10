@@ -548,7 +548,7 @@ function serve(){
   // 통화 기록(2026-12-08 원장님 "이미 통화한 계속 대기자와 한번도 연락하지 않은 신규 대기자가 구분되지 않아요")
   await pg.click('#wtGrp button[data-grp="문의"]'); await pg.waitForTimeout(200);
   r = await pg.evaluate(() => [...document.querySelectorAll('#wtList .wt-sec')].map(e => e.textContent));
-  ok('NEW 입학 문의 묶음 머리 · 줄마다 단계 알약 · 다음 할 일 [통화했어요]', /^NEW 입학 문의 \d+명/.test(r[0] || '') && (await pg.$eval('#wtList .wt-stg.s-문의', e => e.textContent)) === 'NEW 입학 문의' && (await pg.$eval('#wtList .wt-row .wt-acts > button.pri', e => e.textContent)) === '통화했어요', JSON.stringify(r));
+  ok('NEW 입학 문의 묶음 머리 · 줄마다 단계 알약 · 다음 할 일 [통화했어요]', /^NEW 입학 문의 \d+명/.test(r[0] || '') && (await pg.$eval('#wtList .wt-stg.s-문의', e => e.textContent)) === 'NEW 입학 문의' && /^통화 · 입테 일정 잡기/.test(await pg.$eval('#wtList .wt-row .wt-acts > a.pri', e => e.textContent)) && /admission\.html\?w=\d+&call=1$/.test(await pg.$eval('#wtList .wt-row .wt-acts > a.pri', e => e.getAttribute('href'))), JSON.stringify(r));
   const calRow = await pg.evaluate(() => { const e = document.querySelector('#wtList .wt-stg.s-문의'); return e && e.closest('.wt-row').getAttribute('data-id'); });
   promptAnswer = '1월부터 원함';
   await pg.click('#wtList .wt-row[data-id="' + calRow + '"] button[data-act="call"]'); await pg.waitForTimeout(400);
@@ -556,7 +556,7 @@ function serve(){
   const gone = await pg.evaluate(id => !document.querySelector('#wtList .wt-row[data-id="' + id + '"]'), calRow);
   await pg.click('#wtGrp button[data-grp="통화"]'); await pg.waitForTimeout(200);
   r = await pg.evaluate(id => { const row = document.querySelector('#wtList .wt-row[data-id="' + id + '"]'); return row && [row.querySelector('.wt-stg').textContent, (row.querySelector('.wt-acts > .pri') || {}).textContent, (row.querySelector('.wt-acts > a.pri') || { getAttribute(){ return ''; } }).getAttribute('href')]; }, calRow);
-  ok('[통화했어요] → 기록에 「통화 · 메모」 · 통화함에 「통화함 M/D · 누가」 · 다음 할 일 [입테 일정 잡기 ↗](입학 화면)', /^통화 · 1월부터 원함$/.test(pt.cs_log[pt.cs_log.length - 1].what) && gone && /^통화함\d+\/\d+ · 김현지$/.test((r || [])[0] || '') && (r || [])[1] === '입테 일정 잡기 ↗' && /admission\.html\?w=\d+$/.test((r || [])[2] || ''), JSON.stringify([pt.cs_log, gone, r]));
+  ok('[통화했어요] → 기록에 「통화 · 메모」 · 통화함에 「통화함 M/D · 누가」 · 다음 할 일 [입테 일정 잡기 ↗](입학 화면)', /^통화 · 1월부터 원함$/.test(pt.cs_log[pt.cs_log.length - 1].what) && gone && /^통화함\d+\/\d+ · 김현지$/.test((r || [])[0] || '') && (r || [])[1] === '입테 일정 잡기 ↗' && /admission\.html\?w=\d+&call=1$/.test((r || [])[2] || ''), JSON.stringify([pt.cs_log, gone, r]));
   // ④ 오늘 할 일(2026-12-08) — 오늘 입학테스트 · 안내 전화할 학생
   const tdRow = WL.find(x => x.kind === '예비' && x.status === '대기' && x.id !== +calRow && x.cs_stage !== '입테 예정');
   Object.assign(tdRow, { cs_stage: '입테 예정', test_at: today + 'T08:00:00Z', test_loc: '본원' });
