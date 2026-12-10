@@ -97,7 +97,7 @@ const BASE = [
   ({ ctx, page } = await open());
   await page.click('#ab-req');
   await page.waitForFunction(() => document.getElementById('req-list').textContent.includes('불러오지 못했어요'));
-  ok('목록 실패 = 기본 안내 말풍선', (await page.textContent('#req-sk')).includes('적어 주세요'));
+  ok('목록 실패 = 기본 안내 말풍선', (await page.textContent('#req-sk')).includes('슈콩이와 함께 고치고 싶은 것을 적어 주세요'));
   await ctx.close();
 
   listFail = false;
