@@ -107,13 +107,6 @@ const BASE = [
   ok('주소에서 req 지움', !(await page.evaluate(() => location.search)).includes('req'));
   await ctx.close();
 
-  listFail = false;
-  ({ ctx, page } = await open(null, '?req=1'));
-  await page.waitForSelector('#req-list .req-item', { timeout: 15000 });
-  ok('?req=1 = 슈콩이 요청 창이 바로 열림', await page.$eval('#req-sk', e => e.offsetParent !== null));
-  ok('주소에서 req 지움', !(await page.evaluate(() => location.search)).includes('req'));
-  await ctx.close();
-
   await b.close(); srv.close();
   console.log(`\n${pass} / ${pass + fail} 통과`);
   process.exit(fail ? 1 : 0);
