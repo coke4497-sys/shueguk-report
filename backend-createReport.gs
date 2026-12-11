@@ -833,7 +833,7 @@ function getStudent(opts) {
     h.done = !!(hwDone.byKey[t + '|' + c] || (!t && hwDone.byCode[c]));
   });
   // 지필고사 분석지: 배정(전체/학년/개인/일부) 또는 학교·학년 일치 시험만(최신순). done=복기 제출 여부
-  resp.analyses = collectAnalyses_(ss, info, key);
+  resp.analyses = collectAnalyses_(ss, info, key, siblingShared);
   // 클리닉 신청: 이 학생의 신청 내역 목록(토큰, 토큰 없는 옛 행은 학생ID로 매칭. 없거나 실패 시 null)
   resp.clinic = collectClinic_(key, info.id);
   // 주말 모의고사: 이번 주 신청 내역 — 학생 페이지가 신청 서버를 따로 부르지 않아도 되도록
@@ -1236,7 +1236,7 @@ function collectClinic_(token, sid) {
  *  (학교+학년 자동배정은 선택과목 차이로 오배정 위험이 있어 사용하지 않는다.)
  *  각 시험에 done(이 학생이 이미 복기를 제출했는지)을 표시 → '복기 입력하기'/'입력 완료' 구분.
  */
-function collectAnalyses_(ss, info, key) {
+function collectAnalyses_(ss, info, key, siblingShared) {
   var av = tabValues_(ss, TAB_ASSIGN);
   if (!av || av.length < 2) return [];
 
@@ -1274,7 +1274,7 @@ function collectAnalyses_(ss, info, key) {
     }
   }
 
-  var done = submittedTitles_(ss, info);   // 이 학생이 제출한 시험(제목·ID) 집합
+  var done = submittedTitles_(ss, info, siblingShared);   // 이 학생이 제출한 시험(제목·ID) 집합
   var order = getListOrder_(ss);           // 보고서목록 등록 순서(최신순 정렬용)
 
   var out = [];
@@ -1307,14 +1307,16 @@ function getListOrder_(ss) {
 
 /** 이 학생이 '제출결과'에 복기를 낸 시험(제목·ID)의 집합을 만든다.
  *  매칭: 부모님번호(K)=학생ID 또는 이름(E)=학생 이름. 값은 시험명(제출결과 B열). */
-function submittedTitles_(ss, info) {
+function submittedTitles_(ss, info, siblingShared) {
   var set = {};
   var sid  = String(info.id   || '').trim();
   var name = String(info.name || '').trim();
   var idx = examIndex_(ss);   // 압축 색인(60초 캐시)
   for (var i = 0; i < idx.length; i++) {
     var phone = idx[i][4], nm = idx[i][3];
-    var match = (phone && phone === sid) || (nm && (nm === name || nm === baseName_(name)));
+    var nmOk = nm && (nm === name || nm === baseName_(name));
+    // 형제가 같은 학부모님 번호를 쓰면 번호만으로 잇지 않는다(2026-12-11 — s.html 과 같은 규칙)
+    var match = siblingShared ? nmOk : ((phone && phone === sid) || nmOk);
     if (!match) continue;
     var t = idx[i][0].trim();   // 시험명(=제목 또는 ID)
     if (t) set[t] = true;
