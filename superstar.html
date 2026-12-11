@@ -592,6 +592,9 @@
   .nw-pv{white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.6;background:#FFFDF6;border-radius:10px;padding:10px 12px;margin:0;color:#2A332F;}
   .nw-go{border:0;border-radius:10px;background:#EDE4F4;color:#5A4A6A;font-weight:700;font-size:14px;padding:10px 14px;cursor:pointer;}
   .nw-go:disabled{opacity:.5;cursor:not-allowed;}
+  .qreg-note{background:#f3f1f6;border-radius:14px;padding:12px 16px;margin:0 0 14px;font-size:14px;line-height:1.6;color:#3f4a45}
+  .qreg-note strong{color:#4a4266}
+  .qreg-note a{color:#4a4266}
 </style>
 </head>
 <body class="locked">
@@ -662,6 +665,7 @@
 
   <!-- ════════ 신입 슈스 ════════ -->
   <div id="tab-new" style="display:none;">
+    <div class="qreg-note"><strong>신입 슈스 바로 등록</strong> — 메모로 받은 신입생처럼 상담·입학테스트를 이미 마친 학생을 바로 등록합니다. 등록하면 학생정보·개인 페이지 링크·시간표 반이 한 번에 만들어져요. 상담·입학테스트부터 진행할 학생은 <a href="https://coke4497-sys.github.io/shueguk-hub/admission.html">입학 화면</a>에서 맞이해 주세요.</div>
     <section class="card" id="formCard">
       <h2><span class="dot"></span>학생 정보</h2>
       <p class="sub">등록하면 개인 페이지 링크가 바로 발급돼요. 이름·학교·학년·부모님 8자리는 필수(8자리는 성적 확인 비밀번호).</p>
@@ -3629,7 +3633,7 @@
     if (r.kind === '예비'){
       var more = '';
       if (WT.csCol) more += '<a href="' + WT_ADM + '?w=' + r.id + '" target="_blank" rel="noopener">입학 화면 열기 ↗</a>';
-      if (WT.csCol && !past && wtGrpOf(r) !== '문의') more += '<button type="button" data-act="call">통화 기록 더하기</button>';
+      if (WT.csCol && !past) more += '<button type="button" data-act="call">' + (wtGrpOf(r) === '문의' ? '통화했어요 (일정 없이 기록만)' : '통화 기록 더하기') + '</button>';
       if (!past) more += '<button type="button" data-act="edit">' + (WT.editing === r.id ? '고치기 닫기' : '고치기') + '</button>';
       if (!past && !WT.csCol && wtGrpOf(r) !== '통화') more += '<button type="button" data-act="conv">신입 폼으로 등록</button>';   // 입학상담 칸이 있으면 등록은 입학 화면에서만(2026-12-08)
       more += '<label class="ms">단계 바꾸기 ' + wtStSelHtml(r) + '</label>';
@@ -3757,7 +3761,7 @@
       wtSortRows(shown);
       $('wtPast').style.display = 'none';
       var gl = wtStageName(WT.grp);
-      var GRP_TIP = { '문의': '조교가 받은 문의입니다. 안내 전화를 한 뒤 [통화했어요]를 누르면 통화함으로 옮겨 가요',
+      var GRP_TIP = { '문의': '조교가 받은 문의입니다. [통화 결과 기록]에서 통화하며 결과(입테 일정 잡기 · 계속 대기 · 대기하지 않음 · 입학 제한)를 고르면 그 묶음으로 옮겨 가요',
         '통화': '안내 전화를 마친 학생입니다. 입학테스트 일정을 잡으면 입테 예정으로 옮겨 가요',
         '입테예정': '입학테스트 날 [입테 진행하기]로 입학 화면을 엽니다',
         '입테완료': '결과를 안내하고 입학 화면에서 등록합니다' };
@@ -3866,7 +3870,7 @@
   var WT_GRP = [['문의', 'NEW 입학 문의'], ['통화', '통화함'], ['입테예정', '입테 예정'], ['입테완료', '입테 완료'], ['등록', '등록'], ['종료', '등록 안 함']];
   var WT_STAGE = { '문의': 'NEW 입학 문의', '통화': '통화함', '입테예정': '입테 예정', '입테완료': '입테 완료', '등록': '등록', '종료': '등록 안 함' };
   function wtStageName(g){ return g === '통화' && !WT.csCol ? '대기' : WT_STAGE[g]; }   // 입학상담 칸이 없는 DB(적용 전)는 통화 기록이 없어 '대기'
-  var WT_ST_NAME = { '대기': '계속 대기', '입학': '등록', '완료': '등록', '입테탈락': '불합격', '의사없음': '입학 의사 없음', '회신없음': '입학 의사 없음', '취소': '대기 취소', '블랙': '블랙' };
+  var WT_ST_NAME = { '대기': '계속 대기', '입학': '등록', '완료': '등록', '입테탈락': '불합격', '의사없음': '입학 의사 없음', '회신없음': '입학 의사 없음', '취소': '대기 취소', '블랙': '입학 제한' };
   function wtGrpOf(r){
     // NEW 입학 문의 = 조교가 전화를 받아 메모만 남기고 안내 전화를 아직 못 한 학생(통화 기록 없음) — [통화했어요]를 누르면 계속 대기로(2026-12-08 원장님)
     if (r.status === '대기'){
@@ -3900,9 +3904,10 @@
   }
   // 다음 할 일 버튼 하나(2026-12-08 원장님 — 줄마다 버튼이 많아 무엇을 기다리는지 안 보였다). 나머지는 [⋯] 안으로.
   function wtNextHtml(r){
-    var g = wtGrpOf(r), a = function(label, w){ return '<a class="pri" href="' + WT_ADM + '?w=' + r.id + '" target="_blank" rel="noopener">' + label + ' ↗</a>'; };
-    if (g === '문의') return '<button type="button" class="pri" data-act="call">통화했어요</button>';
-    if (g === '통화') return WT.csCol ? a('입테 일정 잡기') : '<button type="button" class="pri" data-act="conv">등록으로 전환</button>';
+    var g = wtGrpOf(r), a = function(label, q){ return '<a class="pri" href="' + WT_ADM + '?w=' + r.id + (q || '') + '" target="_blank" rel="noopener">' + label + ' ↗</a>'; };
+    // 통화하며 바로 입테 일정까지 — 입학 화면의 통화 상자로(2026-12-10 원장님 "통화함으로 넘어간 후 일정을 잡도록 되어 있어 번거로움"). [통화했어요]만 남기기는 ⋯ 안에
+    if (g === '문의') return WT.csCol ? a('통화 결과 기록', '&call=1') : '<button type="button" class="pri" data-act="call">통화했어요</button>';
+    if (g === '통화') return WT.csCol ? a('입테 일정 잡기', '&call=1') : '<button type="button" class="pri" data-act="conv">등록으로 전환</button>';
     if (g === '입테예정') return a('입테 진행하기');
     if (g === '입테완료') return a('결과 안내 · 등록하기');
     if (g === '등록') return wtPlaced(r) === false ? a('반 배치하기') : '';
@@ -3916,12 +3921,12 @@
     var head = '<select class="wt-stsel" data-act="status" title="상태 바꾸기"><option value="">상태 바꾸기…</option>';
     if (r.kind === '예비'){
       var g = wtGrpOf(r), pre = g === '입테예정' || g === '입테완료';
-      var opts = [['진행', '입테 예정으로'], ['대기', r.status === '대기' ? '입테 전으로 되돌리기' : '다시 대기로'], ['입학', '등록'], ['입테탈락', '등록 안 함 · 불합격'], ['의사없음', '등록 안 함 · 입학 의사 없음'], ['블랙', '등록 안 함 · 블랙']]
+      var opts = [['진행', '입테 예정으로'], ['대기', r.status === '대기' ? '입테 전으로 되돌리기' : '다시 대기로'], ['입학', '등록'], ['입테탈락', '등록 안 함 · 불합격'], ['의사없음', '등록 안 함 · 입학 의사 없음'], ['블랙', '등록 안 함 · 입학 제한']]
         .filter(function(o){ return o[0] === '진행' ? WT.csCol && r.status === '대기' && !pre : o[0] === '대기' ? r.status !== '대기' || pre : o[0] !== r.status; });
       return head + opts.map(function(o){ return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select>';
     }
     var cur = r.status, ro = WT_STATUS.filter(function(s){ return s !== cur && (s !== '대기' || cur !== '대기'); });
-    return head + ro.map(function(s){ return '<option value="' + s + '">' + (s === '대기' ? '다시 대기로' : s) + '</option>'; }).join('') + '</select>';
+    return head + ro.map(function(s){ return '<option value="' + s + '">' + (s === '대기' ? '다시 대기로' : s === '블랙' ? '입학 제한' : s) + '</option>'; }).join('') + '</select>';
   }
   function wtErrMsg(e){ var m = String(e && e.message || e); return /23514|check constraint|status_check/.test(m) ? '이 상태는 아직 쓸 수 없어요. 허브 마이그레이션 202610300001을 적용해 주세요.' : '저장하지 못했어요: ' + m; }
   function wtSetStatus(r, st){

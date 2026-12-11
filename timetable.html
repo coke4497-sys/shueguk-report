@@ -1456,7 +1456,7 @@
         <button id="ab-makeup" onclick="openMakeup()">결석자 관리</button>
         <button id="ab-alim" onclick="openAlim()">알림톡</button>
       </span>
-      <button id="ab-req" onclick="openEditReq()">수정 요청</button>
+      <button id="ab-req" onclick="openEditReq()">슈콩이 요청</button>
     </div>
   </div>
 
@@ -8460,7 +8460,7 @@ function openEditReq(){
   reqPend = []; reqRevoke();
   reqNs.key = ''; reqNs.period = ''; reqNs.now = null;
   openModal(
-    '<h3>수정 요청</h3>'+
+    '<h3>슈콩이 요청</h3>'+
     '<div class="req-sk" id="req-sk">'+reqSkHtml()+'</div>'+
     '<div class="req-form" id="req-form">'+
     '<span class="req-lb">어느 화면인가요?</span>'+
@@ -8506,7 +8506,7 @@ var REQ_SK = 'assets/';
 function reqSkHtml(){
   var n = (reqRows || []).filter(function(r){ return r.status === '접수됨' && r.screen !== CR_SCREEN && r.screen !== '별 사유' && r.screen !== '슈핏 문항'; }).length;
   var img = n ? 'sk-desk' : 'sk-cheer';
-  var say = reqRows === null ? '시간표에서 잘못됐거나 고치고 싶은 것을 적어 주세요. 제가 확인해서 처리하고, 결과를 아래 목록에 남겨 둘게요.'
+  var say = reqRows === null ? '슈콩이와 함께 고치고 싶은 것을 적어 주세요. 제가 확인해서 처리하고, 결과를 아래 목록에 남겨 둘게요.'
     : n ? '지금 요청 ' + n + '건을 확인하고 있어요. 처리하면 아래에 결과를 남겨 둘게요.'
     : '확인할 요청을 모두 처리했어요. 고칠 곳이 생기면 언제든 적어 주세요.';
   return '<img src="' + REQ_SK + img + '.png" alt="슈국 조교 슈콩이" width="84" height="84">' +
@@ -8825,7 +8825,7 @@ function reqSubmit(){
   reqUpload(writer).then(function(mark){
     if (mark) text += '\n' + mark;
     msg.textContent = '요청을 남기는 중…';
-    post({ action:'editReqAdd', writer:writer, screen:screen, text:text }, '수정 요청을 남기는 중…', function(res){
+    post({ action:'editReqAdd', writer:writer, screen:screen, text:text }, '슈콩이 요청을 남기는 중…', function(res){
       if (btn) btn.disabled = false;
       if (!res || res.result !== 'success'){
         if (err) err.textContent = (res && res.message) || '저장에 실패했어요. 다시 시도해 주세요.';
@@ -8837,7 +8837,7 @@ function reqSubmit(){
       if (msg) msg.textContent = '슈국 조교 슈콩이가 요청을 받았어요. 처리하면 아래 목록에 결과를 남겨 둘게요.';
       if (reqNs.toc) reqNs.toc.set('', []);   // 보낸 범위는 비운다(다음 요청에 섞이지 않게)
       if (reqNs.outp) reqNs.outp.set([]);
-      setStatus('수정 요청을 남겼어요.', 'ok');
+      setStatus('슈콩이 요청을 남겼어요.', 'ok');
       reqLoad();
     });
   }, function(e){
@@ -9522,7 +9522,14 @@ function crNsProgBlock(sp, cleared, week, editable, last, memos){
 var crUrlDone = false;
 function crUrlKick(){
   if (crUrlDone) return; crUrlDone = true;
-  var v = new URLSearchParams(location.search).get('cr'); if (!v) return;
+  // 슈톡 [슈콩이 요청]으로 왔으면(?req=1) 이 창을 바로 연다 — 두 곳이 같은 창을 쓴다(2026-12-10 원장님 "시간표의 슈콩이 요청을 슈톡에서도 열 수 있게")
+  var q0 = new URLSearchParams(location.search);
+  if (q0.get('req')){
+    try { var u0 = new URL(location.href); u0.searchParams.delete('req'); history.replaceState(null, '', u0.pathname + u0.search + u0.hash); } catch(e){}
+    openEditReq();
+    return;
+  }
+  var v = q0.get('cr'); if (!v) return;
   try { var u = new URL(location.href); u.searchParams.delete('cr'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch(e){}
   var a = v.split('|'); if (a.length < 3) return;
   crOpenAt(a[0], a[1], a[2]);
@@ -10417,10 +10424,10 @@ function crNsHtml(n){
       '<div class="cr-inline"><button type="button" class="cr-btn" id="cr-ns-save">시험범위 저장</button><button type="button" class="cr-mini" id="cr-ns-edit">취소</button><span class="cr-dim">같은 학교·학년 반과 함께 쓰는 기록이에요</span></div>';
   } else if (ns.scope){
     body = crNsProgBlock(sp, ns.cleared, ns.week, true, null, ns.memos) +
-      '<div class="cr-inline"><button type="button" class="cr-mini" id="cr-ns-edit">직접 고치기</button><span class="cr-dim">[이번 주 나감]을 누르면 오늘 나간 단원이 되어 리포트 \'수업 진도\'에 실립니다. 바뀐 범위는 상단 [수정 요청] → 화면 \'내신 시험 범위\'로 보내 주셔도 됩니다.</span></div>';
+      '<div class="cr-inline"><button type="button" class="cr-mini" id="cr-ns-edit">직접 고치기</button><span class="cr-dim">[이번 주 나감]을 누르면 오늘 나간 단원이 되어 리포트 \'수업 진도\'에 실립니다. 바뀐 범위는 상단 [슈콩이 요청] → 화면 \'내신 시험 범위\'로 보내 주셔도 됩니다.</span></div>';
   } else {
-    body = '<div class="cr-dim">' + esc(ns.period) + ' 시험범위가 아직 없습니다. 상단 [수정 요청] → 화면 \'내신 시험 범위\'로 범위 글이나 학교 안내문 사진을 보내 주시면 슈국 조교 슈콩이가 넣어 둡니다. 넣어 두면 여기서 단원을 골라 진도를 기록할 수 있어요.</div>' +
-      '<div class="cr-inline"><button type="button" class="cr-btn" id="cr-ns-req">수정 요청함으로 보내기</button><button type="button" class="cr-mini" id="cr-ns-edit">직접 입력</button></div>';
+    body = '<div class="cr-dim">' + esc(ns.period) + ' 시험범위가 아직 없습니다. 상단 [슈콩이 요청] → 화면 \'내신 시험 범위\'로 범위 글이나 학교 안내문 사진을 보내 주시면 슈국 조교 슈콩이가 넣어 둡니다. 넣어 두면 여기서 단원을 골라 진도를 기록할 수 있어요.</div>' +
+      '<div class="cr-inline"><button type="button" class="cr-btn" id="cr-ns-req">슈콩이 요청으로 보내기</button><button type="button" class="cr-mini" id="cr-ns-edit">직접 입력</button></div>';
   }
   var sm = ns.scope ? crNsProgSum(sp, ns.cleared, ns.week) : null;
   var scope = '<details class="cr-scope"' + (ns.open ? ' open' : '') + ' id="cr-scope"><summary>' + (ns.scope ? '시험범위 · 진행 상황 ' : '시험범위 ') + crNsStPill(ns.scope) +
@@ -10444,7 +10451,7 @@ function crNsRefHtml(){
   return '<details class="cr-scope"' + (ns.open ? ' open' : '') + ' id="cr-scope"><summary>시험범위 · 진도반 진행 상황 <small>' + esc(ns.period) + ' · ' + sum.join(' · ') + '</small></summary>' + crNsPerHtml(ns) +
     pcs.map(function(p){ return '<div class="cr-ref"><b>' + esc(p.cls) + ' <small>' + (p.teacher ? esc(p.teacher) + 'T · ' : '') + '이 수업 학생 ' + p.n + '명</small> ' + crNsStPill(p.scope) + '</b>' + crNsPclsHtml(p) + '</div>'; }).join('') +
     (noP ? refs.map(function(r){ return '<div class="cr-ref"><b>' + esc(r.school) + ' <small>학교 범위 참고 · ' + r.n + '명</small></b>' + (r.scope ? crNsScopeView(r.scope) : '<span class="cr-dim">아직 없어요</span>') + '</div>'; }).join('') : '') +
-    '<span class="cr-dim">학생이 속한 내신 진도반의 시험범위와 진도반 선생님이 기록한 진행입니다. 학생 카드의 [진도반 범위·진행]으로 한 명씩 볼 수 있어요. 범위를 고치거나 더하려면 상단 [수정 요청] → \'내신 시험 범위\'.</span></details>';
+    '<span class="cr-dim">학생이 속한 내신 진도반의 시험범위와 진도반 선생님이 기록한 진행입니다. 학생 카드의 [진도반 범위·진행]으로 한 명씩 볼 수 있어요. 범위를 고치거나 더하려면 상단 [슈콩이 요청] → \'내신 시험 범위\'.</span></details>';
 }
 function crNsPclsHtml(p){
   if (!p.scope && !Object.keys(p.cleared).length) return '<span class="cr-dim">아직 범위가 없어요</span>';
