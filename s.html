@@ -684,6 +684,19 @@
   .st-bonus-why{display:block;margin-top:3px;color:#5F4E14;}
   /* 별 획득 내역 (동기부여용 — 내 별이 어디서 왔는지) */
   .st-src{margin:13px 0 0;padding:11px 13px;background:#F4F8F5;border-radius:11px;}
+  /* 주간 과제 별 조각 (2026-12-11, wkly-star.js) */
+  .st-wk{margin:13px 0 0;padding:12px 14px;background:#F7F3FB;border-radius:12px;display:flex;gap:12px;align-items:center;}
+  .st-wk .wk-star{flex:none;width:52px;height:52px;}
+  .st-wk .wk-star svg{width:52px;height:52px;display:block;}
+  .st-wk .wk-b{flex:1;min-width:0;}
+  .st-wk .wk-t{font-size:.78rem;color:#6B5B7B;margin:0;}
+  .st-wk .wk-n{font-family:"Do Hyeon",var(--sans);font-size:1.2rem;color:#4a4266;margin:2px 0 0;}
+  .st-wk .wk-m{font-size:.8rem;color:var(--ink);margin:4px 0 0;line-height:1.55;}
+  .st-wk .wk-m b{color:#5A4A6A;}
+  .st-wk .wk-days{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 0;}
+  .st-wk .wk-days span{font-size:.7rem;padding:2px 7px;border-radius:999px;background:#fff;color:#8a8f8c;}
+  .st-wk .wk-days span.on{background:#EDE4F4;color:#5A4A6A;font-weight:700;}
+  .st-wk.got{background:#FFF8E1;}
   .st-src .t{font-size:.76rem;font-weight:700;color:var(--ink-soft);margin:0 0 7px;}
   .st-src ul{list-style:none;margin:0;padding:0;}
   .st-src li{display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--ink);padding:3.5px 0;}
@@ -1035,6 +1048,7 @@
   .omr-report td.x{ color:#d0473f; font-weight:700; background:#fcebea; }
   .omr-report .legend{ font-size:12px; color:#8a8590; margin-top:8px; text-align:right; }
 </style>
+<script src="wkly-star.js?v=20261211b"></script>
 <script src="me-back.js" data-mode="remember"></script>
 <script src="https://coke4497-sys.github.io/shueguk-hub/assets/snow.js?v=20261204b" async></script>
 </head>
@@ -1602,7 +1616,7 @@ function api(extra){
   function p2(n){ return ('0' + n).slice(-2); }
 
   /* ── 백엔드 규칙 이식 ── */
-  var STAR_RULES = { exam: 2, clinic: 1, voca: 1, hwork: 1, notice: 1, mock: 1, hwcheck: 1, gramma: 1, smock: 1, avail: 1 };   // smock = 학력평가 성적 입력 회차당(057, 2026-10-21) · avail = 시간표 조사 제출 조사당(062, 2026-11-05)
+  var STAR_RULES = { exam: 2, clinic: 1, voca: 1, hwork: 1, notice: 1, mock: 1, hwcheck: 1, gramma: 1, smock: 1, avail: 1, wkly: 1 };   // wkly = 주간 과제 91% 이상 호당(2026-12-11, wkly-star.js) · smock = 학력평가 성적 입력 회차당(057, 2026-10-21) · avail = 시간표 조사 제출 조사당(062, 2026-11-05)
   // H WORK 별 +1 은 2026-11-22 부터 중지(원장님 "H work 별 +1 중지") — 이 날짜(한국 날짜)까지 낸 제출만 별로 센다. 그 뒤 제출은 세지 않는다.
   // 제출 시각(ts)은 091 student_bundle 이 돌려준다 — 없으면(091 전·옛 경로) 옛 제출로 보고 센다. superstar.html·백엔드 HWORK_STAR_UNTIL 과 세 벌.
   var HWORK_STAR_UNTIL = '2026-11-21';
@@ -1874,7 +1888,10 @@ function api(extra){
           var t = tr(r.teacher), c = tr(r.code);
           hwDone.byKey[t + '|' + c] = true;
           hwDone.byCode[c] = true;
+          if (typeof WKS !== 'undefined' && WKS.rvOf(r)) { hwDone.rv = hwDone.rv || {}; hwDone.rv[t + '|' + c] = true; hwDone.rv['|' + c] = true; }
         });
+        /* 주간 과제(wkly shueguk) 별 — 호마다 배정 과제 중 오답하기까지 끝낸 비율 91% 이상 = 별 1개, DAY 조각은 화면 표시 (2026-12-11, wkly-star.js·106) */
+        var wkly = (typeof WKS !== 'undefined') ? WKS.calc(homework, function(t, c){ var rv = hwDone.rv || {}; return !!(rv[t + '|' + c] || (!t && rv['|' + c])); }) : { stars: 0, cur: null, hos: {} };
         homework.forEach(function(h){
           var t = tr(h.teacher), c = tr(h.code);
           h.done = !!(hwDone.byKey[t + '|' + c] || (!t && hwDone.byCode[c]));
@@ -2111,11 +2128,12 @@ function api(extra){
           total: examCountStars * STAR_RULES.exam + clinicN * STAR_RULES.clinic
                + Object.keys(vocaRounds).length * STAR_RULES.voca + Object.keys(hworkSet).length * STAR_RULES.hwork
                + Object.keys(mockSet).length * STAR_RULES.mock + hwPerfect * STAR_RULES.hwcheck
-               + noticeN * STAR_RULES.notice + grammaN * STAR_RULES.gramma + smockN * STAR_RULES.smock + availN * STAR_RULES.avail + bonus.sum,
+               + noticeN * STAR_RULES.notice + grammaN * STAR_RULES.gramma + smockN * STAR_RULES.smock + availN * STAR_RULES.avail + wkly.stars * STAR_RULES.wkly + bonus.sum,
           breakdown: { exam: examCountStars, clinic: clinicN, voca: Object.keys(vocaRounds).length,
                        hwork: Object.keys(hworkSet).length, mock: Object.keys(mockSet).length,
-                       hwcheck: hwPerfect, notice: noticeN, gramma: grammaN, smock: smockN, avail: availN, bonus: bonus.sum },
-          latestBonus: bonus.latest
+                       hwcheck: hwPerfect, notice: noticeN, gramma: grammaN, smock: smockN, avail: availN, wkly: wkly.stars, bonus: bonus.sum },
+          latestBonus: bonus.latest,
+          wkly: wkly
         };
 
         /* 어휘 설정 — configOpen_·configVal_ ('설정' 탭 미러) */
@@ -2282,6 +2300,31 @@ var LEVELS = [
   { lv:11, name:'슈퍼스타',      min:80 }
 ];
 var STAR_PATH = '<path d="M12 2l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.1 6 20.4l1.3-6.7-5-4.7 6.8-.8z"/>';
+/* 주간 과제 별 조각 — 이번 호(가장 최근 정규 n주차)의 DAY 를 끝낼 때마다 1/5(고3 1/6)씩 별이 찬다. 조각은 표시만,
+ * 진짜 별은 그 호 수행률 91% 이상일 때 +1 (wkly-star.js). */
+function wkStarHtml(w){
+  if(!w || !w.cur || !w.cur.n) return '';
+  var o = w.cur, frac = o.star ? 1 : (o.total ? Math.min(1, o.pieces / o.total) : 0);
+  wkStarHtml.n = (wkStarHtml.n || 0) + 1;
+  var gid = 'wkg' + o.ho + '_' + wkStarHtml.n, y = (24 * (1 - frac)).toFixed(2);
+  var svgS = '<svg viewBox="0 0 24 24"><defs><clipPath id="'+gid+'"><rect x="0" y="'+y+'" width="24" height="24"/></clipPath></defs>' +
+    '<g fill="none" stroke="#C9B6DB" stroke-width="1.4" stroke-linejoin="round">'+STAR_PATH+'</g>' +
+    '<g clip-path="url(#'+gid+')" fill="#FFC21F" stroke="#E5A800" stroke-width="1" stroke-linejoin="round">'+STAR_PATH+'</g></svg>';
+  var need = Math.ceil(o.n * WKS.PCT - 1e-9), pct = Math.round(o.pct * 100);
+  var name = (typeof hwWeekName === 'function') ? hwWeekName(HW_REG_FROM - 1 + o.ho) : ('정규 ' + o.ho + '주차');
+  var days = '';
+  for(var i = 0; i < o.total; i++){
+    var dk = 'DAY' + (i + 1 < 10 ? '0' : '') + (i + 1), d = o.days[dk];
+    days += '<span class="'+(d && d.done ? 'on' : '')+'">'+dk+(d && d.done ? ' ✓' : '')+'</span>';
+  }
+  var msg = o.star
+    ? '수행률 <b>'+pct+'%</b>, 91%를 넘겨 <b>별 +1</b>을 받았어요!'
+    : '오답하기까지 끝낸 과제 <b>'+o.k+' / '+o.n+'개</b> (수행률 '+pct+'%) · <b>'+need+'개</b>를 끝내면 별 +1';
+  return '<div class="st-wk'+(o.star ? ' got' : '')+'"><div class="wk-star">'+svgS+'</div><div class="wk-b">' +
+    '<p class="wk-t">주간 과제 · '+esc(name)+'</p>' +
+    '<p class="wk-n">'+(o.star ? '별 완성!' : '별 조각 '+o.pieces+' / '+o.total)+'</p>' +
+    '<p class="wk-m">'+msg+'</p><div class="wk-days">'+days+'</div></div></div>';
+}
 function starSvg(on){
   return on
     ? '<svg class="on" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round">'+STAR_PATH+'</svg>'
@@ -2313,6 +2356,8 @@ function renderStars(){
     html += '<p class="st-msg">다음 레벨 <b>'+esc(next.name)+'</b>까지 별 <b>'+remain+'개</b> 남았어요.</p>';
   }
 
+  html += wkStarHtml(st.wkly);
+
   // 별 획득 내역 — 내 별이 어디서 왔는지 (0개인 항목은 숨김, 아이콘은 티쳐스 허브와 동일한 라인 아이콘)
   var bd = st.breakdown;
   if(bd){
@@ -2322,6 +2367,7 @@ function renderStars(){
       mock:  '<path d="M9 3h6a1 1 0 0 1 1 1v1a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M16 5h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/><path d="M9 14l2 2 4-4"/>',
       clinic:'<path d="M22 12h-4l-3 8L9 4l-3 8H2"/>',
       hwork: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>',
+      wkly:  '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18"/><path d="M12 12.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>',
       notice:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
       hwcheck:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
       gramma:'<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>',
@@ -2339,6 +2385,7 @@ function renderStars(){
       ['mock',   '실전 모의고사 응시', bd.mock,   '회', bd.mock],
       ['clinic', '클리닉 신청',        bd.clinic, '회', bd.clinic],
       ['hwork',  'H-work 과제 (11/21까지)', bd.hwork,  '개', bd.hwork],   // 2026-11-22 부터 H WORK 별 +1 중지 — 그전 제출만
+      ['wkly',   '주간 과제 91% 달성', bd.wkly || 0, '주', bd.wkly || 0],
       ['hwcheck','과제 검사 만점',     bd.hwcheck,'회', bd.hwcheck],
       ['notice', '공지 확인',          bd.notice, '건', bd.notice],
       ['gramma', '문법 세트 클리어', bd.gramma || 0, '세트', bd.gramma || 0],

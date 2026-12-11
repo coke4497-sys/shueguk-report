@@ -1410,3 +1410,12 @@ clasp update-deployment -d "설명" <DEPLOYMENT_ID>   # 기존 배포 새 버전
 ## H WORK 한 화면 한 문항 빈칸(card) — 105 (2026-12-11 원장님 "화면 하나에 하나의 문항만 띄우고 정답을 입력하게 합니다. 제출을 누르면 정답이 보입니다. 정확한 정답을 입력한 개수가 집계되고 오답을 하지는 않아요")
 - 문항 정보 `card:true`(단답 text, ans 는 '/' 인정 답) → `hwork_meta`가 `card`·`key`(정답)를 함께 보낸다. 모든 문항이 card 인 과제는 `hwork_submit`이 제출 때 review_at 을 채워 오답하기 없이 끝낸 것으로 친다. **2026-12-11 실제 적용 완료**(관리 API, 두 번 실행). 100·101·102·104 의 hwork_meta, 064·066·069·078 의 hwork_submit 을 다시 돌리면 105 도.
 - 고른 것: 정답은 문항마다 바로 · 인정 답도 정답(띄어쓰기 무시) · 사진·검사 기록·클로슈 첨삭·낱말 버튼 없음. 같은 날 고1(54문항)·고2(26문항) 1호 DAY01 '01 문학 복습 빈칸 채우기'를 이 방식으로 다시 냈다(시트 saveHomework + 미러 + hwork_src_items — 문제 글 = Shuefit 빈칸 문항 stem). 같은 날 원장님 "DAY02 독서 빈칸도 같은 방식으로" — 고1(50문항)·고2(15문항) 1호 'DAY02 · 01 독서 복습 빈칸 채우기'도 같은 방식으로 다시 냈다(제출 없었음). 그 과제의 박보검 시험 제출은 지웠다(같은 날 원장님 "보검이 과제 초기화"로 그 계정 제출 10건도 지움).
+
+## 주간 과제(wkly) 별 — DAY 조각 · 91% 별 +1 (2026-12-11 원장님 "주간 과제를 수행하면 별이 1/5 씩 생성되고 85% 이상 수행률을 달성하면 별 +1" → 같은 날 "수행률 91%로 할게요", 106)
+- 고른 것: 조각 = DAY 하나를 끝내면 1/5(고3 은 DAY01~06 이라 1/6) · 수행률 = 오답하기까지 끝낸 과제 비율(review_at 또는 만점 — 제출 현황 '수행률'과 같은 기준) · 정규 1주차(12/16)부터 매주(호마다) · **조각은 화면 표시만, 진짜 별은 호마다 수행률 91% 이상이면 +1**(10개 과제면 10개, 20개면 19개 — 기준 `WKS.PCT` 한 곳).
+- 규칙 한 곳 = `wkly-star.js`(`WKS.of`·`calc`·`rvOf`·`PCT` 0.91·`dayTotal`) — s.html·superstar.html 이 읽는다. 배정은 assignments(H WORK, 과제 이름 'wkly shueguk 고N n호 · DAYnn · …'), 같은 과제 두 번 배정은 하나로.
+- 학생 페이지(s.html): 별 카드 레벨 줄 아래 `.st-wk`(`wkStarHtml` — 가장 최근 호, 별이 아래부터 조각만큼 차오름, '별 조각 2 / 5', '끝낸 과제 k / n개 (수행률 %) · m개를 끝내면 별 +1', DAY 알약), 85% 넘으면 노란 칸 '별 완성!'. `STAR_RULES.wkly = 1`, 별 내역 '주간 과제 91% 달성 n주'. 끝냈는지는 106 `student_bundle` hwork_submissions 의 `rv`(없으면 review_at·got·total 로).
+- 슈퍼스타 관리(superstar.html `computeRanking`): hwork_submissions 에 got·total·review_at, assignments(wkly 만)를 함께 읽어 학생마다 배정을 풀고(`wkMatch_` = s.html noticeMatches 와 같은 규칙 — 고치면 함께) 호마다 91% 판정, 별 받은 때 = 그 호 끝낸 과제의 가장 늦은 제출. 별 내역 줄도 같은 이름·순서.
+- **백엔드 폴백(collectStars_)에는 넣지 않았다**(복습 영상·학력평가와 같은 취급 — 수파베이스 장애 때만 빠짐).
+- **106** = 091 본문(090 ns_teacher · 091 ts 포함) + `rv`. 2026-12-11 확인해 보니 실제 DB 의 student_bundle 은 088 본문이라 090·091 이 적용 전이었다 — 106 을 적용하면 셋이 함께 들어간다(학생 페이지 H WORK 별이 11/21까지로 줄고, '담당 선생님'이 내신 진도 담당으로 바뀜). **088·090·091 을 다시 돌리면 106 도.**
+- 검증: `LC_ALL=C.UTF-8 NODE_PATH=$(npm root -g) node tools/wkly-star-e2e.js`(8건) + `tools/wkly-star-rank-e2e.js`(4건) + hwork-star-stop(5)·star-giver(7)·hwork-retest-list(21)·superstar-exam-stars(38)·student-left(6)·suus-rename(52).
