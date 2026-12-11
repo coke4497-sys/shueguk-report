@@ -98,6 +98,12 @@
   table.tb td{padding:9px 6px;border-bottom:1px solid var(--line-soft);}
   table.tb td.num{text-align:right;white-space:nowrap;}
   table.tb th.num{text-align:right;}
+  /* 지난 시험 점수 · 변동 (2026-12-11 원장님 "지난 중간고사 점수와 점수 변동") */
+  table.tb td.pv{color:var(--ink-soft);}
+  .dl{display:inline-block;min-width:52px;text-align:center;border-radius:999px;padding:1px 8px;font-weight:700;font-size:12.5px;}
+  .dl.up{background:#E3F1E8;color:#2F6B4A;} .dl.dn{background:#F7E2DE;color:#9A4F45;} .dl.eq{background:#F2F5F3;color:#5C6A64;}
+  .tiles.t4{grid-template-columns:repeat(4,1fr);}
+  @media(max-width:560px){ .tiles.t4{grid-template-columns:repeat(2,1fr);} table.tb .hide-m{display:none;} }
 
   .wq{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line-soft);}
   .wq:last-child{border-bottom:none;}
@@ -170,7 +176,7 @@
 
     <section class="card">
       <h2><span class="dot"></span>제출 학생 · 점수</h2>
-      <p class="sd-none" style="margin:-4px 0 10px;">학생 줄을 누르면 그 학생의 틀린 문항·반성, 다짐, 선생님 한 마디가 펼쳐집니다.</p>
+      <p class="sd-none" style="margin:-4px 0 10px;">학생 줄을 누르면 그 학생의 틀린 문항·반성, 다짐, 선생님 한 마디가 펼쳐집니다. <span id="pvNote"></span></p>
       <div id="stuTable"></div>
     </section>
   </div>
@@ -602,7 +608,7 @@
   }
   $('lockInput').addEventListener('keydown', function(e){ if(e.key==='Enter') checkLock(); });
 
-  var inited=false, SUBS=[], FILTER='', SUBS_ID='', EXAM=null, OPEN={};   // FILTER = '학교|학년' 또는 ''(전체)
+  var inited=false, SUBS=[], FILTER='', SUBS_ID='', EXAM=null, OPEN={}, PREV=null;   // FILTER = '학교|학년' 또는 ''(전체)
   function init(){
     if(inited) return; inited=true;
     fetch(ENDPOINT+'?list=1&t='+Date.now())
@@ -706,7 +712,51 @@
     if (open) pkDraw();
   }
 
+  /* ── 지난 시험 점수 (2026-12-11 원장님 "학생의 지난 중간고사 점수를 함께 표시하고 점수 변동도") ──
+   * 기말 → 같은 학기 중간, 중간 → 바로 앞 학기 기말. 같은 학교(+학부모 번호 또는 이름)일 때만 잇는다 —
+   * 학교가 다른 학생의 기록은 잇지 않는다(리포트 CLAUDE.md 원칙). */
+  var ALL_RES=null;   // ?results=ALL 한 번만 받아 둔다
+  function prevPerOf(per){
+    var m=String(per||'').match(/^(\d{2})-([12])-(중간|기말)$/); if(!m) return null;
+    var y=+m[1], sem=+m[2];
+    if(m[3]==='기말') return { per: m[1]+'-'+sem+'-중간', lbl: (sem===2?'2학기':'1학기')+' 중간', head:'지난 중간' };
+    if(sem===2) return { per: m[1]+'-1-기말', lbl:'1학기 기말', head:'지난 기말' };
+    return { per: String(y-1).padStart(2,'0')+'-2-기말', lbl:'지난해 2학기 기말', head:'지난 기말' };
+  }
+  function schKey(s){ return String(s||'').replace(/\s/g,'').replace(/고등학교$/,'고').replace(/중학교$/,'중'); }
+  function loadPrev(id){
+    PREV=null; $('pvNote').textContent='';
+    var x=PK.list.find(function(y){ return y.id===id; }); if(!x) return;
+    var pp=prevPerOf(x.per); if(!pp) return;
+    var ids={}, n=0;
+    PK.list.forEach(function(y){ if(y.per===pp.per){ ids[String(y.id).trim()]=1; ids[String(y.title).trim()]=1; n++; } });
+    if(!n){ PREV={ pp:pp, none:true, map:{} }; if(SUBS_ID===id) render(); return; }
+    PREV={ pp:pp, pending:true };
+    if(!ALL_RES) ALL_RES=fetch(ENDPOINT+'?results=ALL&t='+Date.now()).then(function(r){ return r.json(); })
+      .then(function(d){ return (d && d.result==='success' && d.students) || []; })
+      .catch(function(){ ALL_RES=null; return null; });
+    ALL_RES.then(function(rows){
+      if(PK.id!==id && $('examSel').value!==id) return;
+      if(!rows){ PREV={ pp:pp, fail:true, map:{} }; if(SUBS_ID===id) render(); return; }
+      var list=rows.filter(function(r){ return ids[String(r.title||'').trim()]; });   // 제출 순서(id) 그대로 — 뒤 것이 최근
+      PREV={ pp:pp, list:list };
+      if(SUBS_ID===id) render();
+    });
+  }
+  function prevOf(s){
+    if(!PREV || !PREV.list) return null;
+    var sk=schKey(s.school), nm=String(s.name||'').trim(), ph=String(s.parentPhone||'').trim(), hit=null;
+    PREV.list.forEach(function(r){
+      if(schKey(r.school)!==sk) return;                       // 학교가 다르면 잇지 않음
+      var rn=String(r.name||'').trim();
+      if(rn===nm || (ph && String(r.parentPhone||'').trim()===ph && baseNm(rn)===baseNm(nm))) hit=r;
+    });
+    return hit;
+  }
+  function baseNm(n){ return String(n||'').replace(/[A-Za-z]$/,''); }
+
   function loadResults(id){
+    loadPrev(id);
     $('result').style.display='none'; $('emptyBox').style.display='none';
     $('chips').style.display='none';
     $('examSel').disabled=true;
@@ -847,10 +897,19 @@
     var avg = scores.length ? (scores.reduce(function(a,b){return a+b;},0)/scores.length) : null;
     var max = scores.length ? Math.max.apply(null,scores) : null;
     function f1(n){ return (Math.round(n*10)/10).toString(); }
+    var pvHead=PREV&&PREV.pp?PREV.pp.head:'지난 시험', dsum=0, dn=0, dup=0;
+    subs.forEach(function(s){ var p=prevOf(s); s._pv=p; s._d=null;
+      var a=parseFloat(s.score), b=p?parseFloat(p.score):NaN;
+      if(!isNaN(a)&&!isNaN(b)){ s._d=Math.round((a-b)*10)/10; dsum+=s._d; dn++; if(s._d>0) dup++; } });
+    $('pvNote').textContent = !PREV ? '' : PREV.none ? '· '+PREV.pp.lbl+' 리포트가 없어 지난 점수를 비교하지 못했어요.'
+      : PREV.fail ? '· 지난 시험 점수를 불러오지 못했어요.'
+      : '· '+pvHead+' = '+PREV.pp.lbl+'고사 점수(같은 학교 기록만 이었습니다).';
+    $('tiles').className='tiles'+(dn?' t4':'');
     $('tiles').innerHTML =
       '<div class="tile"><div class="v">'+subs.length+'명</div><div class="k">제출 인원</div></div>'
       + '<div class="tile"><div class="v">'+(avg!=null?f1(avg)+'점':'—')+'</div><div class="k">평균 점수'+(scores.length<subs.length?' ('+scores.length+'명 기준)':'')+'</div></div>'
-      + '<div class="tile"><div class="v">'+(max!=null?f1(max)+'점':'—')+'</div><div class="k">최고 점수</div></div>';
+      + '<div class="tile"><div class="v">'+(max!=null?f1(max)+'점':'—')+'</div><div class="k">최고 점수</div></div>'
+      + (dn ? '<div class="tile"><div class="v">'+(dsum/dn>0?'+':'')+f1(dsum/dn)+'점</div><div class="k">'+esc(pvHead)+' 대비 평균 변동 ('+dn+'명 · 오른 학생 '+dup+'명)</div></div>' : '');
 
     // 많이 틀린 문항 TOP5 — 틀린문항·반성 텍스트의 "[N번 · 영역]" 블록 집계
     var cnt={}, area={};
@@ -886,16 +945,18 @@
       var xv=isNaN(x)?-1:x, yv=isNaN(y)?-1:y;
       return yv-xv || String(a.name).localeCompare(String(b.name),'ko');
     });
-    $('stuTable').innerHTML='<table class="tb"><tr><th>이름</th><th>학교·학년</th><th class="num">점수</th><th class="num">틀린 수</th><th class="num">제출일</th></tr>'
+    $('stuTable').innerHTML='<table class="tb"><tr><th>이름</th><th>학교·학년</th><th class="num">점수</th><th class="num">'+esc(pvHead)+'</th><th class="num">변동</th><th class="num hide-m">틀린 수</th><th class="num hide-m">제출일</th></tr>'
       + sorted.map(function(s){
           var sc=parseFloat(s.score);
           var k=(s.name||'')+'|'+(s.school||''), on=!!OPEN[k];
           return '<tr class="sr'+(on?' on':'')+'" data-k="'+esc(k)+'"><td><b>'+esc(s.name)+'</b></td>'
             + '<td>'+esc([s.school,s.grade].filter(Boolean).join(' '))+'</td>'
             + '<td class="num">'+(isNaN(sc)?'—':esc(s.score)+'점')+'</td>'
-            + '<td class="num">'+esc(s.wrongCount||0)+'</td>'
-            + '<td class="num">'+esc(String(s.submittedAt||'').slice(5,10))+'</td></tr>'
-            + (on ? '<tr class="sd"><td colspan="5">'+stuDetail(s)+'</td></tr>' : '');
+            + '<td class="num pv">'+(s._pv?(isNaN(parseFloat(s._pv.score))?'—':esc(s._pv.score)+'점'):(PREV&&PREV.pending?'…':'<span title="'+esc(pvHead)+' 제출 기록 없음">—</span>'))+'</td>'
+            + '<td class="num">'+(s._d==null?'—':'<span class="dl '+(s._d>0?'up':s._d<0?'dn':'eq')+'">'+(s._d>0?'▲ +'+s._d:s._d<0?'▼ '+s._d:'0')+'</span>')+'</td>'
+            + '<td class="num hide-m">'+esc(s.wrongCount||0)+'</td>'
+            + '<td class="num hide-m">'+esc(String(s.submittedAt||'').slice(5,10))+'</td></tr>'
+            + (on ? '<tr class="sd"><td colspan="7">'+stuDetail(s)+'</td></tr>' : '');
         }).join('')
       + '</table>';
     $('stuTable').onclick=function(e){
