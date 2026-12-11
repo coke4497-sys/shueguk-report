@@ -1271,7 +1271,10 @@
       sv.forEach(function(r){
         var nm = tr_(r.name);
         if (!nm) return;
-        if (/^(퇴원|n|no|off|x|중단|비재원|졸업)$/i.test(tr_(r.enrolled))) return;
+        if (/^(퇴원|n|no|off|x|중단|비재원|졸업)$/i.test(tr_(r.enrolled))) {   // 별은 안 세지만 번호는 센다 — 졸업한 형제와 같은 번호면 번호만으로 잇지 않게
+          var lid = tr_(r.student_id); if (lid) idCount[lid] = (idCount[lid] || 0) + 1;
+          return;
+        }
         var id = tr_(r.student_id), k = stus.length;
         stus.push({ id: id, name: nm, school: tr_(r.school), grade: tr_(r.grade), code: tr_(r.code), wkRv: {}, wkTs: {},
                     exam: {}, clinic: {}, voca: {}, hwork: {}, mock: {}, notice: {}, hwcheck: {}, gramma: {}, smock: {}, avail: {}, bonus: 0, bonusTs: 0 });
@@ -1306,7 +1309,14 @@
             }
           }
         }
-        if (id && byId[id] != null && idCount[id] === 1) return byId[id];
+        // 학생ID만 맞는 경우 — 형제가 학부모님 번호를 같이 쓰면 다른 학생이다. 기록의 학교·학년이 그 학생과 다르면 잇지 않는다
+        // (2026-12-11 원장님 신고 — 졸업한 언니 백소이(백양고3)의 실전 모의고사 18회가 같은 번호의 백서이(무원고1)에게 붙었다)
+        if (id && byId[id] != null && idCount[id] === 1) {
+          var ko = stus[byId[id]], kgo = gradeD_(ko.grade);
+          if (school && ko.school && !schMatch_(ko.school, school)) return -1;
+          if (gd && kgo && gd !== kgo) return -1;
+          return byId[id];
+        }
         return -1;
       }
       function mark_(set, key, ts){ if (set[key] == null || ts < set[key]) set[key] = ts; }

@@ -833,7 +833,7 @@ function getStudent(opts) {
     h.done = !!(hwDone.byKey[t + '|' + c] || (!t && hwDone.byCode[c]));
   });
   // 지필고사 분석지: 배정(전체/학년/개인/일부) 또는 학교·학년 일치 시험만(최신순). done=복기 제출 여부
-  resp.analyses = collectAnalyses_(ss, info, key);
+  resp.analyses = collectAnalyses_(ss, info, key, siblingShared);
   // 클리닉 신청: 이 학생의 신청 내역 목록(토큰, 토큰 없는 옛 행은 학생ID로 매칭. 없거나 실패 시 null)
   resp.clinic = collectClinic_(key, info.id);
   // 주말 모의고사: 이번 주 신청 내역 — 학생 페이지가 신청 서버를 따로 부르지 않아도 되도록
@@ -1236,7 +1236,7 @@ function collectClinic_(token, sid) {
  *  (학교+학년 자동배정은 선택과목 차이로 오배정 위험이 있어 사용하지 않는다.)
  *  각 시험에 done(이 학생이 이미 복기를 제출했는지)을 표시 → '복기 입력하기'/'입력 완료' 구분.
  */
-function collectAnalyses_(ss, info, key) {
+function collectAnalyses_(ss, info, key, siblingShared) {
   var av = tabValues_(ss, TAB_ASSIGN);
   if (!av || av.length < 2) return [];
 
@@ -1274,7 +1274,7 @@ function collectAnalyses_(ss, info, key) {
     }
   }
 
-  var done = submittedTitles_(ss, info);   // 이 학생이 제출한 시험(제목·ID) 집합
+  var done = submittedTitles_(ss, info, siblingShared);   // 이 학생이 제출한 시험(제목·ID) 집합
   var order = getListOrder_(ss);           // 보고서목록 등록 순서(최신순 정렬용)
 
   var out = [];
@@ -1307,14 +1307,16 @@ function getListOrder_(ss) {
 
 /** 이 학생이 '제출결과'에 복기를 낸 시험(제목·ID)의 집합을 만든다.
  *  매칭: 부모님번호(K)=학생ID 또는 이름(E)=학생 이름. 값은 시험명(제출결과 B열). */
-function submittedTitles_(ss, info) {
+function submittedTitles_(ss, info, siblingShared) {
   var set = {};
   var sid  = String(info.id   || '').trim();
   var name = String(info.name || '').trim();
   var idx = examIndex_(ss);   // 압축 색인(60초 캐시)
   for (var i = 0; i < idx.length; i++) {
     var phone = idx[i][4], nm = idx[i][3];
-    var match = (phone && phone === sid) || (nm && (nm === name || nm === baseName_(name)));
+    var nmOk = nm && (nm === name || nm === baseName_(name));
+    // 형제가 같은 학부모님 번호를 쓰면 번호만으로 잇지 않는다(2026-12-11 — s.html 과 같은 규칙)
+    var match = siblingShared ? nmOk : ((phone && phone === sid) || nmOk);
     if (!match) continue;
     var t = idx[i][0].trim();   // 시험명(=제목 또는 ID)
     if (t) set[t] = true;
@@ -1561,7 +1563,10 @@ function starRankingData_() {
   for (var i = 1; i < sv.length; i++) {
     var nm = String(sv[i][1] || '').trim();
     if (!nm) continue;
-    if (/^(퇴원|n|no|off|x|중단|비재원|졸업)$/i.test(String(sv[i][10] || '').trim())) continue;
+    if (/^(퇴원|n|no|off|x|중단|비재원|졸업)$/i.test(String(sv[i][10] || '').trim())) {   // 번호는 센다 — 졸업한 형제와 같은 번호면 번호만으로 잇지 않게
+      var lid = String(sv[i][0] || '').trim(); if (lid) idCount[lid] = (idCount[lid] || 0) + 1;
+      continue;
+    }
     var id = String(sv[i][0] || '').trim();
     var k = stus.length;
     stus.push({ id: id, name: nm, school: String(sv[i][2] || '').trim(), grade: String(sv[i][3] || '').trim(),
@@ -1601,7 +1606,14 @@ function starRankingData_() {
         }
       }
     }
-    if (id && byId[id] != null && idCount[id] === 1) return byId[id];
+    // 학생ID만 맞는 경우 — 형제가 학부모님 번호를 같이 쓰면 다른 학생이다. 기록의 학교·학년이 그 학생과 다르면 잇지 않는다
+    // (2026-12-11 원장님 신고 — 졸업한 언니 백소이(백양고3)의 실전 모의고사 18회가 같은 번호의 백서이(무원고1)에게 붙었다)
+    if (id && byId[id] != null && idCount[id] === 1) {
+      var ko = stus[byId[id]], kgo = gradeDigit_(ko.grade);
+      if (school && ko.school && !schoolMatch_(ko.school, school)) return -1;
+      if (gd && kgo && gd !== kgo) return -1;
+      return byId[id];
+    }
     return -1;
   }
   // 각 단위(시험·주차 등)의 '획득 시각' = 그 단위의 첫 제출 시각. 중복 제출해도 처음 시각 유지.

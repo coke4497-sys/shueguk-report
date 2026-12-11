@@ -1907,7 +1907,9 @@ function api(extra){
         });
         var submittedSet = {}, sentByExam = {};
         subMatch.forEach(function(r){
-          var m = (r._phone && r._phone === sid) || (r._nm && (r._nm === name || r._nm === base));
+          var nmOk = r._nm && (r._nm === name || r._nm === base);
+          // 형제가 같은 학부모님 번호를 쓰면(siblingShared) 번호만으로는 잇지 않는다 — 형제의 복기가 내 것으로 보이지 않게 (2026-12-11)
+          var m = siblingShared ? nmOk : ((r._phone && r._phone === sid) || nmOk);
           if (m && tr(r.exam)){
             submittedSet[tr(r.exam)] = true;
             // 가장 최근 제출의 보냄 여부(043) — 보내기 전이면 복기를 고칠 수 있다(051). id 순서대로 오므로 뒤에 온 값이 최근
