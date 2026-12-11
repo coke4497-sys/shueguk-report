@@ -1,11 +1,11 @@
 /* 주간 과제(wkly shueguk) 별 — 학생 페이지(s.html)·슈퍼스타 관리(superstar.html) 공용 (2026-12-11 원장님)
  * "주간 과제를 수행하면 별이 1/5 씩 생성되고 85% 이상 수행률을 달성하면 별 +1"
- *  · 호(= 정규 n주차)마다: 그 호의 배정된 주간 과제 중 오답하기까지 끝낸(rv) 과제 비율 ≥ 85% → 슈퍼스타 별 1개
+ *  · 호(= 정규 n주차)마다: 그 호의 배정된 주간 과제 중 오답하기까지 끝낸(rv) 과제 비율 ≥ 91% → 슈퍼스타 별 1개
  *  · 조각(화면 표시만): 그 호의 DAY 하나를 모두 끝내면 1/5 (고3 은 DAY01~06 이라 1/6)
  *  · rv = review_at 있음 또는 만점 — DB 106 student_bundle 의 'rv', superstar 는 표에서 직접 계산
  * 규칙을 바꾸면 이 파일 하나만. */
 (function(g){
-  var PCT = 0.85;
+  var PCT = 0.91;   // 2026-12-11 원장님 "수행률 91%로 할게요" (처음 85%)
   function tr(s){ return String(s == null ? '' : s).trim(); }
   function of(code){
     var m = tr(code).match(/^wkly shueguk (\S+) (\d+)호(?:.*? · (DAY\s*\d+))?/i);

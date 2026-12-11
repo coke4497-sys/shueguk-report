@@ -1,4 +1,4 @@
-// 주간 과제(wkly) 별 — 학생 페이지 별 조각·85% 별(106 rv, wkly-star.js) + 슈퍼스타 관리 computeRanking. LC_ALL=C.UTF-8 NODE_PATH=$(npm root -g) node tools/wkly-star-e2e.js
+// 주간 과제(wkly) 별 — 학생 페이지 별 조각·91% 별(106 rv, wkly-star.js) + 슈퍼스타 관리 computeRanking. LC_ALL=C.UTF-8 NODE_PATH=$(npm root -g) node tools/wkly-star-e2e.js
 // (틀은 hwork-star-stop-e2e.js) H WORK 별 +1 중지(2026-11-22) — 학생 페이지 별 집계가 11/21까지 낸 H WORK 만 세는지(091 ts 기준, ts 없으면 옛 제출로 셈). LC_ALL=C.UTF-8 NODE_PATH=$(npm root -g) node tools/hwork-star-stop-e2e.js
 const { chromium } = require('playwright');
 const path = require('path'), http = require('http'), fs = require('fs');
@@ -30,7 +30,7 @@ function bundle(hw, asg){
     await pg.goto(base + '/s.html?key=tok-park'); await pg.waitForTimeout(1500);
     const r = await pg.evaluate(() => ({ total: STATE.stars && STATE.stars.total, hwork: STATE.stars && STATE.stars.breakdown && STATE.stars.breakdown.hwork, label: (document.body.innerText.match(/H-work 과제[^\n]*/) || [''])[0],
       wk: STATE.stars && STATE.stars.breakdown && STATE.stars.breakdown.wkly, card: (document.querySelector('.st-wk')||{}).innerText || '',
-      src: (document.body.innerText.match(/주간 과제 85% 달성[^\n]*/) || [''])[0] }));
+      src: (document.body.innerText.match(/주간 과제 91% 달성[^\n]*/) || [''])[0] }));
     await ctx.close(); return r;
   }
   const W = (d, u) => 'wkly shueguk 고2 1호 · DAY0' + d + ' · 0' + u + ' 과제';
@@ -39,15 +39,17 @@ function bundle(hw, asg){
   const codes = asg.map(a => a.item.split(' / ')[1]);
   let r = await run(codes.slice(0, 5).map(c => sub(c, true)).concat([sub(codes[5], false)]), asg);
   ok(r.wk === 0 && r.total === 0, '5/10 끝냄(50%) — 별 없음: ' + JSON.stringify([r.wk, r.total]));
-  ok(/별 조각 2 \/ 5/.test(r.card) && /DAY01/.test(r.card) && /5 \/ 10개/.test(r.card) && /9개를 끝내면/.test(r.card), '조각 2/5 · 5/10 · 9개 안내: ' + r.card.replace(/\n/g, ' '));
+  ok(/별 조각 2 \/ 5/.test(r.card) && /DAY01/.test(r.card) && /5 \/ 10개/.test(r.card) && /10개를 끝내면/.test(r.card), '조각 2/5 · 5/10 · 10개 안내: ' + r.card.replace(/\n/g, ' '));
   r = await run(codes.slice(0, 9).map(c => sub(c, true)), asg);
-  ok(r.wk === 1 && r.total === 1, '9/10 끝냄(90%) — 별 +1: ' + JSON.stringify([r.wk, r.total]));
-  ok(/별 완성/.test(r.card) && /주간 과제 85% 달성/.test(r.src), '별 완성 표시·별 내역 줄: ' + r.src);
+  ok(r.wk === 0 && /별 조각 4 \/ 5/.test(r.card), '9/10 끝냄(90%) — 91% 아래라 별 없음: ' + JSON.stringify([r.wk, r.total]));
+  r = await run(codes.map(c => sub(c, true)), asg);
+  ok(r.wk === 1 && r.total === 1, '10/10 끝냄(100%) — 별 +1: ' + JSON.stringify([r.wk, r.total]));
+  ok(/별 완성/.test(r.card) && /주간 과제 91% 달성/.test(r.src), '별 완성 표시·별 내역 줄: ' + r.src);
   r = await run(codes.slice(0, 9).map(c => sub(c, false)), asg);
   ok(r.wk === 0, '제출만 하고 오답하기를 안 끝내면 별 없음');
   r = await run(codes.map(c => sub(c, true)), asg.map(a => Object.assign({}, a, { target:'고1' })));
   ok(r.wk === 0 && !r.card, '배정 대상이 아니면 칸도 별도 없음');
-  r = await run(codes.slice(0, 9).map(c => ({ teacher:'이수경', code:c, name:'박보검', school:'화정고', grade:'고2', ts:'2026-12-17', got: 10, total: 10 })), asg);
+  r = await run(codes.map(c => ({ teacher:'이수경', code:c, name:'박보검', school:'화정고', grade:'고2', ts:'2026-12-17', got: 10, total: 10 })), asg);
   ok(r.wk === 1, 'rv 칸이 없어도(106 전) 만점이면 끝낸 것으로 셈');
   await br.close(); srv.close();
   console.log('통과', pass, '· 실패', fail); process.exit(fail ? 1 : 0);
