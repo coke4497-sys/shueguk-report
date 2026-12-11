@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
 <title>리포트 수정 및 학생 배정 · 슈국 티쳐스</title>
 <meta name="description" content="지필고사 리포트를 수정하고 학생에게 배정합니다 (교사용)" />
-<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Do+Hyeon&display=swap" rel="stylesheet" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23DCE9E4'/%3E%3C/svg%3E" />
 <style>
   :root{
@@ -49,6 +49,18 @@
   .t-sec{font-family:'Gowun Batang',serif;font-size:14.5px;color:#5A4A6A;margin:18px 2px 8px;padding-bottom:5px;border-bottom:1.5px solid #E6DDF0;}
   .t-sec span{font-weight:400;color:#8B928C;font-size:12.5px;}
   .t-note{font-size:12.5px;color:#5C6A64;margin:0 2px 6px;}
+  .gbar{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px;}
+  .gpill{border:none;background:#F2F5F3;color:#4F5C56;font:inherit;font-size:13.5px;padding:9px 15px;border-radius:12px;cursor:pointer;min-width:62px;}
+  .gpill b{font-family:"Do Hyeon",sans-serif;font-weight:400;font-size:16px;margin-right:4px;}
+  .gpill small{font-size:11.5px;color:#8B928C;}
+  .gpill.on{background:#E1EDE7;color:#2F5148;box-shadow:inset 0 0 0 1.5px #9DB5A8;}
+  .gpill.all{background:#fff;border:1.5px solid var(--line);}
+  .gpill.all.on{background:#E1EDE7;border-color:#9DB5A8;box-shadow:none;}
+  .fbar{gap:10px;}
+  .qwrap{flex:1;min-width:180px;display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:9px;padding:0 10px;background:#fff;color:#8B928C;}
+  .qwrap svg{width:16px;height:16px;flex:none;}
+  .qwrap input{flex:1;border:none;outline:none;font:inherit;font-size:13.5px;padding:8px 0;background:transparent;color:#2A332F;min-width:0;}
+  .a-item mark{background:#F9EFD0;color:inherit;border-radius:3px;padding:0 1px;}
   .refresh{border:1.5px solid var(--line);background:#fff;color:var(--accent);font:inherit;font-size:13px;font-weight:700;padding:8px 14px;border-radius:9px;cursor:pointer;}
   .refresh:hover{border-color:var(--accent);}
 
@@ -164,6 +176,13 @@
     <p class="sub">각 리포트의 현재 배정 상태가 함께 표시됩니다. 수정·배정하려면 <b>리포트 수정</b>을 누르세요.</p>
     <div class="mgr-bar"><label class="tsel-wrap" id="pselWrap"><span>시험 기간</span><select id="psel" onchange="pselChange()"><option value="">불러오는 중…</option></select></label><button type="button" class="refresh reload" onclick="loadAll()">새로고침</button></div>
     <div class="mgr-bar vbar"><button type="button" class="vpill" id="vAll" onclick="setView('all')">전체 보기</button><button type="button" class="vpill" id="vT" onclick="setView('t')">선생님별 보기</button><label class="tsel-wrap" id="tselWrap" hidden><select id="tsel" onchange="tselChange()" aria-label="담당 선생님"><option value="">모든 선생님</option></select></label></div>
+    <div class="gbar" id="gbar"></div>
+    <div class="mgr-bar fbar">
+      <label class="qwrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="aq" type="search" placeholder="학교·과목·학생 이름 찾기" autocomplete="off" oninput="qChange()"></label>
+      <label class="tsel-wrap"><span>정렬</span><select id="asort" onchange="sortChange()">
+        <option value="school">학교 이름순</option><option value="new">최근 등록순</option><option value="old">먼저 등록순</option>
+        <option value="many">배정 학생 많은 순</option><option value="none">미배정 먼저</option></select></label>
+    </div>
     <div id="list"><div class="mgr-empty">불러오는 중…</div></div>
   </section>
 </main>
@@ -631,12 +650,69 @@
    * ② [전체 보기] / [선생님별 보기](VIEW, localStorage an_view). 선생님별 보기는 담당 선생님 드롭다운(#tsel)이 열리고,
    *    '모든 선생님'이면 선생님마다 묶어서(한 리포트가 여러 선생님 아래 나올 수 있음 + 맨 아래 '담당 선생님 정보 없음'),
    *    선생님을 고르면 그 선생님 리포트만. 담당 선생님 판정은 아래 TF(tfCompute). */
-  var GROUPS={}, ORDER=[], PERIOD='', VIEW='';
-  try { PERIOD = sessionStorage.getItem('an_period') || ''; VIEW = localStorage.getItem('an_view') || ''; } catch(e){}
+  var GROUPS={}, ORDER=[], PERIOD='', VIEW='', GRADE='', AQ='', ASORT='school';
+  try { PERIOD = sessionStorage.getItem('an_period') || ''; VIEW = localStorage.getItem('an_view') || '';
+        GRADE = sessionStorage.getItem('an_grade') || ''; ASORT = localStorage.getItem('an_sort') || 'school'; } catch(e){}
   function pselChange(){ PERIOD=document.getElementById('psel').value; try { sessionStorage.setItem('an_period', PERIOD); } catch(e){} renderList(); }
   function setView(v){ VIEW=v; try { localStorage.setItem('an_view', v); } catch(e){} renderList(); }
+  /* 2026-12-11 원장님 "리스트가 한번에 펼쳐져 정보량이 너무 많아요" — 시험 기간 기본 = 지금 날짜의 시험(12월 = 2학기 기말,
+   * t.html defaultPeriod 와 같은 규칙), 학년 버튼(#gbar)을 눌러야 목록이 보이고, 검색(#aq — 그 기간 모든 학년에서 찾음)·
+   * 정렬(#asort). 검색칸·정렬은 #list 밖이라 다시 그리지 않는다(한글 조합). 학년은 sessionStorage an_grade, 정렬은 localStorage an_sort. */
+  var GRADE_ORDER=['중1','중2','중3','고1','고2','고3'];
+  function defaultPeriod(){
+    var d=new Date(Date.now()+9*3600*1000), y=d.getUTCFullYear()%100, m=d.getUTCMonth()+1;
+    if(m<=2) return (y-1)+'-2-기말'; if(m<=4) return y+'-1-중간'; if(m<=7) return y+'-1-기말'; if(m<=9) return y+'-2-중간'; return y+'-2-기말';
+  }
+  function repSchoolGrade(rep){
+    var t=String(rep.title||rep.id||''), parts=t.split('-'), seg=parts.length>=4 ? parts[3] : '';
+    var m=seg.match(/^(.*?)(중|고)([1-3])$/);
+    if(m) return { school:m[1]+m[2], grade:m[2]+m[3] };
+    var g=t.match(/(중|고)([1-3])/); return { school:String(rep.school||seg||''), grade:g?g[1]+g[2]:'' };
+  }
+  function gradeOf(rep){ return repSchoolGrade(rep).grade || '학년 모름'; }
+  function asgCount(rep){ var a=ASSIGN[rep.id]; if(!a||!a.type) return 0; if(a.type==='전체') return 9999; return String(a.target||'').split(/\s*,\s*/).filter(Boolean).length; }
+  function setGrade(g){ GRADE=(GRADE===g ? '' : g); try { sessionStorage.setItem('an_grade', GRADE); } catch(e){} renderList(); }
+  function qChange(){ AQ=document.getElementById('aq').value.trim(); renderList(); }
+  function sortChange(){ ASORT=document.getElementById('asort').value; try { localStorage.setItem('an_sort', ASORT); } catch(e){} renderList(); }
+  function qNorm(x){ return String(x||'').replace(/\s+/g,'').toLowerCase(); }
+  function qHit(rep){
+    if(!AQ) return true; var q=qNorm(AQ), a=ASSIGN[rep.id];
+    return qNorm(rep.title||rep.id).indexOf(q)>=0 || qNorm(prettyTarget(a&&a.target)).indexOf(q)>=0;
+  }
+  function sortReps(list){
+    var idx={}; REPORTS.forEach(function(r,i){ idx[r.id]=i; });
+    var k=function(r){ var sg=repSchoolGrade(r); return sg.school+'|'+(r.title||r.id); };
+    return list.slice().sort(function(x,y){
+      if(ASORT==='new') return idx[y.id]-idx[x.id];
+      if(ASORT==='old') return idx[x.id]-idx[y.id];
+      if(ASORT==='many'){ var d=asgCount(y)-asgCount(x); if(d) return d; }
+      if(ASORT==='none'){ var d2=(asgCount(x)?1:0)-(asgCount(y)?1:0); if(d2) return d2; }
+      return k(x).localeCompare(k(y),'ko');
+    });
+  }
+  /* 지금 보일 리포트 — 검색어가 있으면 그 기간 전체 학년에서, 없으면 고른 학년만(안 골랐으면 null) */
+  function visibleReps(reps){
+    if(AQ) return sortReps(reps.filter(qHit));
+    if(!GRADE) return null;
+    return sortReps(GRADE==='전체' ? reps : reps.filter(function(r){ return gradeOf(r)===GRADE; }));
+  }
+  function drawGradeBar(reps){
+    var cnt={}; reps.forEach(function(r){ var g=gradeOf(r); cnt[g]=(cnt[g]||0)+1; });
+    var gs=GRADE_ORDER.filter(function(g){ return cnt[g]; }); if(cnt['학년 모름']) gs.push('학년 모름');
+    if(GRADE && GRADE!=='전체' && !cnt[GRADE]) GRADE='';
+    document.getElementById('gbar').innerHTML=gs.map(function(g){
+      return '<button type="button" class="gpill'+(GRADE===g&&!AQ?' on':'')+'" data-g="'+esc(g)+'" onclick="setGrade(this.dataset.g)"><b>'+esc(g)+'</b><small>'+cnt[g]+'개</small></button>';
+    }).join('')+(gs.length>1 ? '<button type="button" class="gpill all'+(GRADE==='전체'&&!AQ?' on':'')+'" data-g="전체" onclick="setGrade(this.dataset.g)">모든 학년 <small>'+reps.length+'개</small></button>' : '');
+  }
+  function markHit(html){
+    if(!AQ) return html;
+    var re=new RegExp('('+AQ.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','g');
+    return html.replace(/(<p class="a-title">)([^<]*)(<\/p>)/, function(_,a,b,c){ return a+b.replace(re,'<mark>$1</mark>')+c; });
+  }
+  function itemsHtml(list){ return list.map(function(r){ return markHit(renderItem(r)); }).join(''); }
   function curPeriod(){
     if(PERIOD && GROUPS[PERIOD]) return PERIOD;
+    var dp=defaultPeriod(); if(GROUPS[dp]) return dp;
     for(var i=0;i<ORDER.length;i++){ if(ORDER[i]!=='기간 없음') return ORDER[i]; }
     return ORDER[0]||'';
   }
@@ -644,17 +720,23 @@
     var box=document.getElementById('list'), ps=document.getElementById('psel');
     if(!ORDER.length){
       box.innerHTML='<div class="mgr-empty">등록된 리포트가 없어요.<br>먼저 ‘지필고사 리포트 제작’에서 만들어 주세요.</div>';
-      if(ps) ps.innerHTML='<option value="">리포트 없음</option>'; return;
+      if(ps) ps.innerHTML='<option value="">리포트 없음</option>'; document.getElementById('gbar').innerHTML=''; return;
     }
     var cur=curPeriod();
     if(ps) ps.innerHTML=ORDER.map(function(p){ return '<option value="'+esc(p)+'"'+(p===cur?' selected':'')+'>'+esc(p)+' ('+GROUPS[p].length+'개)</option>'; }).join('');
+    var so=document.getElementById('asort'); if(so && so.value!==ASORT) so.value=ASORT;
     var v = VIEW==='t' ? 't' : 'all';
     document.getElementById('vAll').classList.toggle('on', v==='all');
     document.getElementById('vT').classList.toggle('on', v==='t');
     var tw=document.getElementById('tselWrap'); if(tw) tw.hidden = !(v==='t' && typeof TF!=='undefined' && TF.ready && TF.list.length);
-    var reps=GROUPS[cur]||[];
+    var all=GROUPS[cur]||[];
+    drawGradeBar(all);
+    var reps=visibleReps(all);
+    if(!reps){ box.innerHTML='<div class="mgr-empty">학년을 고르면 그 학년 리포트가 보여요.<br>학교·과목·학생 이름으로 찾을 수도 있어요.</div>'; return; }
+    var scope = AQ ? '‘'+esc(AQ)+'’ 찾은 결과' : (GRADE==='전체' ? '모든 학년' : esc(GRADE));
     if(v==='all'){
-      box.innerHTML='<h3 class="t-sec">'+esc(cur)+' <span>전체 '+reps.length+'개</span></h3>'+reps.map(renderItem).join('');
+      box.innerHTML='<h3 class="t-sec">'+esc(cur)+' · '+scope+' <span>'+reps.length+'개</span></h3>'+
+        (reps.length ? itemsHtml(reps) : '<div class="mgr-empty">'+(AQ?'찾는 리포트가 없어요.':'이 학년 리포트가 없어요.')+'</div>');
       return;
     }
     if(typeof TF==='undefined' || !TF.ready){ box.innerHTML='<div class="mgr-empty">담당 선생님 정보를 불러오는 중…</div>'; return; }
@@ -663,16 +745,16 @@
     if(TF.sel){
       var mine=reps.filter(function(rep){ return tsOf(rep).indexOf(TF.sel)>=0; });
       box.innerHTML='<p class="t-note"><b>'+esc(TF.sel)+' 선생님</b>의 내신 진도 수업 학생이 있는 리포트입니다.</p>'+
-        (mine.length ? '<h3 class="t-sec">'+esc(TF.sel)+' 선생님 <span>'+mine.length+'개</span></h3>'+mine.map(renderItem).join('')
-                     : '<div class="mgr-empty">'+esc(cur)+'에 '+esc(TF.sel)+' 선생님이 담당하는 리포트가 없어요.</div>');
+        (mine.length ? '<h3 class="t-sec">'+esc(TF.sel)+' 선생님 · '+scope+' <span>'+mine.length+'개</span></h3>'+itemsHtml(mine)
+                     : '<div class="mgr-empty">'+esc(cur)+' '+scope+'에 '+esc(TF.sel)+' 선생님이 담당하는 리포트가 없어요.</div>');
       return;
     }
     var html=TF.list.map(function(x){
       var mine=reps.filter(function(rep){ return tsOf(rep).indexOf(x.t)>=0; });
-      return mine.length ? '<h3 class="t-sec">'+esc(x.t)+' 선생님 <span>'+mine.length+'개</span></h3>'+mine.map(renderItem).join('') : '';
+      return mine.length ? '<h3 class="t-sec">'+esc(x.t)+' 선생님 <span>'+mine.length+'개</span></h3>'+itemsHtml(mine) : '';
     }).join('');
     var none=reps.filter(function(rep){ return !tsOf(rep).length; });
-    if(none.length) html+='<h3 class="t-sec">담당 선생님 정보 없음 <span>'+none.length+'개</span></h3>'+none.map(renderItem).join('');
+    if(none.length) html+='<h3 class="t-sec">담당 선생님 정보 없음 <span>'+none.length+'개</span></h3>'+itemsHtml(none);
     box.innerHTML='<p class="t-note">리포트 학생들의 내신 진도 수업 담당 선생님별로 묶었습니다. 학생이 여러 선생님 반에 있으면 그 선생님들 아래에 모두 보여요.</p>'+(html||'<div class="mgr-empty">리포트가 없어요.</div>');
   }
 
