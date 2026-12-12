@@ -64,6 +64,13 @@
   .info-teacher .k{color:var(--ink-soft);}
   .info-teacher .v{color:var(--ink);font-family:var(--serif);font-weight:700;}
   .sched-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .p27{background:#F3EFF8;border-radius:14px;padding:12px 14px 10px;margin:4px 0 14px;}
+  .p27-h{font-family:var(--serif);font-weight:700;font-size:.98rem;color:#4a3f63;margin:0 0 10px;}
+  .p27-h span{font-family:var(--sans,inherit);font-weight:400;font-size:.74rem;background:#fff;color:#5A4A6A;border-radius:999px;padding:2px 9px;margin-left:6px;vertical-align:2px;}
+  .p27 .sched-tb td{border-bottom-color:#E4DCEE;}
+  .p27-ctr{display:block;font-size:.7rem;color:var(--ink-soft);margin-top:2px;}
+  .p27-note{font-size:.72rem;color:var(--ink-soft);margin:8px 0 0;}
+  .sched-grid.p27-old{opacity:.7;}
   .sched-h{font-family:var(--serif);font-weight:700;font-size:.9rem;color:var(--ink);margin:0 0 9px;}
   .sched-tb{width:100%;border-collapse:collapse;font-size:.84rem;}
   .sched-tb th{font-weight:400;font-size:.7rem;color:var(--ink-soft);text-align:left;padding:0 0 7px;border-bottom:1px solid var(--line-soft);}
@@ -2274,6 +2281,41 @@ function api(extra){
   };
 })();
 
+/* 2027 시간표 미리 보기 (2026-12-12 원장님 "슈퍼스타 페이지 학생 시간표에 2027 시간표로" + "신입생도 동일하게")
+ * 허브 「2027 전체 시간표 계획」에서 내 반만(110 plan27_mine). 12/14(월) 개편 전날까지만 보인다 — 그 뒤엔 학생정보 시간표가 2027 반으로 바뀐다. */
+var P27 = { loading: false, FROM: '2026-12-14' };
+function p27Today(){ var d = new Date(Date.now() + 9 * 3600000); return d.toISOString().slice(0, 10); }
+function p27Refresh(){
+  if (p27Today() >= P27.FROM){ STATE.p27 = null; return; }
+  P27.loading = true;
+  rvRpc('plan27_mine').then(function(r){
+    P27.loading = false; STATE.p27 = (r && r.ok) ? (r.plans || {}) : null;
+    if ($('hubView').style.display !== 'none') renderHub();
+  }).catch(function(){ P27.loading = false; STATE.p27 = null; });
+}
+var P27_PART = { '가': '가 수업', '나': '나 수업', '문학': '문학 수업', '독서': '독서 수업', '수업': '정규 수업', '진도': '진도 수업', '확인': '확인 수업' };
+function p27Rows(pl){
+  if (!pl) return [];
+  var cs = pl.classes || [];
+  return [pl.ga, pl.na].filter(Boolean).map(function(id){
+    var c = cs.filter(function(x){ return x.id === id; })[0]; if (!c) return null;
+    return [P27_PART[c.part] || '수업', c.day + ' ' + c.start + (c.end ? '~' + c.end : ''), c.center || ''];
+  }).filter(Boolean);
+}
+function p27Table(title, rows){
+  if (!rows.length) return '';
+  return '<div class="sched"><p class="sched-h">'+esc(title)+'</p>' +
+    '<table class="sched-tb"><tr><th>구분</th><th>시간</th></tr>' +
+    rows.map(function(r){ return '<tr><td>'+esc(r[0])+'</td><td><span class="time">'+esc(r[1])+'</span>' + (r[2] ? '<small class="p27-ctr">'+esc(r[2])+'</small>' : '') + '</td></tr>'; }).join('') +
+    '</table></div>';
+}
+function p27Html(){
+  var p = STATE.p27; if (!p || p27Today() >= P27.FROM) return '';
+  var reg = p27Table('정규 기간 시간표', p27Rows(p['27전체-정규'])), nae = p27Table('내신 기간 시간표', p27Rows(p['27전체-내신']));
+  if (!reg && !nae) return '';
+  return '<div class="p27"><p class="p27-h">2027 시간표 <span>12/14(월)부터</span></p><div class="sched-grid">' + reg + nae + '</div>' +
+    '<p class="p27-note">반이 바뀔 수 있어요. 다른 점이 있으면 선생님께 말씀해 주세요.</p></div>';
+}
 function schedTable(title, rows){
   var trs = rows.filter(function(r){ return r[1] && String(r[1]).trim()!==''; });
   if(!trs.length) return '';
@@ -2468,8 +2510,15 @@ function renderHub(){
     : [['정규 수업', hasA ? info.classA : info.classB]];
   var reg = schedTable('정규 기간 시간표', regRows);
   var nae = schedTable('내신 기간 시간표', [['진도 수업', info.progress], ['확인 수업', info.checkup]]);
-  if(teacherRow || reg || nae){
-    $('infoCard').innerHTML = teacherRow + ((reg||nae) ? '<div class="sched-grid">'+reg+nae+'</div>' : '');
+  // 2027 시간표(12/14 개편 계획) — 개편 전날까지는 위에 2027 시간표, 아래에 지금 시간표(12/13까지)를 함께 (110 plan27_mine)
+  if(STATE.p27 === undefined && !P27.loading) p27Refresh();
+  var p27 = p27Html();
+  if(p27 && (reg||nae)){
+    reg = reg.replace('정규 기간 시간표', '지금 정규 시간표 · 12/13까지');
+    nae = nae.replace('내신 기간 시간표', '지금 내신 시간표 · 12/13까지');
+  }
+  if(teacherRow || reg || nae || p27){
+    $('infoCard').innerHTML = teacherRow + p27 + ((reg||nae) ? '<div class="sched-grid'+(p27?' p27-old':'')+'">'+reg+nae+'</div>' : '');
     $('infoCard').style.display='block'; $('infoSecH').style.display='block';
   }
 
