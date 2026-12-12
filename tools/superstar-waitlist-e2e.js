@@ -323,6 +323,14 @@ function serve(){
   r = await pg.evaluate(() => ({ hash: location.hash, name: document.getElementById('f-name').value, school: document.getElementById('f-school').value, grade: document.getElementById('f-grade').value, pp1: document.getElementById('f-pp1').value, clsA: document.getElementById('f-classA').value, memo: document.getElementById('f-memo').value, st: document.getElementById('regStatus').textContent, open: document.querySelector('#formCard details.extra').open }));
   ok('[등록으로 전환] → 신입 슈스 폼에 이름·학교·2027 고등 1학년·희망 반(정규 가 r001) 채움 + 안내', r.hash === '#new' && r.name === '이른대기' && r.school === '화수고' && r.grade === '2027 고등 1학년' && r.clsA === 'r001' && r.memo === '슈톡에서 올림' && r.open && /학생 휴대폰 번호를 넣고/.test(r.st), JSON.stringify(r));
   await pg.fill('#f-pstu', '01099990000'); await pg.fill('#f-pp1', '01012341234');
+  { // 이미 등록된 같은 학생(이름·학부모님 번호·학교) — 새로 등록하지 않고 '그대로 등록'도 없다 (2026-12-12)
+    const dup = { id: 777, seq: 1, name: '이른대기', school: '화수고등학교', grade: '2026 중등 3학년', student_id: '12341234', enrolled: '', code: 'dupcode001', teacher: '' };
+    STU.push(dup); const n0 = regs.length;
+    await pg.click('#regBtn');
+    await pg.waitForFunction(() => /이미 등록된 학생/.test(document.getElementById('warnList').textContent), null, { timeout: 8000 });
+    r = await pg.evaluate(() => ({ force: getComputedStyle(document.getElementById('wbForce')).display, link: !!document.getElementById('wbLink'), st: document.getElementById('regStatus').textContent, done: getComputedStyle(document.getElementById('doneCard')).display }));
+    ok('이미 등록된 같은 학생 — 등록하지 않음 · [그대로 등록] 숨김 · 대기 줄 연결 버튼', regs.length === n0 && r.force === 'none' && r.link && /새로 등록하지 않았/.test(r.st) && r.done === 'none', JSON.stringify(r));
+    STU.splice(STU.indexOf(dup), 1); await pg.evaluate(() => hideWarn()); }
   await pg.click('#regBtn');
   await pg.waitForFunction(() => /입학으로 바꿨/.test(document.getElementById('doneWait').textContent), null, { timeout: 8000 });
   p = patches[patches.length - 1];

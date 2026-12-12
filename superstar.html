@@ -729,9 +729,10 @@
 
       <div class="warnbox" id="warnBox">
         <ul id="warnList"></ul>
+        <div id="wbDup"></div>
         <div class="wb-actions">
           <button type="button" class="wb-edit" onclick="hideWarn()">수정할게요</button>
-          <button type="button" class="wb-force" onclick="submitStudent(true)">확인했어요, 그대로 등록</button>
+          <button type="button" class="wb-force" id="wbForce" onclick="submitStudent(true)">확인했어요, 그대로 등록</button>
         </div>
       </div>
 
@@ -1585,7 +1586,7 @@
         return s;
       }
       return stuAll().then(function(rows){
-        var warns = [], base = baseNm_(name), used = {}, maxSeq = 0;
+        var warns = [], base = baseNm_(name), used = {}, maxSeq = 0, same = [];
         rows.forEach(function(r){
           maxSeq = Math.max(maxSeq, r.seq || 0);
           var tk = tr_(r.code); if (tk) used[tk] = true;
@@ -1593,10 +1594,14 @@
           if (LEFT_RE.test(tr_(r.enrolled))) return;
           var rid = tr_(r.student_id).replace(/^'/, '');
           var who = rn + ' (' + tr_(r.school) + ' ' + tr_(r.grade) + ')';
+          // 이미 등록된 같은 학생(이름·학부모님 번호·학교) — '그대로 등록'으로도 넘기지 않는다
+          // (2026-12-12 원장님 — 이윤서가 [바로 등록]과 입학 화면에서 두 번 등록돼 기록이 둘이 됐다. 허브 admission.html 과 같은 규칙)
+          if (baseNm_(rn) === base && rid && rid === sid && schMatch_(r.school, b.school)){ same.push({ id: r.id, name: rn, school: tr_(r.school), grade: tr_(r.grade), code: tr_(r.code) }); return; }
           if (rn === name) warns.push('같은 이름의 재원생이 이미 있어요: ' + who + ' — 동명이인이면 이름 뒤에 A·B 접미사를 붙여 등록하세요 (예: ' + name + 'B).');
           else if (baseNm_(rn) === base) warns.push('접미사 동명이인이 있어요: ' + who + ' — 이 학생도 접미사를 붙여 등록하는 것을 권장해요.');
           if (rid && rid === sid) warns.push('같은 번호(8자리)의 재원생이 있어요: ' + who + ' — 형제(쌍둥이)라면 그대로 등록하세요.');
         });
+        if (same.length) return { result:'dup', dups: same };
         if (warns.length && String(b.force || '') !== '1') return { result:'warn', warns: warns };
         var token = '';
         do { token = randTok(); } while (used[token]);
@@ -1909,6 +1914,27 @@
   });
   function setReg(m,k){ var s=$('regStatus'); s.textContent=m||''; s.className='status'+(k?' '+k:''); }
   function hideWarn(){ $('warnBox').style.display='none'; }
+  /* 이미 등록된 같은 학생 — 새로 등록하지 않는다(2026-12-12). 대기 명단에서 전환한 학생이면 그 줄을 이 기록에 이어 입학으로. */
+  var DUP = [];
+  function showDup(dups){
+    DUP = dups; setReg('이미 등록된 학생이라 새로 등록하지 않았어요.', 'err');
+    $('warnList').innerHTML = dups.map(function(x){ return '<li><b>이미 등록된 학생입니다:</b> ' + esc(x.name + ' (' + x.school + ' ' + x.grade + ')') + ' · 학부모님 번호가 같습니다' +
+      (x.code ? ' · <a href="' + esc(S_BASE + encodeURIComponent(x.code)) + '" target="_blank">학생 페이지 ↗</a>' : '') + '</li>'; }).join('');
+    $('wbDup').innerHTML = '<p style="margin:6px 0">다시 등록하면 학생정보 기록이 둘이 됩니다. 반 배정·연락처 고치기는 <b>슈스 링크</b>나 <b>전체 시간표</b>에서 해 주세요.</p>' +
+      (WT.pend && dups.length === 1 ? '<button type="button" class="wb-edit" id="wbLink" onclick="linkDup()">대기 명단 줄을 이 학생으로 입학 처리</button><div class="status" id="wbLinkMsg"></div>' : '');
+    $('wbForce').style.display = 'none';
+    $('warnBox').style.display = 'block';
+    $('warnBox').scrollIntoView({behavior:'smooth', block:'center'});
+  }
+  function linkDup(){
+    var x = DUP[0], id = WT.pend; if (!x || !id) return;
+    var p = { status: '입학', done_by_name: wtWho(), done_note: '이미 등록된 학생과 연결', updated_by_name: wtWho() };
+    var row = (WT.rows || []).filter(function(r){ return r.id === id; })[0];
+    if (row && 'student_id' in row && x.id) p.student_id = x.id;
+    $('wbLink').disabled = true;
+    wtPatch(id, p).then(function(){ WT.pend = null; $('wbLinkMsg').textContent = '✓ 대기 명단 줄을 ' + x.name + ' 학생에 잇고 입학으로 바꿨어요.'; $('wbLinkMsg').className = 'status ok'; },
+      function(e){ $('wbLink').disabled = false; $('wbLinkMsg').textContent = '바꾸지 못했어요 — ' + e.message; $('wbLinkMsg').className = 'status err'; });
+  }
 
   /* ── 신입 등록 → 전체 시간표 배정 (2026-08-26 사용자 요청 "신입 등록시 전체 시간표에 추가") ──
    * 시간표 칸이 자유 입력에서 반 선택으로 바뀌었다. 반을 고르면 등록 성공 후 그 반 명단에도 넣는다:
@@ -2168,9 +2194,11 @@
     .then(function(r){ return r.json(); })
     .then(function(d){
       btn.disabled=false;
+      if(d && d.result==='dup'){ showDup(d.dups || []); return; }
       if(d && d.result==='warn'){
         setReg('');
         $('warnList').innerHTML = (d.warns||[]).map(function(w){ return '<li>'+esc(w)+'</li>'; }).join('');
+        $('wbDup').innerHTML = ''; $('wbForce').style.display = '';
         $('warnBox').style.display='block';
         $('warnBox').scrollIntoView({behavior:'smooth', block:'center'});
         return;
