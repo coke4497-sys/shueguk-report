@@ -1432,3 +1432,6 @@ clasp update-deployment -d "설명" <DEPLOYMENT_ID>   # 기존 배포 새 버전
 - `hwork_fix` = 실제 DB 본문 + why_right 를 받지 않아도 됨(보내면 남김). `hwork_meta` = 105 본문 + card 문항의 해설 `ex`. **H WORK 화면(정답 이유 칸 없음)보다 먼저 적용할 것.** 그 두 함수를 다시 정의하는 마이그레이션을 돌리면 그 뒤 108 도. `tools/hwork-retry-sql-test.sh`는 064~069 시점 함수를 검사하는 것이라 108 을 넣지 않았다.
 - 순찰(클로슈)의 lazy_of 는 why_right 가 없어도 그대로 돈다.
 - **적용 상태: 108 은 2026-12-12 실제 수파베이스에 적용 완료**(관리 API, 두 번 실행 — hwork_fix 정답 이유 검사 없음·hwork_meta ex 확인, 한 거래 안에서 실제 제출로 정답 이유 없이 재채점을 돌리고 되돌림). 같은 날 이미 낸 1호 어휘 과제 3개(고1·고2·고3 DAY01 어휘)에 card·ex 를 넣어 다시 저장했다(시트 saveHomework + hwork_homeworks — ex 는 문항 해설, 없으면 정답 낱말의 한자·뜻·예문).
+
+## OX 퀴즈 = 한 문항씩 바로 정답·해설 — 109 (2026-12-12 원장님 "OX퀴즈 문항은 오답을 하지 않고 학생이 정답 제출후 바로 정답과 해설을 띄웁니다")
+- `hwork_meta` = 108 본문 + 모든 문항이 OX 면(allox) card·key·ex(문항 ex → 없으면 hwork_src_items.expl 태그 뗀 글 600자), `hwork_submit` = 실제 DB 본문(105) + 모든 문항이 OX 여도 제출 때 review_at. 데이터는 그대로라 이미 낸 OX 과제(Shuefit 독서·문학 OX·지필 워크북 OX·주간지 읽기 연습 등 23과제)에 바로 적용. **두 함수를 다시 정의하는 마이그레이션을 돌리면 그 뒤 109 도.** 화면은 H WORK CLAUDE.md 같은 절. 적용 전 확인: 실제 DB 에서 DO 블록(끝에 raise exception)으로 함수를 바꿔 「버팀목에 대하여 · 02 OX 어려움」 meta 에 card·key·ex 가 나오는 것을 보고 되돌림.
