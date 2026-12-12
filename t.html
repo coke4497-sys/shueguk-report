@@ -53,7 +53,8 @@ body{font-family:'Noto Sans KR',sans-serif; background:var(--sage-fog); color:va
 .rs-sec{margin-top:10px;} .rs-sec b{font-size:13px; color:#4F5C56;}
 .rs-chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;}
 .rs-chip{border:none; border-radius:999px; padding:5px 11px; font-size:13px; font-family:inherit; cursor:pointer;}
-.rs-chip.ok{background:#DCEDE3; color:#2F5B45;} .rs-chip.ok.sent{background:#C9E3D3;}
+.rs-chip.ok{background:#DCEDE3; color:#2F5B45;} .rs-chip.ok.sent{background:#C9E3D3;} .rs-chip.ok.wrote{background:#EDE4F4; color:#5A4A6A;}
+.rs-legend{color:#8A958F; font-size:12px; margin-top:4px;}
 .rs-chip.no{background:#F7E2DE; color:#8A3F35;} .rs-chip.no.off{background:#EEF1EF; color:#9AA39E; text-decoration:line-through;}
 .rs-who{margin-top:10px; font-size:13px; color:#4F5C56;} .rs-who label{margin-right:10px;}
 .rs-go{margin-top:10px; border:none; border-radius:10px; padding:10px 16px; background:#EDE4F4; color:#5A4A6A; font-weight:700; font-family:inherit; font-size:14px; cursor:pointer;}
@@ -1113,9 +1114,10 @@ function rosterDraw(){
   var h = '<div class="rs-h">' + (L.mine ? esc(MY.name) + ' 선생님 담당 학생' : '이 학교·학년 재원생') + ' ' + (L.ok.length + L.no.length) + '명' +
     '<small>제출 ' + L.ok.length + ' · 미제출 ' + L.no.length + '</small></div>';
   if(!L.mine) h += '<div style="color:#6F7A74;font-size:13px">내신 진도 반에서 담당 학생을 찾지 못해 이 학교·학년 재원생을 모두 보여 드려요.</div>';
-  h += '<div class="rs-sec"><b>제출한 친구 ' + L.ok.length + '명</b> <span style="color:#8A958F;font-size:12px">누르면 그 학생 리포트가 열려요</span><div class="rs-chips">' +
+  h += '<div class="rs-sec"><b>제출한 친구 ' + L.ok.length + '명</b> <span style="color:#8A958F;font-size:12px">누르면 그 학생 리포트가 열려요</span><div class="rs-legend">✓ 리포트 보냄 · ‘작성’ 한 마디만 써 둠(아직 안 보냄) · 표시 없음 한 마디 빈칸</div><div class="rs-chips">' +
     (L.ok.length ? L.ok.map(function(o){ var i = STUDENTS.indexOf(o.sub);
-      return '<button type="button" class="rs-chip ok' + (o.sub.sentAt ? ' sent' : '') + '" data-rsi="' + i + '" title="' + (o.sub.sentAt ? '리포트 보냄' : '리포트 보내기 전') + '">' + esc(o.st.name) + (o.sub.sentAt ? ' ✓' : '') + '</button>'; }).join('') : '<span style="color:#8A958F">아직 없습니다</span>') + '</div></div>';
+      var wr = noteWritten(o.sub);
+      return '<button type="button" class="rs-chip ok' + (o.sub.sentAt ? ' sent' : (wr ? ' wrote' : '')) + '" data-rsi="' + i + '" title="' + (o.sub.sentAt ? '리포트 보냄' : (wr ? '한 마디 작성 · 아직 안 보냄' : '한 마디 빈칸 · 리포트 보내기 전')) + '">' + esc(o.st.name) + (o.sub.sentAt ? ' ✓' : (wr ? ' · 작성' : '')) + '</button>'; }).join('') : '<span style="color:#8A958F">아직 없습니다</span>') + '</div></div>';
   h += '<div class="rs-sec"><b>제출하지 않은 친구 ' + L.no.length + '명</b>' + (L.no.length ? ' <span style="color:#8A958F;font-size:12px">누르면 알림톡에서 빼요</span>' : '') + '<div class="rs-chips">' +
     (L.no.length ? L.no.map(function(st){ var c = myTr(st.code) || myTr(st.name);
       return '<button type="button" class="rs-chip no' + (RS.off[c] ? ' off' : '') + '" data-rso="' + esc(c) + '">' + esc(st.name) + '</button>'; }).join('') : '<span style="color:#2F5B45">모두 제출했습니다</span>') + '</div></div>';
@@ -1374,7 +1376,14 @@ function renderReport(){
 
 }
 
-function studentOptLabel(s){ return esc(s.name)+' ('+esc(s.school)+' '+esc(s.grade)+')'+(s.sentAt ? ' · 보냄' : ''); }
+/* 목록 표시 — 보냄 / 작성(한 마디만 써 두고 아직 안 보냄, 2026-12-12 원장님) / 표시 없음(한 마디 빈칸) */
+function noteWritten(s){ return !!(s && !s.sentAt && String(s.teacherNote||'').trim()); }
+function studentOptLabel(s){ return esc(s.name)+' ('+esc(s.school)+' '+esc(s.grade)+')'+(s.sentAt ? ' · 보냄' : (noteWritten(s) ? ' · 작성' : '')); }
+function refreshStuMarks(s){
+  var i = STUDENTS.indexOf(s), opt = document.querySelector('#studentSel option[value="'+i+'"]');
+  if(opt) opt.innerHTML = studentOptLabel(s);
+  if(STUDENTS_RID) rosterDraw();
+}
 function sentLabel(iso){
   var d = new Date(iso); if(isNaN(d)) return '';
   return (d.getMonth()+1)+'/'+d.getDate()+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
@@ -1588,7 +1597,7 @@ function sendReport(send){
       try { if (window.shuegukActivity) shuegukActivity('지필 리포트', send ? '학생에게 보내기' : '보내기 취소', (document.getElementById('reportSel') && document.getElementById('reportSel').selectedOptions[0] ? document.getElementById('reportSel').selectedOptions[0].textContent + ' · ' : '') + s.name, '', false); } catch (e) {}
       s.sentAt = res.sentAt || ''; if(send){ s.teacherNote = note; s.teacherName = res.teacherName || ''; }
       if(send && res.teacherSaved === false) setStatus('리포트는 보냈지만 담당 선생님 이름은 저장되지 않았어요(데이터베이스 준비 048 전). 학생 페이지에는 이름 없이 보입니다.');
-      var opt = document.querySelector('#studentSel option[value="'+idx+'"]'); if(opt) opt.innerHTML = studentOptLabel(s);
+      refreshStuMarks(s);
       if(!(send && res.teacherSaved === false)) setStatus(send ? '✓ 리포트를 보냈어요. 학생 페이지에 「'+(s.teacherName||'담당')+' 선생님의 한 마디」로 보입니다.' : '✓ 보내기를 취소했어요. 학생 페이지에서 리포트가 숨겨집니다.');
     } else {
       setStatus('실패: ' + (res.message || '알 수 없는 오류'));
@@ -1622,6 +1631,7 @@ function saveTeacherNoteToSheet(){
     btn.disabled = false; btn.textContent = label;
     if(res.result==='success'){
       s.teacherNote = note;   // 로컬 목록도 동기화
+      refreshStuMarks(s);
       setStatus(s.sentAt ? '✓ 저장됐어요. 이미 보낸 리포트라 학생 개별 페이지에도 바로 반영됩니다.'
                          : '✓ 저장됐어요. ‘리포트 보내기’를 눌러야 학생 개별 페이지에 나타납니다.');
     } else {

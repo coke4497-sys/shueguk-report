@@ -77,6 +77,11 @@ function serve(){
   await tp.waitForTimeout(300);
   ok('한 마디가 비면 보내지 않는다', patches.length === 0 && /한 마디를 먼저/.test(await tp.textContent('#status')));
   await tp.fill('#teacherNote', '문학 지문 정리가 좋았습니다.');
+  await tp.click('#saveNoteBtn');
+  await tp.waitForFunction(() => /· 작성$/.test(document.querySelector('#studentSel option[value="0"]').textContent), null, { timeout: 5000 }).catch(() => {});
+  r = await tp.evaluate(() => document.querySelector('#studentSel option[value="0"]').textContent);
+  ok('한 마디만 저장 — 목록에 "· 작성"', /박보검.*· 작성$/.test(r), r);
+  patches.length = 0;
   await tp.click('#sendBtn');
   await tp.waitForFunction(() => /보냄/.test(document.getElementById('sendState').textContent), null, { timeout: 5000 });
   ok('보내기 — 한 마디와 sent_at 을 함께 PATCH(id·이름 조건)', patches.length === 1 && /id=eq\.11/.test(patches[0].u) && /name=eq\./.test(patches[0].u) &&
@@ -90,6 +95,7 @@ function serve(){
      r.btn === '다시 보내기' && /· 보냄/.test(r.opt) && /리포트를 보냈어요/.test(r.status), JSON.stringify(r));
   await tp.click('#sendState button');
   await tp.waitForFunction(() => /아직 학생에게/.test(document.getElementById('sendState').textContent), null, { timeout: 5000 });
+  ok('보내기 취소 — 한 마디가 남아 있으니 목록은 "· 작성"', /박보검.*· 작성$/.test(await tp.evaluate(() => document.querySelector('#studentSel option[value="0"]').textContent)));
   ok('보내기 취소 — sent_at null 만 PATCH(한 마디는 그대로)', patches.length === 2 && patches[1].b.sent_at === null && !('teacher_note' in patches[1].b), JSON.stringify(patches[1]));
   await tp.selectOption('#studentSel', '1');
   ok('이미 보낸 학생을 고르면 보냄 상태', /학생 페이지에 보냄/.test(await tp.textContent('#sendState')));
