@@ -3,8 +3,8 @@
 -- 학생 확인은 031 review_me_(접근코드 key 또는 학생ID student).
 -- 계획 줄 잇기:
 --   이름 = 정확히 → 끝 A 붙여서 → 끝 A 떼고. 계획 이름 끝의 '(…)' 메모는 떼되, 등록 전 표기(입학·예비·미정·입테·상담·체험)는 잇지 않는다.
---   학교 = 같거나 한쪽이 비었거나, 고1로 올라가는 학생(2026 중등 3학년·2027 고등 1학년, 지금 학교가 '…중')의 계획 학교가 '…고'일 때만
---          (예비 고1 계획에는 진학할 고등학교가 적혀 있다 — 신입생 포함).
+--   학교 = 같거나 한쪽이 비었을 때만. 예비 고1·신입생 계획 줄의 학교는 지금 중학교로 적는다
+--          (진학할 고등학교는 정해지지 않았다 — 2026-12-12 원장님, 그날 계획 67줄을 지금 중학교로 고침).
 --   같은 조건으로 이 계획 줄에 이어지는 재원생이 둘 이상이면(동명이인) 잇지 않는다 — 학교가 다른 학생 데이터를 잇지 않기 위해.
 -- 반 정보는 내 반(ga·na)만 — 다른 학생 이름은 내보내지 않는다.
 
@@ -13,9 +13,7 @@ returns boolean language sql immutable set search_path = public as $$
   select s.name <> ''
      and not (r.student ~ '\(([^)]*(입학|예비|미정|입테|상담|체험)[^)]*)\)\s*$')
      and regexp_replace(r.student, '\s*\([^)]*\)\s*$', '') in (s.name, s.name || 'A', regexp_replace(s.name, 'A$', ''))
-     and ( r.school = '' or coalesce(s.school, '') = '' or r.school = s.school
-        or (r.school ~ '고$' and coalesce(s.school, '') ~ '중'
-            and coalesce(s.grade, '') ~ '(2026 중등 3학년|2027 고등 1학년)') )
+     and ( r.school = '' or coalesce(s.school, '') = '' or r.school = s.school )
 $$;
 
 create or replace function public.plan27_mine(p jsonb)
