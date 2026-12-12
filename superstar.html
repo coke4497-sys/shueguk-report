@@ -2542,7 +2542,8 @@
             var rid = cfg.idf ? String(r[cfg.idf]==null?'':r[cfg.idf]).replace(/^'/,'').trim() : '';
             return { src:'sb', table:cfg.table, dbid:r.id, label:cfg.label,
                      name:String(r.name||'').trim(), id:rid, idMatch:exIdMatch(rid, sid, sid4),
-                     desc:cfg.desc(r), code:String(r.code||'').trim(), enrolled:String(r.enrolled||'').trim() };
+                     desc:cfg.desc(r), code:String(r.code||'').trim(), enrolled:String(r.enrolled||'').trim(),
+                     school:String(r.school||'').trim() };
           });
         });
     })).then(function(parts){
@@ -2653,9 +2654,9 @@
     if (!stu.length && !tt.length && !tl.length){ setStatus('leaveStatus', to==='퇴원' ? '학생정보나 시간표를 하나 이상 체크해 주세요.' : '되돌릴 학생정보를 체크해 주세요.','err'); return; }
     var names = stu.map(function(it){ return it.name; }).join(', ');
     var msg = to==='퇴원'
-      ? (stu.length ? names+' 학생을 퇴원 처리할까요?\n\n· 성적·리포트·별·제출 기록은 그대로 남습니다.\n· 개인 페이지는 학생·학부모님께 닫히고 선생님만 볼 수 있어요.' : '체크한 시간표만 정리할까요?')+
+      ? (stu.length ? names+' 학생을 퇴원 처리할까요?\n\n· 성적·리포트·별·제출 기록은 그대로 남습니다.\n· 개인 페이지는 학생·학부모님께 닫히고 선생님만 볼 수 있어요.\n· 2027 시간표 계획(정규·내신·고3 예상안)에서도 빠집니다.' : '체크한 시간표만 정리할까요?')+
         (tt.length?'\n· 시간표 명단 '+tt.length+'건에서 빠집니다.':'')+(tl.length?'\n· 앞날 \'이 주\' 기록 '+tl.length+'건을 지웁니다.':'')
-      : names+' 학생을 다시 재원으로 돌릴까요?\n(시간표 명단은 슈국 스케쥴에서 다시 넣어 주세요.)';
+      : names+' 학생을 다시 재원으로 돌릴까요?\n(시간표 명단은 슈국 스케쥴에서, 2027 시간표 계획은 2027 전체 시간표 계획 화면에서 다시 넣어 주세요.)';
     if (!confirm(msg)) return;
     var btn = $(to==='퇴원' ? 'leaveBtn' : 'backBtn'); btn.disabled = true;
     setStatus('leaveStatus', to==='퇴원' ? '퇴원 처리하는 중…' : '되돌리는 중…');
@@ -2670,19 +2671,42 @@
       var codes = stu.filter(function(it){ return it.code; }).map(function(it){ return { code: it.code, enrolled: to }; });
       if (ok && codes.length) fetch(ENDPOINT, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
           body: JSON.stringify({ action:'studentEnrolledSet', pw:SERVER_PW, items:codes }) }).catch(function(){});
-      return Promise.all([ removeRoster(tt), removeTTLogs(tl) ]);
+      return Promise.all([ removeRoster(tt), removeTTLogs(tl), (to==='퇴원' && ok) ? planExclude(stu) : null ]);
     }).then(function(rr){
       btn.disabled = false;
-      var t1 = rr[0], t2 = rr[1], parts = [];
+      var t1 = rr[0], t2 = rr[1], t3 = rr[2], parts = [];
       if (ids.length) parts.push((to==='퇴원'?'퇴원 처리 ':'재원으로 되돌림 ')+ok+'명'+(fail?' ('+fail+'명 실패 — 다시 시도해 주세요)':''));
       if (tt.length) parts.push('시간표 명단 '+t1.ok+'건 정리'+(t1.fail?' ('+t1.fail+'건 실패)':''));
       if (tl.length) parts.push('주간 기록 '+t2.ok+'건 삭제'+(t2.fail?' ('+t2.fail+'건 실패)':''));
-      setStatus('leaveStatus','✓ '+parts.join(' · ')+(to==='퇴원'?' — 기록은 모두 남겨 두었어요.':''), (fail||t1.fail||t2.fail)?'err':'ok');
+      if (t3 && (t3.ok || t3.fail)) parts.push('2027 시간표 계획 '+t3.ok+'건에서 뺌'+(t3.fail?' (실패 — 다시 시도해 주세요)':''));
+      setStatus('leaveStatus','✓ '+parts.join(' · ')+(to==='퇴원'?' — 기록은 모두 남겨 두었어요.':''), (fail||t1.fail||t2.fail||(t3&&t3.fail))?'err':'ok');
       try { if (window.shuegukActivity) shuegukActivity('아웃 슈스', to==='퇴원'?'퇴원 처리':'재원 복귀', names || $('x-name').value.trim(), parts.join(' · '), true); } catch (e) {}
       LINKS = null; ROSTER_CACHE = null;
       var keep = $('leaveStatus').textContent, kc = $('leaveStatus').className;
       scanAfter(function(){ $('leaveStatus').textContent = keep; $('leaveStatus').className = kc; });
     }).catch(function(){ btn.disabled = false; setStatus('leaveStatus','연결 실패 — 다시 시도해 주세요.','err'); });
+  }
+  /* 퇴원한 학생을 2027 시간표 계획(tt_plan_students, plan 27*)에서 뺀다 — 지우지 않고 excluded.
+   * 이름(괄호 뗀 것)과 학교가 모두 맞는 줄만(학교가 다른 학생은 잇지 않는다). 2026-12-10 원장님. */
+  function planPlain(n){ return String(n||'').replace(/\([^)]*\)/g,'').replace(/\s+/g,'').trim(); }
+  function planSchool(s){ return String(s||'').replace(/\s+/g,'').replace(/고등학교$/,'고').replace(/중학교$/,'중'); }
+  function planExclude(stu){
+    var want = {};
+    stu.forEach(function(it){ if (it.school) want[planPlain(it.name)+'|'+planSchool(it.school)] = true; });
+    var keys = Object.keys(want);
+    if (!keys.length) return Promise.resolve({ ok: 0, fail: 0 });
+    var bases = {}; keys.forEach(function(k){ bases[k.split('|')[0]] = true; });
+    return Promise.all(Object.keys(bases).map(function(b){
+      return sbx('GET','/tt_plan_students?plan=like.27*&excluded=is.false&student=like.'+encodeURIComponent(b)+'*&select=id,student,school&limit=1000');
+    })).then(function(parts){
+      var ids = [];
+      parts.forEach(function(rows){ (rows||[]).forEach(function(r){
+        if (want[planPlain(r.student)+'|'+planSchool(r.school)] && ids.indexOf(r.id) < 0) ids.push(r.id);
+      }); });
+      if (!ids.length) return { ok: 0, fail: 0 };
+      return sbx('PATCH','/tt_plan_students?id=in.('+ids.join(',')+')', { excluded: true }, { 'Prefer':'return=representation' })
+        .then(function(r){ var n = (r||[]).length; return { ok: n, fail: ids.length - n }; });
+    }).catch(function(e){ console.warn('2027 계획 빼기 실패', e); return { ok: 0, fail: 1 }; });
   }
   var SCAN_AFTER = null;
   function scanAfter(cb){ SCAN_AFTER = cb; scan(); }
