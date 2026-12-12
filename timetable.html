@@ -9641,9 +9641,15 @@ function crHwSrcLoad(c, bk, ymd){
   }
   return crHwSrcLoad2(c, bk, ymd, '', []);
 }
+/* 2학기 기말 과제 끊기(2026-12-12 원장님 "친구들의 수업기록에 더이상 기말고사 과제가 이어지면 안됩니다") —
+ * 이 날 이후 수업은 이 날 전에 받은 과제(수업 기록 과제·내신 누적·슈핏 H WORK 배정)를 검사 목록에 잇지 않고,
+ * 지난 검사 점수도 이어받지 않는다. 이 날 전 수업 기록 창은 그대로. 다음 시험이 끝나 또 끊을 땐 이 값만 바꾼다. */
+var CR_HW_RESET = '2026-12-12';
 function crHwSrcLoad2(c, bk, ymd, twinId, othSib){
   var d = new Date(ymd + 'T00:00:00'); d.setDate(d.getDate() - 21);
   var from = d.getFullYear() + '-' + crPad(d.getMonth() + 1) + '-' + crPad(d.getDate());
+  var reset = ymd >= CR_HW_RESET;
+  if (reset && from < CR_HW_RESET) from = CR_HW_RESET;
   var ids = [c.id], mine = {}, sibIds = [];
   var weekWed = crPrevWed(ymd);
   var nsRule = crRuleBook(c, bk) === '내신', split = false;
@@ -9654,7 +9660,7 @@ function crHwSrcLoad2(c, bk, ymd, twinId, othSib){
     // 10/12~10/27 고1·고2는 진도·확인이 다른 과목이라 같은 수업 구분의 반만 잇는다(2026-10-15 원장님 — 진도 수업에 문학 과제가 연동됨)
     // — 10/28 주부터는 보통 내신처럼 진도·확인 과제를 모두 잇는다(2026-10-28 원장님, crNsHwSplitAt — 범위·진행 칸 기간 crNsSplitAt과는 따로 둔 값 — 지금은 둘 다 10/27)
     split = crNsHwSplitAt(c, ymd), myPart = crPartOf(c, bk);
-    if (!split){ nsStart = crNsStart(c, weekWed); if (nsStart < from) from = nsStart; }
+    if (!split && !reset){ nsStart = crNsStart(c, weekWed); if (nsStart < from) from = nsStart; }
     CR.names.forEach(function(x){
       mine[x.p] = crCls().filter(function(k){ return !/^w/.test(k.id) && (!split || crPartOf(k, bk) === myPart) && (k.students || []).some(function(t){ return plainName(t) === x.p; }); }).map(function(k){ return k.id; });
       if (mine[x.p].indexOf(c.id) < 0) mine[x.p].push(c.id);
@@ -9676,6 +9682,7 @@ function crHwSrcLoad2(c, bk, ymd, twinId, othSib){
   return crGet('/class_notes?book=' + books + '&class_id=' + inIds + '&ymd=gte.' + from + '&ymd=lte.' + ymd +
                '&select=class_id,ymd,homework,comments&order=ymd.desc')
     .then(function(rows){
+      rows = (rows || []).filter(function(r){ return r.ymd >= from; });   // 기말 과제 끊기 — 조회 조건과 같게 한 번 더
       // 이 반이 지난번에 반 전체로 넣은 과제(오늘 것 제외) — [지난번 과제 다시 넣기]
       var xtLast = [];
       (rows || []).some(function(r){ if ((r.class_id !== c.id && r.class_id !== twinId) || r.ymd >= ymd) return false; xtLast = crTasksOf((r.comments || {})[CR_XT_KEY]); return xtLast.length > 0; });
@@ -9916,7 +9923,7 @@ function crSfApply(data, ymd){   // CR.sf = {접근코드: [{code, teacher, due,
   // 배정일 ≤ 수업일인 과제 모두 — 마감이 지난 과제도 넣는다 (2026-11-25 원장님 "마감이 지난 과제도 모두 확인할 수 있어야해요")
   var asg = data.asg.filter(function(a){
     if (!CR_SF_RE.test(a.item || '')) return false;
-    var d = crSfYmd(a.date); return !!d && d <= ymd;
+    var d = crSfYmd(a.date); return !!d && d <= ymd && !(ymd >= CR_HW_RESET && d < CR_HW_RESET);   // 기말 과제 끊기
   });
   if (!asg.length) return;
   CR.names.forEach(function(x){
