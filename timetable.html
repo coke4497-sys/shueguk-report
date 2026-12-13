@@ -9644,7 +9644,7 @@ function crHwSrcLoad(c, bk, ymd){
 /* 2학기 기말 과제 끊기(2026-12-12 원장님 "친구들의 수업기록에 더이상 기말고사 과제가 이어지면 안됩니다") —
  * 이 날 이후 수업은 이 날 전에 받은 과제(수업 기록 과제·내신 누적·슈핏 H WORK 배정)를 검사 목록에 잇지 않고,
  * 지난 검사 점수도 이어받지 않는다. 이 날 전 수업 기록 창은 그대로. 다음 시험이 끝나 또 끊을 땐 이 값만 바꾼다. */
-var CR_HW_RESET = '2026-12-12';
+var CR_HW_RESET = '2999-12-31';   // 끔 (2026-12-13 원장님 '숨기기를 완전히 되돌리기') — 다시 끊으려면 날짜만
 function crHwSrcLoad2(c, bk, ymd, twinId, othSib){
   var d = new Date(ymd + 'T00:00:00'); d.setDate(d.getDate() - 21);
   var from = d.getFullYear() + '-' + crPad(d.getMonth() + 1) + '-' + crPad(d.getDate());
