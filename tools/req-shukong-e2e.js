@@ -25,7 +25,7 @@ const BASE = [
 ];
 (async () => {
   const b = await chromium.launch();
-  async function open(vp){
+  async function open(vp, q){
     const ctx = await b.newContext({ viewport: vp || { width: 1300, height: 900 }, timezoneId: 'Asia/Seoul' });
     await ctx.route(/fonts\.g/, r => r.abort());
     await ctx.route(/teacher-name\.js/, r => r.fulfill({ status: 200, contentType: 'application/javascript', body: 'window.shuegukTeacherName=function(){return Promise.resolve(' + JSON.stringify(WHO) + ')};' }));
@@ -39,7 +39,7 @@ const BASE = [
     const page = await ctx.newPage();
     page.on('pageerror', e => { fail++; console.log('  ✗ 페이지 오류 ' + e.message); });
     await page.addInitScript(() => { sessionStorage.setItem('tt_mode', 'today'); sessionStorage.setItem('tt_book', '정규'); });
-    await page.goto('http://127.0.0.1:' + port + '/timetable.html');
+    await page.goto('http://127.0.0.1:' + port + '/timetable.html' + (q || ''));
     await page.waitForSelector('#ab-req', { timeout: 15000 });
     return { ctx, page };
   }
@@ -97,7 +97,14 @@ const BASE = [
   ({ ctx, page } = await open());
   await page.click('#ab-req');
   await page.waitForFunction(() => document.getElementById('req-list').textContent.includes('불러오지 못했어요'));
-  ok('목록 실패 = 기본 안내 말풍선', (await page.textContent('#req-sk')).includes('적어 주세요'));
+  ok('목록 실패 = 기본 안내 말풍선', (await page.textContent('#req-sk')).includes('슈콩이와 함께 고치고 싶은 것을 적어 주세요'));
+  await ctx.close();
+
+  listFail = false;
+  ({ ctx, page } = await open(null, '?req=1'));
+  await page.waitForSelector('#req-list .req-item', { timeout: 15000 });
+  ok('?req=1 = 슈콩이 요청 창이 바로 열림', await page.$eval('#req-sk', e => e.offsetParent !== null));
+  ok('주소에서 req 지움', !(await page.evaluate(() => location.search)).includes('req'));
   await ctx.close();
 
   await b.close(); srv.close();

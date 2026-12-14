@@ -26,7 +26,7 @@ function serve(){
       wrong_count: 2, wrong_text: '', vow: '', teacher_note: '', score: '90', parent_phone: '12345678', sent_at: null },
     { id: 12, submitted_at: '2026-09-23T02:00:00Z', exam: '26-2-중간-화정고2-문학', school: '화정고', grade: '2학년', name: '김하늘',
       wrong_count: 1, wrong_text: '', vow: '', teacher_note: '좋아요', score: '95', parent_phone: '87654321', sent_at: '2026-10-01T05:30:00Z' }];
-  const patches = [];
+  const patches = [], alims = [];
   let NO_COL = false;   // 048 적용 전 DB 흉내
   const tctx = await br.newContext();
   // 허브 개인 로그인(048 — 담당 선생님 이름 자동 채움)
@@ -49,10 +49,17 @@ function serve(){
       return j(SUBS);
     }
     if (/\/rest\/v1\/teacher_accounts/.test(u)) return j([{ display_name: '김현지', login_id: 'hyunji' }]);
-    if (/\/rest\/v1\/students/.test(u)) return j([{ student_id: '12345678', name: '박보검', code: 'tok-park' }, { student_id: '87654321', name: '김하늘', code: 'tok-kim' }]);
+    if (/\/rest\/v1\/students/.test(u)) return j([{ student_id: '12345678', name: '박보검', school: '화정고', code: 'tok-park', phone_parent1: '01011112222', phone_parent2: '01033334444', phone_student: '01055556666' },
+      { student_id: '87654321', name: '김하늘', school: '화정고', code: 'tok-kim', phone_parent1: '01077778888' },
+      { student_id: '99999999', name: '박보검', school: '능곡고', code: 'tok-other', phone_parent1: '01099990000' }]);
     if (/\/rest\/v1\/exams/.test(u)) return j([{ report_id: 'r1', title: '26-2-중간-화정고2-문학', school: '화정고', grade: '2', review: '', scope: '' }]);
     if (/\/rest\/v1\/exam_questions/.test(u)) return j([]);
-    if (/script\.google/.test(u)) return j({ result: 'success', students: [] });
+    if (/\/rest\/v1\/tt_classes/.test(u)) return j([]);
+    if (/script\.google/.test(u)){
+      const b = m === 'POST' ? JSON.parse(rt.request().postData() || '{}') : {};
+      if (b.action === 'alimSend'){ alims.push(b); return j({ result: 'success', okCount: b.items.length, sent: b.items.map(it => ({ student: it.student, who: it.who, ok: true })) }); }
+      return j({ result: 'success', students: [] });
+    }
     return rt.fulfill({ status: 204, body: '' });
   });
   await tp.goto('http://127.0.0.1:' + port + '/t.html', { waitUntil: 'domcontentloaded' });
@@ -70,6 +77,11 @@ function serve(){
   await tp.waitForTimeout(300);
   ok('한 마디가 비면 보내지 않는다', patches.length === 0 && /한 마디를 먼저/.test(await tp.textContent('#status')));
   await tp.fill('#teacherNote', '문학 지문 정리가 좋았습니다.');
+  await tp.click('#saveNoteBtn');
+  await tp.waitForFunction(() => /· 작성$/.test(document.querySelector('#studentSel option[value="0"]').textContent), null, { timeout: 5000 }).catch(() => {});
+  r = await tp.evaluate(() => document.querySelector('#studentSel option[value="0"]').textContent);
+  ok('한 마디만 저장 — 목록에 "· 작성"', /박보검.*· 작성$/.test(r), r);
+  patches.length = 0;
   await tp.click('#sendBtn');
   await tp.waitForFunction(() => /보냄/.test(document.getElementById('sendState').textContent), null, { timeout: 5000 });
   ok('보내기 — 한 마디와 sent_at 을 함께 PATCH(id·이름 조건)', patches.length === 1 && /id=eq\.11/.test(patches[0].u) && /name=eq\./.test(patches[0].u) &&
@@ -83,6 +95,7 @@ function serve(){
      r.btn === '다시 보내기' && /· 보냄/.test(r.opt) && /리포트를 보냈어요/.test(r.status), JSON.stringify(r));
   await tp.click('#sendState button');
   await tp.waitForFunction(() => /아직 학생에게/.test(document.getElementById('sendState').textContent), null, { timeout: 5000 });
+  ok('보내기 취소 — 한 마디가 남아 있으니 목록은 "· 작성"', /박보검.*· 작성$/.test(await tp.evaluate(() => document.querySelector('#studentSel option[value="0"]').textContent)));
   ok('보내기 취소 — sent_at null 만 PATCH(한 마디는 그대로)', patches.length === 2 && patches[1].b.sent_at === null && !('teacher_note' in patches[1].b), JSON.stringify(patches[1]));
   await tp.selectOption('#studentSel', '1');
   ok('이미 보낸 학생을 고르면 보냄 상태', /학생 페이지에 보냄/.test(await tp.textContent('#sendState')));
@@ -95,6 +108,27 @@ function serve(){
   r = await tp.evaluate(() => document.getElementById('status').textContent);
   ok('048 전 DB — 열 없음 오류면 이름을 빼고 다시 PATCH, 안내 문구', patches.length === 2 && 'teacher_name' in patches[0].b && !('teacher_name' in patches[1].b) && !!patches[1].b.sent_at && /저장되지 않았어요/.test(r), JSON.stringify(patches.map(p => p.b)) + ' ' + r);
   NO_COL = false;
+
+  // ── 학부모님께 리포트 알림톡 (2026-12-12) ──
+  await tp.selectOption('#studentSel', '1');
+  await tp.waitForFunction(() => /학부모님께 리포트 알림톡/.test(document.getElementById('upAlim').textContent), null, { timeout: 5000 }).catch(() => {});
+  r = await tp.evaluate(() => ({ vis: document.getElementById('upAlim').style.display, txt: document.getElementById('upAlim').textContent,
+    who: [...document.querySelectorAll('.uaW')].map(x => x.value + (x.checked ? '+' : '') + (x.disabled ? '#' : '')) }));
+  ok('보낸 학생 — 학부모님 알림톡 상자, 학부모님1 기본 체크 · 번호 없는 분은 잠김', r.vis === '' && JSON.stringify(r.who) === '["학부모1+","학부모2#","학생#"]' && /피드백이 등록되었습니다/.test(r.txt) && /김현지 선생님/.test(r.txt), JSON.stringify(r));
+  await tp.click('#uaGo');
+  await tp.waitForFunction(() => /보냈습니다/.test(document.getElementById('upAlim').textContent), null, { timeout: 5000 }).catch(() => {});
+  const a1 = alims[0] || { items: [] };
+  ok('보내기 — notice_reportup · 학부모님1 번호 · 선생님 이름 제목 · 같은 중복 키', alims.length === 1 && a1.kind === 'notice_reportup' && a1.items.length === 1 && a1.items[0].to === '01077778888' &&
+     /^2학기 중간고사 화정고2 문학 리포트에 김현지 선생님 피드백이 등록되었습니다$/.test(a1.items[0].vars['제목']) && a1.items[0].vars['접근코드'] === 'tok-kim' &&
+     /^N:\d{4}-\d\d-\d\d\|2학기 중간고사 화정고2 문학 리포트에 담당 선생님 피드백이 등록되었습니다$/.test(a1.items[0].date), JSON.stringify(a1));
+  ok('보낸 뒤 결과 줄', /학부모님1께 보냈습니다/.test(await tp.textContent('#upAlim')));
+  await tp.selectOption('#studentSel', '0');
+  await tp.waitForTimeout(200);
+  r = await tp.evaluate(() => ({ vis: document.getElementById('upAlim').style.display, txt: document.getElementById('upAlim').textContent, who: [...document.querySelectorAll('.uaW')].map(x => x.value + (x.checked ? '+' : '')) }));
+  ok('같은 이름 다른 학교 학생과 잇지 않음(화정고 박보검의 학부모님1·2 기본)', r.vis === '' && JSON.stringify(r.who) === '["학부모1+","학부모2+","학생"]' && /2222/.test(r.txt) && !/0000/.test(r.txt), JSON.stringify(r));
+  await tp.click('#sendState button');
+  await tp.waitForFunction(() => /아직 학생에게/.test(document.getElementById('sendState').textContent), null, { timeout: 5000 });
+  ok('보내기 취소한 학생 — 알림톡 상자 숨김', await tp.evaluate(() => document.getElementById('upAlim').style.display === 'none'));
 
   // ── 학생 페이지 s.html — 보내기 전 리포트 숨김 ──
   const sp = await (await br.newContext()).newPage();

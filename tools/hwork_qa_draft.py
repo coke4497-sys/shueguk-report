@@ -7,6 +7,13 @@
   python3 tools/hwork_qa_draft.py put drafts.json
       drafts.json = [{"sub_id", "q", "after_id", "kind": "초안"|"확인 필요", "body", "note"}] → 표 hwork_qa_drafts(리포트 092).
       학생에게는 가지 않는다 — 선생님이 채점·질문 확인 화면(H WORK hwork_result.html)에서 고쳐 [답장 보내기]를 눌러야 간다.
+  python3 tools/hwork_qa_draft.py photos <그림 폴더> [--days 30] > photos.json
+      학생이 올린 서술형 사진 답안(리포트 100 hwork_answer_photos) 중 아직 첨삭 초안이 없는 문항 — 사진을 <그림 폴더>에
+      파일로 내려 두고(Read 로 본다) 문제·예시 답(answer_key)·학생이 적은 글과 함께 낸다. 초안의 after_id 는 -(마지막 사진 id).
+      사진 없이 칸에 직접 적은 답(복습 빈칸·백지 테스트)도 함께 — photos 가 빈 item, after_id = -2000000000, student_text 로 평가
+      — 학생이 사진을 새로 올리면 새 초안. put 으로 같은 표에 올린다(2026-12-09 원장님 "학생이 올린 사진을 클로슈가 첨삭 —
+      확인하고, 순찰 때"). 문항에 mark('count' 맞힌 수 / 'abcf')가 있으면 초안에 "mark"('12/16' 또는 A·B·C·F)를 함께 넣는다
+      — 선생님 화면에 '클로슈 제안'으로 보이고, 선생님이 눌러야 검사 기록(hwork_submissions.marks)이 된다.
   python3 tools/hwork_qa_draft.py list
       아직 쓰지 않은 초안.
 
@@ -110,6 +117,39 @@ def style_examples(n=4):
     return [{'name': r['name'], 'at': kst(r['at']), 'body': r['body']} for r in ex[:n]]
 
 
+LAZY_RE = re.compile(r'^(모르겠|몰라|모름|그냥|글쎄|없음|없다|잘\s*모르|아무거나|ㅇ+|ㄴ+|ㅁ+|ㅋ+|ㅎ+|[?？!.·…\-_~ ]+)')
+
+
+def lazy_text(t):
+    """점만 찍기·'모르겠어요'·한두 글자 같은 성의 없는 글인가(2026-12-11 원장님 — 답장에서 짚고 지적한다)."""
+    t = re.sub(r'\s+', ' ', str(t or '')).strip()
+    if not t:
+        return '빈칸'
+    core = re.sub(r'[\s.·…,?!~\-_ㅋㅎㅠㅜ]', '', t)
+    if len(core) <= 2:
+        return '내용 없음(%s)' % t[:10]
+    if LAZY_RE.match(t) and len(core) <= 12:
+        return '모르겠다는 말만(%s)' % t[:20]
+    if len(set(core)) <= 2:
+        return '같은 글자 반복(%s)' % t[:10]
+    return ''
+
+
+def lazy_of(tries, msgs):
+    out = []
+    for n, tr in enumerate(tries or [], 1):
+        for k, name in (('why_wrong', '틀린 이유'), ('why_right', '정답 이유')):
+            r = lazy_text(tr.get(k))
+            if r:
+                out.append('오답하기 %d번째 %s: %s' % (n, name, r))
+    for m in msgs:
+        if m.get('who') == '학생':
+            r = lazy_text(m.get('body'))
+            if r:
+                out.append('질문 글: %s' % r)
+    return out
+
+
 def feed(days=30):
     since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
     qa = get_all('/hwork_qa?select=id,sub_id,q,who,name,body,mine,at&at=gte.%s&order=id' % U.quote(since))
@@ -148,11 +188,103 @@ def feed(days=30):
             'teacher': s['teacher'], 'homework': s['code'],
             'first_answer': {'mine': det.get('mine'), 'ok': det.get('ok'), 'key': det.get('ans')},
             'retry': {'tries': rv.get('tries') or [], 'cleared_at': rv.get('cleared_at'), 'help': rv.get('help')},
+            'lazy': lazy_of(rv.get('tries'), msgs),   # 성의 없는 오답·질문 — 답장에서 짚고 무엇을 썼어야 했는지 지적
             'thread': [{'who': m['who'], 'name': m['name'], 'at': kst(m['at']), 'body': m['body'], 'mine_then': m.get('mine') or ''}
                        for m in msgs],
             'item': question_of(s, q, cache),
         })
     return {'items': items, 'style_examples': style_examples() if items else []}
+
+
+def photos(folder, days=30):
+    import base64
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    try:
+        ph = get_all('/hwork_answer_photos?select=id,sub_id,q,w,h,created_at&created_at=gte.%s&order=id' % U.quote(since))
+    except Exception as e:  # 100 전
+        raise SystemExit('hwork_answer_photos 표가 없습니다(리포트 마이그레이션 100 적용 전): %s' % e)
+    by = {}
+    for x in ph:
+        by.setdefault((x['sub_id'], str(x['q'])), []).append(x)
+    sids = sorted({k[0] for k in by})
+    subs, done = {}, set()
+    for i in range(0, len(sids), 100):
+        chunk = ','.join(map(str, sids[i:i + 100]))
+        for s in R.rest('GET', '/hwork_submissions?select=id,name,school,grade,teacher,code,ts,detail,checked&id=in.(%s)' % chunk) or []:
+            subs[s['id']] = s
+        for d in R.rest('GET', '/hwork_qa_drafts?select=sub_id,q,after_id&after_id=lt.0&sub_id=in.(%s)' % chunk) or []:
+            done.add((d['sub_id'], str(d['q']), d['after_id']))
+    os.makedirs(folder, exist_ok=True)
+    cache, items = {}, []
+    for (sid, q), L in sorted(by.items(), key=lambda kv: kv[1][-1]['id']):
+        s = subs.get(sid); last = L[-1]
+        if not s or (sid, q, -last['id']) in done:
+            continue
+        chk = ((s.get('checked') or {}).get(q) or {}).get('at')
+        if chk and chk >= kst(last['created_at']):
+            continue   # 선생님이 사진을 이미 보고 [잘 고쳤습니다]
+        files = []
+        for x in L:
+            row = (R.rest('GET', '/hwork_answer_photos?select=data&id=eq.%d' % x['id']) or [{}])[0]
+            m = re.match(r'data:image/(jpeg|png|webp);base64,(.*)$', row.get('data') or '', re.S)
+            if not m:
+                continue
+            f = os.path.join(folder, 'p%d_%s_%d.%s' % (sid, q, x['id'], 'jpg' if m.group(1) == 'jpeg' else m.group(1)))
+            open(f, 'wb').write(base64.b64decode(m.group(2)))
+            files.append(f)
+        det = (s.get('detail') or {}).get(q) or {}
+        items.append({'sub_id': sid, 'q': q, 'after_id': -last['id'], 'photos': files,
+                      'student': {'name': s['name'], 'school': s['school'], 'grade': s['grade']},
+                      'teacher': s['teacher'], 'homework': s['code'], 'submitted': s.get('ts'),
+                      'student_text': '' if det.get('mine') == '(사진 답안)' else det.get('mine') or '',
+                      'item': question_of(s, q, cache),
+                      'mark': (cache[(s['teacher'], s['code'])]['items'].get(q) or {}).get('mark') or '',   # count|abcf|'' (리포트 103)
+                      'of': (cache[(s['teacher'], s['code'])]['items'].get(q) or {}).get('of') or None})
+    items += typed(days, by, cache)
+    return {'items': items}
+
+
+TYPED = -2000000000   # 직접 입력 답 첨삭 초안의 after_id(사진 id 와 겹치지 않는 음수) — H WORK hwork_result.html TYPED 와 같은 값
+
+
+def typed(days, by, cache):
+    """사진 없이 칸에 직접 적은 답(2026-12-10 원장님 "직접 입력한 답도 클로슈가 평가") — 검사 기록(mark)이 있는
+    사진 문항인데 사진이 없고 글을 적은 제출. 사진이 있는 문항은 사진 쪽 item(student_text 포함)이 맡는다."""
+    since = (datetime.now(timezone.utc) + timedelta(hours=9) - timedelta(days=days)).strftime('%Y-%m-%d')
+    subs = get_all('/hwork_submissions?select=id,name,school,grade,teacher,code,ts,detail,checked,marks'
+                   '&ts=gte.%s&order=id' % U.quote(since))
+    want = []
+    for s in subs:
+        for q, d in (s.get('detail') or {}).items():
+            mine = str((d or {}).get('mine') or '').strip()
+            if not mine or mine == '(사진 답안)' or (s['id'], str(q)) in by:
+                continue
+            if ((s.get('marks') or {}).get(str(q)) or {}).get('v'):
+                continue   # 선생님이 이미 검사 기록
+            if ((s.get('checked') or {}).get(str(q)) or {}).get('at'):
+                continue
+            want.append((s, str(q), mine))
+    if not want:
+        return []
+    done = set()
+    sids = sorted({w[0]['id'] for w in want})
+    for i in range(0, len(sids), 100):
+        chunk = ','.join(map(str, sids[i:i + 100]))
+        for d in R.rest('GET', '/hwork_qa_drafts?select=sub_id,q&after_id=eq.%d&sub_id=in.(%s)' % (TYPED, chunk)) or []:
+            done.add((d['sub_id'], str(d['q'])))
+    out = []
+    for s, q, mine in want:
+        if (s['id'], q) in done:
+            continue
+        it = question_of(s, q, cache)
+        meta = (cache[(s['teacher'], s['code'])]['items'].get(q) or {})
+        if not meta.get('mark') or not meta.get('photo'):
+            continue   # 검사 기록이 있는 사진 문항(복습 빈칸·백지 테스트)만
+        out.append({'sub_id': s['id'], 'q': q, 'after_id': TYPED, 'photos': [],
+                    'student': {'name': s['name'], 'school': s['school'], 'grade': s['grade']},
+                    'teacher': s['teacher'], 'homework': s['code'], 'submitted': s.get('ts'),
+                    'student_text': mine, 'item': it, 'mark': meta.get('mark') or '', 'of': meta.get('of') or None})
+    return out
 
 
 def put(path):
@@ -167,8 +299,20 @@ def put(path):
             raise SystemExit('body 가 비었거나 5000자를 넘습니다: %s %s' % (r.get('sub_id'), r.get('q')))
         if '—' in body:
             raise SystemExit('긴 가로줄(—)은 쓰지 않습니다(작업 메모 총평 규칙): %s %s' % (r.get('sub_id'), r.get('q')))
-        out.append({'sub_id': int(r['sub_id']), 'q': str(r['q']), 'after_id': int(r['after_id']), 'kind': kind,
-                    'body': body, 'note': str(r.get('note') or '')[:1000], 'made_by': '클로슈'})
+        # 검사 기록 제안(리포트 103, 사진 첨삭만): 문항 정보 mark 'count' → '맞힌 수/전체'(예 '12/16'), 'abcf' → A|B|C|F
+        mark = str(r.get('mark') or '').strip().upper()
+        if mark and not (re.fullmatch(r'[ABCF]', mark) or re.fullmatch(r'\d{1,3}/\d{1,3}', mark)):
+            raise SystemExit('mark 는 A·B·C·F 또는 "맞힌 수/전체": %r' % mark)
+        if mark and int(r['after_id']) >= 0:
+            raise SystemExit('mark 는 사진 첨삭 초안(after_id 음수)에만: %s %s' % (r.get('sub_id'), r.get('q')))
+        row = {'sub_id': int(r['sub_id']), 'q': str(r['q']), 'after_id': int(r['after_id']), 'kind': kind,   # 사진 첨삭 = 음수
+               'body': body, 'note': str(r.get('note') or '')[:1000], 'made_by': '클로슈'}
+        if mark:
+            row['mark'] = mark
+        out.append(row)
+    if any('mark' in x for x in out):          # 한 번에 넣는 줄은 열쇠가 같아야 한다(PostgREST)
+        for x in out:
+            x.setdefault('mark', '')
     if out:
         R.rest('POST', '/hwork_qa_drafts?on_conflict=sub_id,q,after_id', out,
                prefer='resolution=ignore-duplicates,return=minimal')
@@ -184,12 +328,15 @@ def lst():
 
 if __name__ == '__main__':
     a = sys.argv[1:]
-    if not a or a[0] not in ('feed', 'put', 'list'):
+    if not a or a[0] not in ('feed', 'put', 'list', 'photos'):
         print(__doc__)
         sys.exit(1)
     if a[0] == 'feed':
         days = int(a[a.index('--days') + 1]) if '--days' in a else 30
         print(json.dumps(feed(days), ensure_ascii=False, indent=1))
+    elif a[0] == 'photos':
+        days = int(a[a.index('--days') + 1]) if '--days' in a else 30
+        print(json.dumps(photos(a[1], days), ensure_ascii=False, indent=1))
     elif a[0] == 'put':
         put(a[1])
     else:

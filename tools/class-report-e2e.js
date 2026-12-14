@@ -105,6 +105,8 @@ const STUDENTS = [
     await page.goto('http://127.0.0.1:' + port + '/timetable.html' + (opt.qs || ''));
     // 고1·고2 예외 기간(CR_NS_SPLIT — 2026-10-12~11-03, 내신 시간표로 정규 수업)은 날짜에 묶여 있어 검사에서는 기본으로 끈다(②-2b 가 따로 켠다)
     await page.evaluate(() => { if (typeof CR_NS_SPLIT_FROM !== 'undefined'){ CR_NS_SPLIT_FROM = '2000-01-01'; CR_NS_SPLIT_TO = '2000-01-02'; CR_NS_HW_SPLIT_TO = '2000-01-02'; } });
+    // 기말 과제 끊기(CR_HW_RESET, 2026-12-12)는 날짜에 묶여 있어 기본으로 끈다(⑫ 가 따로 켠다)
+    await page.evaluate(r => { if (typeof CR_HW_RESET !== 'undefined') CR_HW_RESET = r || '2999-12-31'; }, opt.reset || '');
     // 학생 목록 → 세부 화면(2026-11-19)은 ⑦-5 에서 따로 검사 — 나머지는 카드를 한 번에 펼친 옛 화면으로
     if (!opt.list) await page.evaluate(() => { if (typeof CR_STU_LIST !== 'undefined') CR_STU_LIST = false; });
     return { ctx, page, st };
@@ -274,7 +276,7 @@ const STUDENTS = [
     sum: document.querySelector('#cr-scope summary').textContent, hint: document.querySelector('.cr-hint').textContent, body: document.getElementById('cr-scope').textContent,
     req: !!document.getElementById('cr-ns-req'), edit: !!document.getElementById('cr-ns-edit'), unit: !!document.querySelector('.cr-ptab'), lab: document.querySelector('label[for=cr-prog]').textContent,
     per: [...document.querySelectorAll('.cr-per button')].map(x => x.textContent + (x.classList.contains('on') ? '*' : '')) }));
-  ok('내신 진도: "진도 수업"·시험범위 없어 펼침 + 수정 요청함 안내·[직접 입력]·단원 칸 없음·오늘 진도 칸', r.kind === '진도 수업' && r.open && /아직 없어요/.test(r.sum) && /수정 요청/.test(r.body) && r.req && r.edit && !r.unit && /오늘 진도/.test(r.lab), JSON.stringify(r));
+  ok('내신 진도: "진도 수업"·시험범위 없어 펼침 + 수정 요청함 안내·[직접 입력]·단원 칸 없음·오늘 진도 칸', r.kind === '진도 수업' && r.open && /아직 없어요/.test(r.sum) && /슈콩이 요청/.test(r.body) && r.req && r.edit && !r.unit && /오늘 진도/.test(r.lab), JSON.stringify(r));
   const stPill = await page.evaluate(() => (document.querySelector('#cr-scope summary .sc-st') || {}).className);
   ok('수업 기록 창 시험범위 요약 줄에 입력 상태 알약(범위 없음 = "아직 없어요" 회색)', stPill === 'sc-st no', JSON.stringify(stPill));
   ok('진도 수업 과제 검사 안내 문구(학생 목록 위 한 번)', /과제 검사를 하지 않습니다/.test(r.hint) && /반 전체 검사 과제 추가/.test(r.hint), r.hint);
@@ -530,6 +532,19 @@ const STUDENTS = [
     ok('10/28 주 고1 확인 수업: 출처에 진도·확인 수업이 함께', /진도/.test(r.src) && /확인/.test(r.src), r.src);
     ok('10/28 주 고1 확인 수업: 시험범위·진행 상황 칸은 아직 없음(11/4부터)', !r.scope && !r.pshow && !r.ns, JSON.stringify(r));
     ok('10/28 주 고1 과제 조회 = 진도·확인 반 모두', (st.srcGets || []).some(u => /"n001"/.test(u) && /"n002"/.test(u)), JSON.stringify(st.srcGets));
+    await ctx.close();
+    // ⑫ 기말 과제 끊기(2026-12-12 원장님 "더이상 기말고사 과제가 이어지면 안됩니다") — 그 날 이후 수업은 그 전에 받은 과제·지난 점수를 잇지 않는다
+    ({ ctx, page, st } = await ctxOf({ book: '내신', reset: TODAYSTR,
+      rows: [row('n001', '고1 화정B(천재수 공통국어2)', '현지', '박보검'), Object.assign(row('n002', '고1 확인', '연주', '(화정)박보검'), { start_time: '7:30', end_time: '9:00' })],
+      att: [{ class_id: 'n002', student: '(화정)박보검', status: '출석' }], hw: [],
+      prev: [{ class_id: 'n002', ymd: D1, homework: '과제집 w15' }, { class_id: 'n002', ymd: D10, homework: '옛 과제' }],
+      hwPrev: [{ week: PREVWED7, token: 'k-park', class_id: 'n002', missing_items: [], scores: { '과제집 w15 (학습량)': 3 } }] }));
+    await page.evaluate(() => { CR_NS_SPLIT_FROM = '2000-01-01'; CR_NS_SPLIT_TO = '2000-01-02'; CR_NS_HW_SPLIT_TO = '2000-01-02'; });
+    await openCard(page, '고1 확인');
+    await page.waitForTimeout(1500);
+    r = await page.evaluate(() => ({ tn: [...document.querySelectorAll('.cr-tname')].map(x=>x.textContent), tasks: document.querySelectorAll('.cr-tname').length, ns: (CR.src && CR.src.by && Object.keys(CR.src.by).map(k => CR.src.by[k] && CR.src.by[k].tasks.length).join()) || '' }));
+    ok('기말 과제 끊기: 끊은 날 이후 수업에는 지난 과제가 없음', r.tasks === 0, JSON.stringify(r));
+    ok('기말 과제 끊기: 과제 조회도 끊은 날부터', (st.srcGets || []).every(u => u.indexOf('ymd=gte.' + TODAYSTR) >= 0), JSON.stringify(st.srcGets));
     await ctx.close();
     // ②-2d 내신 기간 누적(2026-11-08 원장님 "한주한주의 수행이 아니라 얼마나 완성해가는지가 중요") — 지난 검사 점수를 이어받고 [저장] 때 이 수업 기록으로 저장
     ({ ctx, page, st } = await ctxOf({ book: '내신',

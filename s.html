@@ -64,6 +64,13 @@
   .info-teacher .k{color:var(--ink-soft);}
   .info-teacher .v{color:var(--ink);font-family:var(--serif);font-weight:700;}
   .sched-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .p27{background:#F3EFF8;border-radius:14px;padding:12px 14px 10px;margin:4px 0 14px;}
+  .p27-h{font-family:var(--serif);font-weight:700;font-size:.98rem;color:#4a3f63;margin:0 0 10px;}
+  .p27-h span{font-family:var(--sans,inherit);font-weight:400;font-size:.74rem;background:#fff;color:#5A4A6A;border-radius:999px;padding:2px 9px;margin-left:6px;vertical-align:2px;}
+  .p27 .sched-tb td{border-bottom-color:#E4DCEE;}
+  .p27-ctr{display:block;font-size:.7rem;color:var(--ink-soft);margin-top:2px;}
+  .p27-note{font-size:.72rem;color:var(--ink-soft);margin:8px 0 0;}
+  .sched-grid.p27-old{opacity:.7;}
   .sched-h{font-family:var(--serif);font-weight:700;font-size:.9rem;color:var(--ink);margin:0 0 9px;}
   .sched-tb{width:100%;border-collapse:collapse;font-size:.84rem;}
   .sched-tb th{font-weight:400;font-size:.7rem;color:var(--ink-soft);text-align:left;padding:0 0 7px;border-bottom:1px solid var(--line-soft);}
@@ -174,6 +181,12 @@
   .notice-item .nh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px;}
   .notice-item .ntitle{font-family:var(--serif);font-weight:700;font-size:1.04rem;color:var(--ink);line-height:1.4;}
   .notice-item .ndate{font-size:.76rem;color:var(--ink-soft);white-space:nowrap;}
+  /* H WORK 목록의 날짜(배정일·마감) — 연보라 알약 (2026-12-09 원장님) */
+  .hwd{display:inline-block;background:#EDE4F4;color:#5A4A6A;border-radius:999px;padding:2px 9px;font-size:.76rem;line-height:1.5;white-space:nowrap;font-weight:600}
+  .notice-item.hw-card .ndate.hwd{color:#5A4A6A}
+  /* 주간 과제 DAY 알약 — 아이들 눈에 띄게(2026-12-09 원장님): 도현체·크게·진한 연보라 */
+  .hwd.hwday,.notice-item.hw-card .ndate.hwd.hwday{font-family:'Do Hyeon',var(--sans);font-weight:400;font-size:1.02rem;letter-spacing:.02em;background:#D9CAE7;color:#3F3559;padding:3px 12px;vertical-align:1px;margin-right:6px}
+  .hw-part .pt small .hwd,.hw-card .nbody .hwd{margin-right:4px}
   .notice-item .nbody{font-family:var(--serif);font-size:.93rem;color:var(--ink);line-height:1.85;white-space:pre-wrap;}
   .nchk-btn{display:inline-flex;align-items:center;gap:5px;margin-top:12px;border:none;border-radius:11px;
     background:var(--accent);color:#fff;font-family:var(--sans);font-size:.86rem;font-weight:700;
@@ -678,6 +691,19 @@
   .st-bonus-why{display:block;margin-top:3px;color:#5F4E14;}
   /* 별 획득 내역 (동기부여용 — 내 별이 어디서 왔는지) */
   .st-src{margin:13px 0 0;padding:11px 13px;background:#F4F8F5;border-radius:11px;}
+  /* 주간 과제 별 조각 (2026-12-11, wkly-star.js) */
+  .st-wk{margin:13px 0 0;padding:12px 14px;background:#F7F3FB;border-radius:12px;display:flex;gap:12px;align-items:center;}
+  .st-wk .wk-star{flex:none;width:52px;height:52px;}
+  .st-wk .wk-star svg{width:52px;height:52px;display:block;}
+  .st-wk .wk-b{flex:1;min-width:0;}
+  .st-wk .wk-t{font-size:.78rem;color:#6B5B7B;margin:0;}
+  .st-wk .wk-n{font-family:"Do Hyeon",var(--sans);font-size:1.2rem;color:#4a4266;margin:2px 0 0;}
+  .st-wk .wk-m{font-size:.8rem;color:var(--ink);margin:4px 0 0;line-height:1.55;}
+  .st-wk .wk-m b{color:#5A4A6A;}
+  .st-wk .wk-days{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 0;}
+  .st-wk .wk-days span{font-size:.7rem;padding:2px 7px;border-radius:999px;background:#fff;color:#8a8f8c;}
+  .st-wk .wk-days span.on{background:#EDE4F4;color:#5A4A6A;font-weight:700;}
+  .st-wk.got{background:#FFF8E1;}
   .st-src .t{font-size:.76rem;font-weight:700;color:var(--ink-soft);margin:0 0 7px;}
   .st-src ul{list-style:none;margin:0;padding:0;}
   .st-src li{display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--ink);padding:3.5px 0;}
@@ -1029,6 +1055,7 @@
   .omr-report td.x{ color:#d0473f; font-weight:700; background:#fcebea; }
   .omr-report .legend{ font-size:12px; color:#8a8590; margin-top:8px; text-align:right; }
 </style>
+<script src="wkly-star.js?v=20261211b"></script>
 <script src="me-back.js" data-mode="remember"></script>
 <script src="https://coke4497-sys.github.io/shueguk-hub/assets/snow.js?v=20261204b" async></script>
 </head>
@@ -1596,7 +1623,7 @@ function api(extra){
   function p2(n){ return ('0' + n).slice(-2); }
 
   /* ── 백엔드 규칙 이식 ── */
-  var STAR_RULES = { exam: 2, clinic: 1, voca: 1, hwork: 1, notice: 1, mock: 1, hwcheck: 1, gramma: 1, smock: 1, avail: 1 };   // smock = 학력평가 성적 입력 회차당(057, 2026-10-21) · avail = 시간표 조사 제출 조사당(062, 2026-11-05)
+  var STAR_RULES = { exam: 2, clinic: 1, voca: 1, hwork: 1, notice: 1, mock: 1, hwcheck: 1, gramma: 1, smock: 1, avail: 1, wkly: 1 };   // wkly = 주간 과제 91% 이상 호당(2026-12-11, wkly-star.js) · smock = 학력평가 성적 입력 회차당(057, 2026-10-21) · avail = 시간표 조사 제출 조사당(062, 2026-11-05)
   // H WORK 별 +1 은 2026-11-22 부터 중지(원장님 "H work 별 +1 중지") — 이 날짜(한국 날짜)까지 낸 제출만 별로 센다. 그 뒤 제출은 세지 않는다.
   // 제출 시각(ts)은 091 student_bundle 이 돌려준다 — 없으면(091 전·옛 경로) 옛 제출로 보고 센다. superstar.html·백엔드 HWORK_STAR_UNTIL 과 세 벌.
   var HWORK_STAR_UNTIL = '2026-11-21';
@@ -1868,7 +1895,10 @@ function api(extra){
           var t = tr(r.teacher), c = tr(r.code);
           hwDone.byKey[t + '|' + c] = true;
           hwDone.byCode[c] = true;
+          if (typeof WKS !== 'undefined' && WKS.rvOf(r)) { hwDone.rv = hwDone.rv || {}; hwDone.rv[t + '|' + c] = true; hwDone.rv['|' + c] = true; }
         });
+        /* 주간 과제(wkly shueguk) 별 — 호마다 배정 과제 중 오답하기까지 끝낸 비율 91% 이상 = 별 1개, DAY 조각은 화면 표시 (2026-12-11, wkly-star.js·106) */
+        var wkly = (typeof WKS !== 'undefined') ? WKS.calc(homework, function(t, c){ var rv = hwDone.rv || {}; return !!(rv[t + '|' + c] || (!t && rv['|' + c])); }) : { stars: 0, cur: null, hos: {} };
         homework.forEach(function(h){
           var t = tr(h.teacher), c = tr(h.code);
           h.done = !!(hwDone.byKey[t + '|' + c] || (!t && hwDone.byCode[c]));
@@ -1884,7 +1914,9 @@ function api(extra){
         });
         var submittedSet = {}, sentByExam = {};
         subMatch.forEach(function(r){
-          var m = (r._phone && r._phone === sid) || (r._nm && (r._nm === name || r._nm === base));
+          var nmOk = r._nm && (r._nm === name || r._nm === base);
+          // 형제가 같은 학부모님 번호를 쓰면(siblingShared) 번호만으로는 잇지 않는다 — 형제의 복기가 내 것으로 보이지 않게 (2026-12-11)
+          var m = siblingShared ? nmOk : ((r._phone && r._phone === sid) || nmOk);
           if (m && tr(r.exam)){
             submittedSet[tr(r.exam)] = true;
             // 가장 최근 제출의 보냄 여부(043) — 보내기 전이면 복기를 고칠 수 있다(051). id 순서대로 오므로 뒤에 온 값이 최근
@@ -2105,11 +2137,12 @@ function api(extra){
           total: examCountStars * STAR_RULES.exam + clinicN * STAR_RULES.clinic
                + Object.keys(vocaRounds).length * STAR_RULES.voca + Object.keys(hworkSet).length * STAR_RULES.hwork
                + Object.keys(mockSet).length * STAR_RULES.mock + hwPerfect * STAR_RULES.hwcheck
-               + noticeN * STAR_RULES.notice + grammaN * STAR_RULES.gramma + smockN * STAR_RULES.smock + availN * STAR_RULES.avail + bonus.sum,
+               + noticeN * STAR_RULES.notice + grammaN * STAR_RULES.gramma + smockN * STAR_RULES.smock + availN * STAR_RULES.avail + wkly.stars * STAR_RULES.wkly + bonus.sum,
           breakdown: { exam: examCountStars, clinic: clinicN, voca: Object.keys(vocaRounds).length,
                        hwork: Object.keys(hworkSet).length, mock: Object.keys(mockSet).length,
-                       hwcheck: hwPerfect, notice: noticeN, gramma: grammaN, smock: smockN, avail: availN, bonus: bonus.sum },
-          latestBonus: bonus.latest
+                       hwcheck: hwPerfect, notice: noticeN, gramma: grammaN, smock: smockN, avail: availN, wkly: wkly.stars, bonus: bonus.sum },
+          latestBonus: bonus.latest,
+          wkly: wkly
         };
 
         /* 어휘 설정 — configOpen_·configVal_ ('설정' 탭 미러) */
@@ -2248,6 +2281,41 @@ function api(extra){
   };
 })();
 
+/* 2027 시간표 미리 보기 (2026-12-12 원장님 "슈퍼스타 페이지 학생 시간표에 2027 시간표로" + "신입생도 동일하게")
+ * 허브 「2027 전체 시간표 계획」에서 내 반만(110 plan27_mine). 12/14(월) 개편 전날까지만 보인다 — 그 뒤엔 학생정보 시간표가 2027 반으로 바뀐다. */
+var P27 = { loading: false, FROM: '2026-12-14' };
+function p27Today(){ var d = new Date(Date.now() + 9 * 3600000); return d.toISOString().slice(0, 10); }
+function p27Refresh(){
+  if (p27Today() >= P27.FROM){ STATE.p27 = null; return; }
+  P27.loading = true;
+  rvRpc('plan27_mine').then(function(r){
+    P27.loading = false; STATE.p27 = (r && r.ok) ? (r.plans || {}) : null;
+    if ($('hubView').style.display !== 'none') renderHub();
+  }).catch(function(){ P27.loading = false; STATE.p27 = null; });
+}
+var P27_PART = { '가': '가 수업', '나': '나 수업', '문학': '문학 수업', '독서': '독서 수업', '수업': '정규 수업', '진도': '진도 수업', '확인': '확인 수업' };
+function p27Rows(pl){
+  if (!pl) return [];
+  var cs = pl.classes || [];
+  return [pl.ga, pl.na].filter(Boolean).map(function(id){
+    var c = cs.filter(function(x){ return x.id === id; })[0]; if (!c) return null;
+    return [P27_PART[c.part] || '수업', c.day + ' ' + c.start + (c.end ? '~' + c.end : ''), c.center || ''];
+  }).filter(Boolean);
+}
+function p27Table(title, rows){
+  if (!rows.length) return '';
+  return '<div class="sched"><p class="sched-h">'+esc(title)+'</p>' +
+    '<table class="sched-tb"><tr><th>구분</th><th>시간</th></tr>' +
+    rows.map(function(r){ return '<tr><td>'+esc(r[0])+'</td><td><span class="time">'+esc(r[1])+'</span>' + (r[2] ? '<small class="p27-ctr">'+esc(r[2])+'</small>' : '') + '</td></tr>'; }).join('') +
+    '</table></div>';
+}
+function p27Html(){
+  var p = STATE.p27; if (!p || p27Today() >= P27.FROM) return '';
+  var reg = p27Table('정규 기간 시간표', p27Rows(p['27전체-정규'])), nae = p27Table('내신 기간 시간표', p27Rows(p['27전체-내신']));
+  if (!reg && !nae) return '';
+  return '<div class="p27"><p class="p27-h">2027 시간표 <span>12/14(월)부터</span></p><div class="sched-grid">' + reg + nae + '</div>' +
+    '<p class="p27-note">반이 바뀔 수 있어요. 다른 점이 있으면 선생님께 말씀해 주세요.</p></div>';
+}
 function schedTable(title, rows){
   var trs = rows.filter(function(r){ return r[1] && String(r[1]).trim()!==''; });
   if(!trs.length) return '';
@@ -2276,6 +2344,31 @@ var LEVELS = [
   { lv:11, name:'슈퍼스타',      min:80 }
 ];
 var STAR_PATH = '<path d="M12 2l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.1 6 20.4l1.3-6.7-5-4.7 6.8-.8z"/>';
+/* 주간 과제 별 조각 — 이번 호(가장 최근 정규 n주차)의 DAY 를 끝낼 때마다 1/5(고3 1/6)씩 별이 찬다. 조각은 표시만,
+ * 진짜 별은 그 호 수행률 91% 이상일 때 +1 (wkly-star.js). */
+function wkStarHtml(w){
+  if(!w || !w.cur || !w.cur.n) return '';
+  var o = w.cur, frac = o.star ? 1 : (o.total ? Math.min(1, o.pieces / o.total) : 0);
+  wkStarHtml.n = (wkStarHtml.n || 0) + 1;
+  var gid = 'wkg' + o.ho + '_' + wkStarHtml.n, y = (24 * (1 - frac)).toFixed(2);
+  var svgS = '<svg viewBox="0 0 24 24"><defs><clipPath id="'+gid+'"><rect x="0" y="'+y+'" width="24" height="24"/></clipPath></defs>' +
+    '<g fill="none" stroke="#C9B6DB" stroke-width="1.4" stroke-linejoin="round">'+STAR_PATH+'</g>' +
+    '<g clip-path="url(#'+gid+')" fill="#FFC21F" stroke="#E5A800" stroke-width="1" stroke-linejoin="round">'+STAR_PATH+'</g></svg>';
+  var need = Math.ceil(o.n * WKS.PCT - 1e-9), pct = Math.round(o.pct * 100);
+  var name = (typeof hwWeekName === 'function') ? hwWeekName(HW_REG_FROM - 1 + o.ho) : ('정규 ' + o.ho + '주차');
+  var days = '';
+  for(var i = 0; i < o.total; i++){
+    var dk = 'DAY' + (i + 1 < 10 ? '0' : '') + (i + 1), d = o.days[dk];
+    days += '<span class="'+(d && d.done ? 'on' : '')+'">'+dk+(d && d.done ? ' ✓' : '')+'</span>';
+  }
+  var msg = o.star
+    ? '수행률 <b>'+pct+'%</b>, 91%를 넘겨 <b>별 +1</b>을 받았어요!'
+    : '오답하기까지 끝낸 과제 <b>'+o.k+' / '+o.n+'개</b> (수행률 '+pct+'%) · <b>'+need+'개</b>를 끝내면 별 +1';
+  return '<div class="st-wk'+(o.star ? ' got' : '')+'"><div class="wk-star">'+svgS+'</div><div class="wk-b">' +
+    '<p class="wk-t">주간 과제 · '+esc(name)+'</p>' +
+    '<p class="wk-n">'+(o.star ? '별 완성!' : '별 조각 '+o.pieces+' / '+o.total)+'</p>' +
+    '<p class="wk-m">'+msg+'</p><div class="wk-days">'+days+'</div></div></div>';
+}
 function starSvg(on){
   return on
     ? '<svg class="on" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round">'+STAR_PATH+'</svg>'
@@ -2307,6 +2400,8 @@ function renderStars(){
     html += '<p class="st-msg">다음 레벨 <b>'+esc(next.name)+'</b>까지 별 <b>'+remain+'개</b> 남았어요.</p>';
   }
 
+  html += wkStarHtml(st.wkly);
+
   // 별 획득 내역 — 내 별이 어디서 왔는지 (0개인 항목은 숨김, 아이콘은 티쳐스 허브와 동일한 라인 아이콘)
   var bd = st.breakdown;
   if(bd){
@@ -2316,6 +2411,7 @@ function renderStars(){
       mock:  '<path d="M9 3h6a1 1 0 0 1 1 1v1a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M16 5h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/><path d="M9 14l2 2 4-4"/>',
       clinic:'<path d="M22 12h-4l-3 8L9 4l-3 8H2"/>',
       hwork: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>',
+      wkly:  '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18"/><path d="M12 12.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z"/>',
       notice:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
       hwcheck:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
       gramma:'<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>',
@@ -2333,6 +2429,7 @@ function renderStars(){
       ['mock',   '실전 모의고사 응시', bd.mock,   '회', bd.mock],
       ['clinic', '클리닉 신청',        bd.clinic, '회', bd.clinic],
       ['hwork',  'H-work 과제 (11/21까지)', bd.hwork,  '개', bd.hwork],   // 2026-11-22 부터 H WORK 별 +1 중지 — 그전 제출만
+      ['wkly',   '주간 과제 91% 달성', bd.wkly || 0, '주', bd.wkly || 0],
       ['hwcheck','과제 검사 만점',     bd.hwcheck,'회', bd.hwcheck],
       ['notice', '공지 확인',          bd.notice, '건', bd.notice],
       ['gramma', '문법 세트 클리어', bd.gramma || 0, '세트', bd.gramma || 0],
@@ -2413,8 +2510,15 @@ function renderHub(){
     : [['정규 수업', hasA ? info.classA : info.classB]];
   var reg = schedTable('정규 기간 시간표', regRows);
   var nae = schedTable('내신 기간 시간표', [['진도 수업', info.progress], ['확인 수업', info.checkup]]);
-  if(teacherRow || reg || nae){
-    $('infoCard').innerHTML = teacherRow + ((reg||nae) ? '<div class="sched-grid">'+reg+nae+'</div>' : '');
+  // 2027 시간표(12/14 개편 계획) — 개편 전날까지는 위에 2027 시간표, 아래에 지금 시간표(12/13까지)를 함께 (110 plan27_mine)
+  if(STATE.p27 === undefined && !P27.loading) p27Refresh();
+  var p27 = p27Html();
+  if(p27 && (reg||nae)){
+    reg = reg.replace('정규 기간 시간표', '지금 정규 시간표 · 12/13까지');
+    nae = nae.replace('내신 기간 시간표', '지금 내신 시간표 · 12/13까지');
+  }
+  if(teacherRow || reg || nae || p27){
+    $('infoCard').innerHTML = teacherRow + p27 + ((reg||nae) ? '<div class="sched-grid'+(p27?' p27-old':'')+'">'+reg+nae+'</div>' : '');
     $('infoCard').style.display='block'; $('infoSecH').style.display='block';
   }
 
@@ -3497,7 +3601,7 @@ function hwRtHtml(){
   return '<div class="hwqa"><div class="hwqa-h">개인 리테스트 · 선생님이 낸 다시 풀기</div>' + L.map(function(x){
     var href = base + '?rt=' + encodeURIComponent(x.id) + (who.key ? '&k=' + encodeURIComponent(who.key) : '&st=' + encodeURIComponent(who.student));
     var tag = x.submitted_at ? '<span class="hwqa-n">'+esc(x.got)+' / '+esc(x.total)+' · 결과 보기</span>' : '<span class="hwqa-new">리테스트 풀기 · '+esc(x.n)+'문항</span>';
-    return '<a class="hwqa-row" href="'+esc(href)+'" target="_blank" rel="noopener"><span class="hwqa-t">'+esc(x.code||'')+
+    return '<a class="hwqa-row" href="'+esc(href)+'" target="_blank" rel="noopener"><span class="hwqa-t">'+esc(hwNiceName(x.code||''))+
            '<small>'+esc(x.teacher||'')+' · '+esc(String(x.created_at||'').slice(5))+'</small></span>'+tag+'</a>';
   }).join('') + '</div>';
 }
@@ -3513,7 +3617,7 @@ function hwQaHtml(){
     var tags = (x.unread ? '<span class="hwqa-new">질문에 답장이 왔습니다</span>' : '') +
                (x.done ? '' : '<span class="hwqa-n">남은 오답이 있습니다</span>') +
                (!x.unread && x.done ? '<span class="hwqa-n">지난 질문 보기</span>' : '');
-    return '<a class="hwqa-row" href="'+esc(href)+'" target="_blank" rel="noopener"><span class="hwqa-t">'+esc(x.code||'')+
+    return '<a class="hwqa-row" href="'+esc(href)+'" target="_blank" rel="noopener"><span class="hwqa-t">'+esc(hwNiceName(x.code||''))+
            '<small>'+esc(x.teacher||'')+' · '+esc(String(x.ts||'').slice(5))+'</small></span><span class="hwqa-tags">'+tags+'</span></a>';
   }).join('') + '</div>';
 }
@@ -3600,8 +3704,10 @@ function hwKwOf(code){
   for(var i=0;i<HW_KW.length;i++) if(HW_KW[i].re.test(t)) return HW_KW[i];
   return null;
 }
+/* 화면 이름: 'wkly shueguk 고1 1호' → '주간 과제 고1 1호' (2026-12-09 원장님 — 저장된 과제 이름은 그대로, 학생 목록에서만) */
+function hwNiceName(t){ return String(t==null?'':t).replace(/wkly shueguk /gi, '주간 과제 '); }
 function hwKwTitle(text, code){
-  var w = hwKwOf(code), h = esc(text);
+  var w = hwKwOf(code), h = esc(hwNiceName(text));
   if(!w) return h;
   var re = new RegExp(w.re.source);
   return '<span class="hwk k'+w.c+'">'+esc(w.k)+'</span>' + h.replace(re, function(m){ return '<mark class="hwm k'+w.c+'">'+m+'</mark>'; });
@@ -3620,6 +3726,11 @@ function hwWeekOf(s, code){
   return n >= 1 ? n : 0;
 }
 function hwWeekName(n){ return !n ? '' : n >= HW_REG_FROM ? '정규 '+(n-HW_REG_FROM+1)+'주차' : n+'주차'; }
+/* 주간 과제(wkly) 는 연보라 알약에 배정한 날짜 대신 DAY 번호 (2026-12-09 원장님 "연보라 알약은 배정한 날짜가 아니라 DAY01") */
+function hwDayOf(code){ var m = String(code||'').match(/^wkly shueguk .*? · (DAY\s*\d+)/i); return m ? m[1].replace(/\s+/, '').toUpperCase() : ''; }
+/* 단원 = 과제 이름의 마지막 ' · ' 앞 — 주간 과제는 'DAYnn' 까지(뒤 단원 이름에 ' · '가 또 있어도 한 DAY 로) */
+function hwUnitSplit(code){ var c = String(code||''), m = c.match(/^(wkly shueguk .*? · DAY\s*\d+) · (.+)$/i);
+  if(m) return [m[1], m[2]]; var i = c.lastIndexOf(' · '); return i > 0 ? [c.slice(0, i), c.slice(i + 3)] : ['', c]; }
 function hwWeekPill(n){ return n ? '<span class="hwwk">'+hwWeekName(n)+'</span>' : ''; }
 function hwDateNum(s){
   var m = String(s||'').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})(?:\D+(\d{1,2}):(\d{2}))?/);
@@ -3654,7 +3765,7 @@ function renderHomework(keepScroll){
     var todo = hwOldFirst(hs.filter(function(h){ return !h.done; }));
     var ordered = todo.concat(hwOldFirst(hs.filter(function(h){ return h.done; })));
     /* 같은 단원으로 나뉜 과제(제목의 마지막 ' · ' 앞이 같고 강사가 같음, 2개 이상)는 단원 카드 하나로 묶는다 (2026-11-21 원장님) */
-    var gkOf = function(h){ var c = String(h.code||''), i = c.lastIndexOf(' · '); return i > 0 ? (h.teacher||'') + '\t' + c.slice(0, i) : ''; };
+    var gkOf = function(h){ var u = hwUnitSplit(h.code)[0]; return u ? (h.teacher||'') + '\t' + u : ''; };
     var gcnt = {}; ordered.forEach(function(h){ var k = gkOf(h); if(k) gcnt[k] = (gcnt[k]||0) + 1; });
     var grp = {}, seq = [];
     ordered.forEach(function(h){
@@ -3666,12 +3777,13 @@ function renderHomework(keepScroll){
     seq = seq.filter(function(x){ return x.h ? !x.h.done : grp[x.g].some(function(h){ return !h.done; }); })
       .concat(seq.filter(function(x){ return x.h ? x.h.done : grp[x.g].every(function(h){ return h.done; }); }));
     var partHtml = function(h){
-      var c = String(h.code||''), i = c.lastIndexOf(' · '), name = i > 0 ? c.slice(i + 3) : c;
+      var name = hwUnitSplit(h.code)[1];
       var href = hwGoHref(base, h, hwNextOf(todo, h));
-      var sub = []; if(h.due) sub.push('마감 '+hwFmtDue(h.due)); if(h.memo) sub.push(h.memo);
+      var sub = []; if(h.memo) sub.push(esc(h.memo));
+      if(h.due) sub.unshift('<span class="hwd">마감 '+esc(hwFmtDue(h.due))+'</span>');
       /* 줄 전체가 링크 — 누르면 바로 풀러 가기·오답하기 (2026-11-22 원장님 "풀러가기 버튼이 불편해요") */
       return '<a class="hw-part'+(h.done?' done':'')+'" href="'+esc(h.done ? hwDoneHref(href) : href)+'" target="_blank" rel="noopener">' +
-        '<span class="pt">'+hwWeekPill(hwWeekOf(h.date, h.code))+esc(name)+(sub.length?'<small>'+esc(sub.join(' · '))+'</small>':'')+'</span>' +
+        '<span class="pt">'+hwWeekPill(hwWeekOf(h.date, h.code))+esc(hwNiceName(name))+(sub.length?'<small>'+sub.join(' ')+'</small>':'')+'</span>' +
         '<span class="ps">'+(h.done?'제출 완료':'아직 안 냄')+'</span>' +
         (h.done ? hwRedoHtml(hwDoneHref(href)) : '') +
         '<span class="hw-go'+(h.done?' hw-re':'')+'">'+(h.done?'오답하기':'풀러 가기')+' '+svg(ICON.arrow)+'</span></a>';
@@ -3679,21 +3791,22 @@ function renderHomework(keepScroll){
     var groupHtml = function(k){
       var hs2 = grp[k].slice().sort(function(a, b){ return String(a.code||'').localeCompare(String(b.code||''), 'ko', { numeric:true }); }), left = hs2.filter(function(h){ return !h.done; }).length;
       var unit = k.split('\t')[1], t = hs2[0].teacher;
+      var gday = hwDayOf(unit + ' · '), gname = gday ? unit.replace(/ · DAY\s*\d+$/i, '') : unit;
       var gw = 0; hs2.forEach(function(h){ var n = hwWeekOf(h.date, h.code); if(n && (!gw || n < gw)) gw = n; });
       var open = HW_GOPEN[k] ? ' open' : '';
       return '<div class="notice-item hw-grp'+open+'" data-hwg="'+esc(k)+'">' +
         '<span class="ntag">'+(left?'배정 과제 · 단원':'제출 완료 · 단원')+'</span>' +
-        '<button type="button" class="hw-gh" onclick="hwGroupToggle(this)"><span class="ntitle">'+hwWeekPill(gw)+hwKwTitle((t?t+' · ':'')+unit, unit)+'</span>' +
+        '<button type="button" class="hw-gh" onclick="hwGroupToggle(this)"><span class="ntitle">'+hwWeekPill(gw)+(gday ? '<span class="hwd hwday">'+esc(gday)+'</span> ' : '')+hwKwTitle(gname, unit)+'</span>' +
         '<span class="hw-gcnt">문제지 '+hs2.length+'개 · '+(left?'<b>남은 '+left+'개</b>':'모두 제출')+'</span>' +
         '<svg class="hw-gar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>' +
         '<div class="hw-parts">'+hs2.map(partHtml).join('')+'</div></div>';
     };
     list.innerHTML = seq.map(function(x){ return x.g ? groupHtml(x.g) : itemHtml(x.h); }).join('');
     function itemHtml(h){
-      var title = (h.teacher ? (h.teacher+' · ') : '') + (h.code||'과제');
+      var title = h.code||'과제';   // 선생님 이름은 빼고 과제 이름만(2026-12-09 원장님 "과제 리스트에서 이수경 불필요")
       var meta = [];
-      if(h.due)  meta.push('마감 '+hwFmtDue(h.due));
-      if(h.memo) meta.push(h.memo);
+      if(h.due)  meta.push('<span class="hwd">마감 '+esc(hwFmtDue(h.due))+'</span>');
+      if(h.memo) meta.push(esc(h.memo));
       var href = hwGoHref(base, h, hwNextOf(todo, h));
       /* 카드 전체가 링크 — 어디를 눌러도 바로 풀러 가기·오답하기 (2026-11-22 원장님 "풀러가기 버튼이 불편해요") */
       var action = h.done
@@ -3704,8 +3817,8 @@ function renderHomework(keepScroll){
       return '<a class="notice-item hw-card'+(h.done?' done':'')+'" href="'+esc(h.done ? hwDoneHref(href) : href)+'" target="_blank" rel="noopener">' +
         '<span class="ntag">'+(h.done?'제출 완료':'배정 과제')+'</span>' +
         '<div class="nh"><span class="ntitle">'+hwWeekPill(hwWeekOf(h.date, h.code))+hwKwTitle(title, h.code)+'</span>' +
-        (h.date ? '<span class="ndate">'+esc(h.date)+'</span>' : '') + '</div>' +
-        (meta.length ? '<div class="nbody">'+esc(meta.join(' · '))+'</div>' : '') +
+        (hwDayOf(h.code) ? '<span class="ndate hwd hwday">'+esc(hwDayOf(h.code))+'</span>' : h.date ? '<span class="ndate hwd">'+esc(h.date)+'</span>' : '') + '</div>' +
+        (meta.length ? '<div class="nbody">'+meta.join(' ')+'</div>' : '') +
         '<div class="hw-act">'+action+'</div>' +
         '</a>';
     }

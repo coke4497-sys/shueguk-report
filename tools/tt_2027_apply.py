@@ -17,6 +17,10 @@
     못 찾으면 '이름(입학예정)'(이미 괄호가 있으면 그대로 — 학생과 잇지 않는 등록 전 표기).
  5. 이어진 학생의 학생정보 정규가/나(class_a/b)·내신진도/확인(naeshin_a/b)을 새 반 '요일+시작'으로.
  6. 시트 사본 '정규시간표'·'내신시간표' 탭을 새 반으로 통째로 바꾼다(백엔드 timetableSaveAll).
+ 7. 계획 화면에서 기록한 1회 이동(안 메타 once — 2026-12-12 원장님 "2027 시간표에도 주차별 1회이동")을
+    새 반 번호로 바꿔 tt_log '1회'로 옮긴다(12/14 뒤 날짜만, 슈국 스케쥴 1회 이동과 같은 줄).
+ 8. 계획 화면에서 기록한 결석·지각(안 메타 att — 2026-12-12 원장님 "2027 시간표에 주차별 결석 반영")을
+    새 반 번호로 바꿔 출석 기록(attendance)으로 옮긴다(12/14 뒤 날짜만, 같은 날·반·학생은 덮어씀).
 """
 import datetime, json, os, re, sys, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -102,12 +106,14 @@ def build():
         if m:
             b = '정규' if c['class_id'][0] == 'r' else '내신'
             nmax[b] = max(nmax[b], int(m.group(1)))
-    new, slots, unreg, warn = [], {}, [], []
+    new, slots, unreg, warn, once, att = [], {}, [], [], [], []
     noclass = []
     for book, plan in PLANS.items():
         cfg = rest('GET', '/tt_plan_config?plan=eq.%s&select=classes,cap' % q(plan))[0]
         dcap = cfg.get('cap') or None
         cls = [c for c in cfg['classes'] if c.get('id') != '__meta']
+        meta = next((c for c in cfg['classes'] if c.get('id') == '__meta'), {}) or {}
+        tokmap = {}
         sts = [s for s in rest('GET', '/tt_plan_students?plan=eq.%s&select=student,school,ga,na,excluded&limit=3000' % q(plan)) if not s.get('excluded')]
         if book == '내신':
             noclass = sorted(s['student'] for s in sts if not s.get('ga') and not s.get('na'))
@@ -142,6 +148,26 @@ def build():
                     unreg.append((book, s['student'], n['name']))
                 if tok not in n['_roster']:
                     n['_roster'].append(tok)
+                tokmap.setdefault(s['student'], tok)
+        for o in meta.get('once') or []:
+            nf, nt = nb.get(o.get('from')), nb.get(o.get('to'))
+            if (o.get('ymd') or '') < DAY:
+                continue
+            if not nf or not nt or o.get('s') not in tokmap:
+                warn.append('%s 1회 이동 %s %s: 반이나 학생을 찾지 못해 옮기지 않음' % (book, o.get('s'), o.get('ymd')))
+                continue
+            once.append({'book': book, 'student': tokmap[o['s']], 'from_class_id': nf['class_id'], 'from_class': nf['name'],
+                         'to_class_id': nt['class_id'], 'to_class': nt['name'], 'reason': o.get('reason') or '계획에서 기록한 1회 이동',
+                         'apply_date': o['ymd'], 'by': o.get('by') or ''})
+        for a in meta.get('att') or []:
+            if (a.get('ymd') or '') < DAY:
+                continue
+            nc = nb.get(a.get('cid'))
+            if not nc or a.get('s') not in tokmap or a.get('st') not in ('결석', '지각'):
+                warn.append('%s %s %s %s: 반이나 학생을 찾지 못해 옮기지 않음' % (book, a.get('st'), a.get('s'), a.get('ymd')))
+                continue
+            att.append({'date': a['ymd'], 'book': book, 'class_id': nc['class_id'], 'student': tokmap[a['s']],
+                        'status': a['st'], 'memo': a.get('memo') or '', 'author': a.get('by') or AUTHOR, '_cls': nc['name']})
     for n in new:
         n['roster'] = ' '.join(n['_roster'])
     # 미리 알려 주는 확인 세 가지 (2026-12-05 원장님 — 닫은 #767 move_2027.py 에서 옮김)
@@ -157,7 +183,7 @@ def build():
     logs = all_rows('/tt_log?apply_date=gte.%s&kind=in.(%s)&select=id,kind,student,apply_date,to_class,from_class&order=apply_date'
                     % (DAY, ','.join(q(k) for k in ('1회', '주간추가', '주간빼기', '주간반추가', '주간반이동', '주간반보강', '주간반휴강'))))
     chk = {'gone': gone, 'noclass': noclass, 'week': wk, 'logs': logs}
-    return olds, new, slots, unreg, warn, stu, chk
+    return olds, new, slots, unreg, warn, stu, chk, once, att
 
 
 def checks(chk):
@@ -187,6 +213,18 @@ def summary(olds, new, slots, unreg, warn):
         print('확인:', w)
 
 
+def summary_once(once):
+    print('옮길 1회 이동 %d건' % len(once))
+    for o in once:
+        print('  %s %s %s → %s · %s' % (o['apply_date'], o['student'], o['from_class'], o['to_class'], o['reason']))
+
+
+def summary_att(att):
+    print('옮길 결석·지각 %d건' % len(att))
+    for a in att:
+        print('  %s %s %s · %s %s' % (a['date'], a['student'], a['_cls'], a['status'], a['memo']))
+
+
 def post(body):
     req = urllib.request.Request(EXEC, data=json.dumps(body, ensure_ascii=False).encode(),
                                  headers={'Content-Type': 'text/plain;charset=utf-8'}, method='POST')
@@ -205,7 +243,7 @@ def log(kind, book, frm='', to='', fcls='', tcls='', reason='', apply=None):
     rest('POST', '/tt_log', row, prefer='return=minimal')
 
 
-def apply(olds, new, slots, bdir):
+def apply(olds, new, slots, bdir, once=(), att=()):
     stamp = kst().strftime('%Y%m%d-%H%M%S')
     os.makedirs(bdir, exist_ok=True)
     with open(os.path.join(bdir, 'tt_classes_%s.json' % stamp), 'w', encoding='utf-8') as f:
@@ -233,6 +271,16 @@ def apply(olds, new, slots, bdir):
         body = {k: v for k, v in sl.items() if k != 'name'}
         rest('PATCH', '/students?id=eq.%s' % sid, body, prefer='return=minimal')
     print('학생정보 시간 칸', len(slots))
+    for o in once:
+        row = {'at': kst().isoformat(), 'kind': '1회', 'book': o['book'], 'student': o['student'],
+               'from_class_id': o['from_class_id'], 'from_class': o['from_class'], 'to_class_id': o['to_class_id'],
+               'to_class': o['to_class'], 'reason': o['reason'], 'apply_date': o['apply_date'], 'author': o['by'] or AUTHOR}
+        rest('POST', '/tt_log', row, prefer='return=minimal')
+    print('1회 이동', len(once))
+    for a in att:
+        row = {k: v for k, v in a.items() if not k.startswith('_')}
+        rest('POST', '/attendance?on_conflict=date,book,class_id,student_plain', row, prefer='resolution=merge-duplicates,return=minimal')
+    print('결석·지각', len(att))
     for b in ('정규', '내신'):
         rows = [[n['class_id'], n['day'], n['start_time'], n['end_time'], n['location'], n['teacher'], n['name'], n['roster']]
                 for n in new if n['book'] == b]
@@ -247,17 +295,19 @@ def main():
     a = sys.argv[1:]
     if len(a) < 2 or a[0] not in ('plan', 'apply'):
         raise SystemExit(__doc__)
-    olds, new, slots, unreg, warn, _, chk = build()
+    olds, new, slots, unreg, warn, _, chk, once, att = build()
     summary(olds, new, slots, unreg, warn)
+    summary_once(once)
+    summary_att(att)
     checks(chk)
     if a[0] == 'plan':
         os.makedirs(a[1], exist_ok=True)
         with open(os.path.join(a[1], 'tt_2027_plan.json'), 'w', encoding='utf-8') as f:
-            json.dump({'new': new, 'slots': slots, 'unreg': unreg}, f, ensure_ascii=False, indent=1)
+            json.dump({'new': new, 'slots': slots, 'unreg': unreg, 'once': once, 'att': att}, f, ensure_ascii=False, indent=1)
         return
     if kst().strftime('%Y-%m-%d') < DAY and '--force' not in a:
         raise SystemExit('%s 전이라 바꾸지 않았습니다(--force 로만).' % DAY)
-    apply(olds, new, slots, a[1])
+    apply(olds, new, slots, a[1], once, att)
 
 
 if __name__ == '__main__':
