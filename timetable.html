@@ -3502,14 +3502,15 @@
 <script>
 var ENDPOINT = "https://script.google.com/macros/s/AKfycbzhCncBwn-JlqXARC3wfrWUCuNHzlNK2df0bdhx-w78Xr8mzYUcIYZOJdRi9N4bHtsb/exec";
 var DAYS = ['월', '화', '수', '목', '금', '토', '일'];
-var TEACHER_ORDER = ['슈', '선주', '승연', '주혜', '현정', '연주', '현지', '지원', '사명', '덕기', '한슬', '은지', '예솔'];   // 사명·한슬 = 2027 시간표부터
+/* 시간표 라인 = 센터(WK_LOC_ORDER) → 이 순서 (2026-12-15 원장님 "시간표 라인 정리" — 본원 슈·선주·현정 / 민트초코 현지·덕기·한슬 /
+ * 화정센터 지원·승연·사명 / 정리정독 은지·예솔 / 도래울 주혜·대규). 연주는 지난 날짜(11/6까지) 화면용 */
+var TEACHER_ORDER = ['슈', '선주', '현정', '현지', '덕기', '한슬', '지원', '승연', '사명', '은지', '예솔', '주혜', '대규', '연주'];
 /* 반이 없어도 늘 보이는 강사 칸 — 시간표 칸은 반이 있는 선생님만 생기므로 새 선생님은 여기에 둔다
  * (2026-11-27 원장님 "정리정독 박예솔 선생님 칸이 필요해요" → '빈 칸을 늘 보이게'). 반이 생기면 그대로 겹치지 않는다.
  * 2026-12-06 원장님 "슈국 스케쥴 본원과 정리정독에 김사명 선생님 라인을 추가" → 같은 날 "사명쌤 정리정독 아니고 민초센터" —
  * 센터마다 한 줄씩 적고, 센터는 저장값으로 쓴다('민초센터'가 아니라 '민트초코'). */
 var EXTRA_COLS = [{ loc: '정리정독', teacher: '예솔' },
-                  { loc: '본원', teacher: '사명', after: '승연' },
-                  { loc: '민트초코', teacher: '사명', after: '현정' }];
+                  { loc: '도래울센터', teacher: '대규' }];   // 2026-12-15 사명T는 화정센터만 → 본원·민초 빈 칸 뺌, 이대규T(도래울) 칸 추가
 
 var pw = 'sh';   // 티쳐스 페이지 비밀번호 제거(접속 간소화, 2026-08-14) — 백엔드 TEACHER_PW 내장
 var classes = [];      // {id, day, start, end, loc, teacher, cls, students[]}
@@ -5490,6 +5491,8 @@ function buildDayGrid(list){
     if (!seen[key] && viewOn(x)){ seen[key] = true; cols.push({ key:key, loc:x.loc, teacher:x.teacher }); }
   });
   cols.sort(function(a,b){
+    var la = extraColRank(a.loc), lb = extraColRank(b.loc);
+    if (la !== lb) return la - lb;                 // 센터 먼저(2026-12-15) — 같은 센터 강사끼리 붙게
     var ia = TEACHER_ORDER.indexOf(a.teacher), ib = TEACHER_ORDER.indexOf(b.teacher);
     return (ia<0?99:ia) - (ib<0?99:ib);
   });
@@ -6065,6 +6068,8 @@ function buildFullGrid(){
     if (!seenB[key] && allTeacherOn(x)){ seenB[key] = true; baseCols.push({ key:key, loc:x.loc, teacher:x.teacher }); }
   });
   baseCols.sort(function(a,b){
+    var la = extraColRank(a.loc), lb = extraColRank(b.loc);
+    if (la !== lb) return la - lb;                 // 센터 먼저(2026-12-15) — 같은 센터 강사끼리 붙게
     var ia = TEACHER_ORDER.indexOf(a.teacher), ib = TEACHER_ORDER.indexOf(b.teacher);
     return (ia<0?99:ia) - (ib<0?99:ib);
   });
@@ -6080,6 +6085,8 @@ function buildFullGrid(){
         if (!seen[key]){ seen[key] = true; cols.push({ key:key, loc:c.loc, teacher:c.teacher }); }
       });
       cols.sort(function(a,b){
+        var la = extraColRank(a.loc), lb = extraColRank(b.loc);
+        if (la !== lb) return la - lb;
         var ia = TEACHER_ORDER.indexOf(a.teacher), ib = TEACHER_ORDER.indexOf(b.teacher);
         return (ia<0?99:ia) - (ib<0?99:ib);
       });
@@ -6524,7 +6531,7 @@ function buildAllZoom(dname){
  * 확대: 그 요일이 센터 섹션으로 펼쳐지고(학생 칩·출석 기록 그대로), 나머지 요일은 옆에 가는 열.
  *       확대된 요일 머리글을 다시 누르면 개요로 복귀. */
 var weekZoomDay = null;   // null = 개요, '금' = 그 요일 확대
-var WK_LOC_ORDER = ['본원', '화정센터', '민트초코', '정리정독', '도래울센터'];   // 도래울센터 = 2027 시간표(2026-12-14)부터
+var WK_LOC_ORDER = ['본원', '민트초코', '화정센터', '정리정독', '도래울센터'];   // 2026-12-15 원장님 순서(민트초코가 화정센터 앞)   // 도래울센터 = 2027 시간표(2026-12-14)부터
 /* 개요 카드·옆 요일 막대의 높이를 수업 길이에 비례시킨다 (2026-09-10 사용자 요청
  * "90분·120분·180분 수업 각각 수업 시간과 시간표 칸 높이가 비례하도록"). 확대·그리드 화면은
  * 원래 30분 눈금이라 비례하고, 개요 카드만 같은 높이였다. 분당 px — 90분 카드가 글자 두 줄(전체)·
