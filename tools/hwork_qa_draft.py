@@ -117,6 +117,39 @@ def style_examples(n=4):
     return [{'name': r['name'], 'at': kst(r['at']), 'body': r['body']} for r in ex[:n]]
 
 
+LAZY_RE = re.compile(r'^(모르겠|몰라|모름|그냥|글쎄|없음|없다|잘\s*모르|아무거나|ㅇ+|ㄴ+|ㅁ+|ㅋ+|ㅎ+|[?？!.·…\-_~ ]+)')
+
+
+def lazy_text(t):
+    """점만 찍기·'모르겠어요'·한두 글자 같은 성의 없는 글인가(2026-12-11 원장님 — 답장에서 짚고 지적한다)."""
+    t = re.sub(r'\s+', ' ', str(t or '')).strip()
+    if not t:
+        return '빈칸'
+    core = re.sub(r'[\s.·…,?!~\-_ㅋㅎㅠㅜ]', '', t)
+    if len(core) <= 2:
+        return '내용 없음(%s)' % t[:10]
+    if LAZY_RE.match(t) and len(core) <= 12:
+        return '모르겠다는 말만(%s)' % t[:20]
+    if len(set(core)) <= 2:
+        return '같은 글자 반복(%s)' % t[:10]
+    return ''
+
+
+def lazy_of(tries, msgs):
+    out = []
+    for n, tr in enumerate(tries or [], 1):
+        for k, name in (('why_wrong', '틀린 이유'), ('why_right', '정답 이유')):
+            r = lazy_text(tr.get(k))
+            if r:
+                out.append('오답하기 %d번째 %s: %s' % (n, name, r))
+    for m in msgs:
+        if m.get('who') == '학생':
+            r = lazy_text(m.get('body'))
+            if r:
+                out.append('질문 글: %s' % r)
+    return out
+
+
 def feed(days=30):
     since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
     qa = get_all('/hwork_qa?select=id,sub_id,q,who,name,body,mine,at&at=gte.%s&order=id' % U.quote(since))
@@ -155,6 +188,7 @@ def feed(days=30):
             'teacher': s['teacher'], 'homework': s['code'],
             'first_answer': {'mine': det.get('mine'), 'ok': det.get('ok'), 'key': det.get('ans')},
             'retry': {'tries': rv.get('tries') or [], 'cleared_at': rv.get('cleared_at'), 'help': rv.get('help')},
+            'lazy': lazy_of(rv.get('tries'), msgs),   # 성의 없는 오답·질문 — 답장에서 짚고 무엇을 썼어야 했는지 지적
             'thread': [{'who': m['who'], 'name': m['name'], 'at': kst(m['at']), 'body': m['body'], 'mine_then': m.get('mine') or ''}
                        for m in msgs],
             'item': question_of(s, q, cache),

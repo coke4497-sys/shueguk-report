@@ -53,7 +53,8 @@ body{font-family:'Noto Sans KR',sans-serif; background:var(--sage-fog); color:va
 .rs-sec{margin-top:10px;} .rs-sec b{font-size:13px; color:#4F5C56;}
 .rs-chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;}
 .rs-chip{border:none; border-radius:999px; padding:5px 11px; font-size:13px; font-family:inherit; cursor:pointer;}
-.rs-chip.ok{background:#DCEDE3; color:#2F5B45;} .rs-chip.ok.sent{background:#C9E3D3;}
+.rs-chip.ok{background:#DCEDE3; color:#2F5B45;} .rs-chip.ok.sent{background:#C9E3D3;} .rs-chip.ok.wrote{background:#EDE4F4; color:#5A4A6A;}
+.rs-legend{color:#8A958F; font-size:12px; margin-top:4px;}
 .rs-chip.no{background:#F7E2DE; color:#8A3F35;} .rs-chip.no.off{background:#EEF1EF; color:#9AA39E; text-decoration:line-through;}
 .rs-who{margin-top:10px; font-size:13px; color:#4F5C56;} .rs-who label{margin-right:10px;}
 .rs-go{margin-top:10px; border:none; border-radius:10px; padding:10px 16px; background:#EDE4F4; color:#5A4A6A; font-weight:700; font-family:inherit; font-size:14px; cursor:pointer;}
@@ -93,6 +94,16 @@ body{font-family:'Noto Sans KR',sans-serif; background:var(--sage-fog); color:va
 .send-state .st.on{background:#DCE8E5; color:#3F6159; font-weight:700;}
 .alim-guide{margin-top:10px; padding:10px 12px; border-radius:10px; background:#F6F2FA; color:#4F4560; font-size:13px; line-height:1.6;}
 .alim-guide a{color:#5A4A6A; font-weight:700;}
+/* 학부모님께 리포트 알림톡 (2026-12-12) */
+.up-alim{margin-top:10px; padding:12px 14px; border-radius:12px; background:#F6F2FA; color:#4F4560; font-size:13px; line-height:1.6;}
+.up-alim .ua-h{font-weight:700; color:#5A4A6A; font-size:14px; margin-bottom:4px;}
+.up-alim .ua-who{display:flex; flex-wrap:wrap; gap:6px 14px; margin:6px 0;}
+.up-alim .ua-who label{display:inline-flex; align-items:center; gap:5px; cursor:pointer;}
+.up-alim .ua-who label.dis{color:#A9A2B4; cursor:default;}
+.up-alim .ua-pv{color:#6F6680; font-size:12px; margin:4px 0 8px;}
+.up-alim .ua-go{border:none; border-radius:10px; padding:10px 16px; font:inherit; font-weight:700; font-size:14px; background:#5A4A6A; color:#fff; cursor:pointer;}
+.up-alim .ua-go:disabled{opacity:.4; cursor:default;}
+.up-alim .ua-res{margin-top:8px; font-weight:700;} .up-alim .ua-res.ok{color:#2F5B45;} .up-alim .ua-res.err{color:#9A4A42;}
 .send-state button{font:inherit; font-size:12px; border:none; background:none; color:#9A5A52; text-decoration:underline; cursor:pointer; padding:0;}
 .note-edit{margin-top:14px;}
 .note-edit label{display:block; font-size:13px; color:var(--ink-mid); margin-bottom:6px; font-weight:500;}
@@ -243,8 +254,9 @@ body{font-family:'Noto Sans KR',sans-serif; background:var(--sage-fog); color:va
         <button class="btn" id="sendBtn" onclick="sendReport(true)" disabled>리포트 보내기</button>
       </div>
       <div class="send-state" id="sendState"></div>
+      <div class="up-alim" id="upAlim" style="display:none"></div>
       <div class="ctl-row" style="margin-top:10px;"><button class="btn" id="editSubBtn" onclick="openSubEdit()" disabled>학생 복기 고치기</button><span class="edit-state" id="editState"></span></div>
-      <div class="alim-guide">리포트를 보낸 뒤에는 <a href="analyses.html" target="_blank" rel="noopener">리포트 수정 및 학생 배정</a> 메뉴의 [알림톡 보내기]에서 <b>‘피드백 확인 안내’</b>를 골라 학생·학부모님께 리포트를 열람하도록 알림톡을 보낼 수 있습니다. 보낼 때 로그인한 선생님 이름이 알림톡에 함께 표시돼요.</div>
+      <div class="alim-guide">리포트를 보내면 바로 아래에 <b>[학부모님께 리포트 알림톡 보내기]</b>가 나타납니다. 여러 학생에게 한꺼번에 보내려면 <a href="analyses.html" target="_blank" rel="noopener">리포트 수정 및 학생 배정</a> 메뉴의 [알림톡 보내기]에서 <b>‘피드백 확인 안내’</b>를 고르세요. 두 곳은 같은 날 같은 분께 두 번 보내지 않아요.</div>
       <p class="hint">여기 적은 내용은 아래 보고서에 실시간 반영됩니다. 학생 개별 페이지에는 <b>한 마디를 적고 ‘리포트 보내기’를 누른 뒤에</b> 리포트가 나타납니다. 보내기 전에는 학생에게 ‘선생님이 리포트를 준비하고 있습니다’로 보여요.</p>
     </div>
     <div class="status" id="status"></div>
@@ -951,6 +963,7 @@ function myLoad(){
     MY.name = login;
     MY.all = stus.filter(function(st){ return myTr(st.name) && !/^(퇴원|n|no|off|x|중단|비재원|졸업)$/i.test(myTr(st.enrolled)); });
     if(STUDENTS_RID) rosterDraw();
+    if(UA.sid) renderUpAlim(UA.sid);
     var mine = cls.filter(function(c){ return myTeacherHit(login, c.teacher); });
     var prog = mine.filter(function(c){ return !/확인/.test(c.name||''); });
     if(prog.length) mine = prog;
@@ -968,7 +981,7 @@ function myLoad(){
     MY.keys = true; MY.ready = true;
     fillReportSel();
     if(STUDENTS_RID) rosterDraw();
-  }).catch(function(){ MY.keys = null; MY.ready = true; fillReportSel(); });
+  }).catch(function(){ MY.keys = null; MY.ready = true; if(!MY.all) MY.allFail = true; fillReportSel(); if(UA.sid) renderUpAlim(UA.sid); });
 }
 function myOk(rp){
   if(!MY.keys || document.getElementById('myAll').checked) return true;
@@ -1101,9 +1114,10 @@ function rosterDraw(){
   var h = '<div class="rs-h">' + (L.mine ? esc(MY.name) + ' 선생님 담당 학생' : '이 학교·학년 재원생') + ' ' + (L.ok.length + L.no.length) + '명' +
     '<small>제출 ' + L.ok.length + ' · 미제출 ' + L.no.length + '</small></div>';
   if(!L.mine) h += '<div style="color:#6F7A74;font-size:13px">내신 진도 반에서 담당 학생을 찾지 못해 이 학교·학년 재원생을 모두 보여 드려요.</div>';
-  h += '<div class="rs-sec"><b>제출한 친구 ' + L.ok.length + '명</b> <span style="color:#8A958F;font-size:12px">누르면 그 학생 리포트가 열려요</span><div class="rs-chips">' +
+  h += '<div class="rs-sec"><b>제출한 친구 ' + L.ok.length + '명</b> <span style="color:#8A958F;font-size:12px">누르면 그 학생 리포트가 열려요</span><div class="rs-legend">✓ 리포트 보냄 · ‘작성’ 한 마디만 써 둠(아직 안 보냄) · 표시 없음 한 마디 빈칸</div><div class="rs-chips">' +
     (L.ok.length ? L.ok.map(function(o){ var i = STUDENTS.indexOf(o.sub);
-      return '<button type="button" class="rs-chip ok' + (o.sub.sentAt ? ' sent' : '') + '" data-rsi="' + i + '" title="' + (o.sub.sentAt ? '리포트 보냄' : '리포트 보내기 전') + '">' + esc(o.st.name) + (o.sub.sentAt ? ' ✓' : '') + '</button>'; }).join('') : '<span style="color:#8A958F">아직 없습니다</span>') + '</div></div>';
+      var wr = noteWritten(o.sub);
+      return '<button type="button" class="rs-chip ok' + (o.sub.sentAt ? ' sent' : (wr ? ' wrote' : '')) + '" data-rsi="' + i + '" title="' + (o.sub.sentAt ? '리포트 보냄' : (wr ? '한 마디 작성 · 아직 안 보냄' : '한 마디 빈칸 · 리포트 보내기 전')) + '">' + esc(o.st.name) + (o.sub.sentAt ? ' ✓' : (wr ? ' · 작성' : '')) + '</button>'; }).join('') : '<span style="color:#8A958F">아직 없습니다</span>') + '</div></div>';
   h += '<div class="rs-sec"><b>제출하지 않은 친구 ' + L.no.length + '명</b>' + (L.no.length ? ' <span style="color:#8A958F;font-size:12px">누르면 알림톡에서 빼요</span>' : '') + '<div class="rs-chips">' +
     (L.no.length ? L.no.map(function(st){ var c = myTr(st.code) || myTr(st.name);
       return '<button type="button" class="rs-chip no' + (RS.off[c] ? ' off' : '') + '" data-rso="' + esc(c) + '">' + esc(st.name) + '</button>'; }).join('') : '<span style="color:#2F5B45">모두 제출했습니다</span>') + '</div></div>';
@@ -1277,7 +1291,7 @@ function fillNoteTemplate(){
 function renderReport(){
   var idx = document.getElementById('studentSel').value;
   var pdfBtn = document.getElementById('pdfBtn');
-  if(idx===''){ document.getElementById('report').classList.remove('show'); pdfBtn.disabled=true; document.getElementById('saveNoteBtn').disabled=true; document.getElementById('sendBtn').disabled=true; document.getElementById('sendState').innerHTML=''; renderEditState(null); return; }
+  if(idx===''){ document.getElementById('report').classList.remove('show'); pdfBtn.disabled=true; document.getElementById('saveNoteBtn').disabled=true; document.getElementById('sendBtn').disabled=true; document.getElementById('sendState').innerHTML=''; renderUpAlim(null); renderEditState(null); return; }
   var s = STUDENTS[parseInt(idx,10)];
 
   var fx=document.getElementById('fnameEx'); if(fx) fx.textContent=reportFileName();
@@ -1362,7 +1376,14 @@ function renderReport(){
 
 }
 
-function studentOptLabel(s){ return esc(s.name)+' ('+esc(s.school)+' '+esc(s.grade)+')'+(s.sentAt ? ' · 보냄' : ''); }
+/* 목록 표시 — 보냄 / 작성(한 마디만 써 두고 아직 안 보냄, 2026-12-12 원장님) / 표시 없음(한 마디 빈칸) */
+function noteWritten(s){ return !!(s && !s.sentAt && String(s.teacherNote||'').trim()); }
+function studentOptLabel(s){ return esc(s.name)+' ('+esc(s.school)+' '+esc(s.grade)+')'+(s.sentAt ? ' · 보냄' : (noteWritten(s) ? ' · 작성' : '')); }
+function refreshStuMarks(s){
+  var i = STUDENTS.indexOf(s), opt = document.querySelector('#studentSel option[value="'+i+'"]');
+  if(opt) opt.innerHTML = studentOptLabel(s);
+  if(STUDENTS_RID) rosterDraw();
+}
 function sentLabel(iso){
   var d = new Date(iso); if(isNaN(d)) return '';
   return (d.getMonth()+1)+'/'+d.getDate()+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
@@ -1465,6 +1486,7 @@ function saveSubEdit(){
 // 리포트 보내기 상태 줄 (2026-10-02, 043)
 function renderSendState(s){
   var box = document.getElementById('sendState'), btn = document.getElementById('sendBtn');
+  renderUpAlim(s);
   if(!s){ box.innerHTML=''; btn.disabled = true; return; }
   btn.disabled = !s.sentKnown;
   btn.textContent = s.sentAt ? '다시 보내기' : '리포트 보내기';
@@ -1472,6 +1494,82 @@ function renderSendState(s){
   box.innerHTML = s.sentAt
     ? '<span class="st on">학생 페이지에 보냄 · '+esc(sentLabel(s.sentAt))+(s.teacherName ? ' · '+esc(s.teacherName)+' 선생님' : '')+'</span><button type="button" onclick="sendReport(false)">보내기 취소</button>'
     : '<span class="st">아직 학생에게 보내지 않았어요</span>';
+}
+/* 학부모님께 리포트 알림톡 (2026-12-12 원장님 "이 내용을 작성한 후 여기서 바로 리포트 알림톡을 학부모님께 보내는 버튼")
+ * [리포트 보내기]를 마친(sentAt) 학생에게만 보인다. 종류·제목·중복 키는 분석지 배정 화면의 '피드백 확인 안내'와 같다
+ * (notice_reportup, 제목 '…리포트에 ○○ 선생님 피드백이 등록되었습니다', 키 'N:오늘|…담당 선생님…') — 그래서 두 화면에서
+ * 같은 날 같은 분께 두 번 가지 않는다. 받는 분 기본 = 학부모님1·2(학생은 골라야). 학생 연락처는 재원 명단(MY.all)에서
+ * 이름·학교가 맞는 한 명만 잇는다(학교가 다르면 잇지 않음, 같은 이름이 둘이면 학생ID(학부모 8자리)로 가림). */
+var UA = { sid: null, whos: ['학부모1','학부모2'], busy: false, res: '', ok: true };
+var UA_WHO = [['학부모1','학부모님1'],['학부모2','학부모님2'],['학생','학생']];
+function uaSch(v){ return myTr(v).replace(/\s+/g,'').replace(/고등학교$/,'고').replace(/중학교$/,'중'); }
+function uaStu(s){
+  if(!s || !MY.all) return null;
+  var nm = myTr(s.name), base = nm.replace(/[A-Za-z]$/,''), sc = uaSch(s.school);
+  var c = MY.all.filter(function(st){ var n = myTr(st.name); return n === nm || n.replace(/[A-Za-z]$/,'') === base; })
+    .filter(function(st){ return sc ? uaSch(st.school) === sc : myTr(st.student_id).replace(/^'/,'') === String(s.parentPhone || '-'); });
+  if(c.length > 1){ var ex = c.filter(function(st){ return myTr(st.name) === nm; }); if(ex.length) c = ex; }
+  if(c.length > 1 && s.parentPhone){ var byId = c.filter(function(st){ return myTr(st.student_id).replace(/^'/,'') === String(s.parentPhone); }); if(byId.length) c = byId; }
+  return c.length === 1 ? c[0] : null;
+}
+function uaTitles(teacher, sub){
+  var rp = rsRep() || {}, base = rsNice(rp.title || (sub && sub.title) || rp.id || '') + ' 리포트에 담당 선생님 피드백이 등록되었습니다';
+  var t = myTr(teacher).replace(/\s*(선생님|쌤|T)$/,'');
+  return { key: base, title: t ? base.replace('담당 선생님', t + ' 선생님') : base };
+}
+function uaTel(v){ v = String(v||'').replace(/\D/g,''); return /^01\d{8,9}$/.test(v) ? v : ''; }
+function renderUpAlim(s){
+  var box = document.getElementById('upAlim'); if(!box) return;
+  if(!s || !s.sentAt){ box.style.display = 'none'; box.innerHTML = ''; return; }
+  if(UA.sid !== s){ UA.sid = s; UA.res = ''; UA.whos = ['학부모1','학부모2']; }
+  box.style.display = '';
+  var h = '<div class="ua-h">학부모님께 리포트 알림톡</div>';
+  if(!MY.all){ box.innerHTML = h + (MY.allFail ? '<div class="ua-res err">학생 연락처를 불러오지 못했어요. 새로고침한 뒤 다시 시도해 주세요.</div>' : '<div>연락처를 불러오는 중…</div>'); return; }
+  var st = uaStu(s);
+  if(!st){ box.innerHTML = h + '<div class="ua-res err">재원 명단에서 이 학생(이름·학교)을 하나로 찾지 못해 보낼 수 없어요. 슈스 링크에서 이름·학교를 확인해 주세요.</div>'; return; }
+  var teacher = document.getElementById('teacherName').value.trim() || s.teacherName || LOGIN_TEACHER || '';
+  var T = uaTitles(teacher, s), n = 0;
+  h += '<div class="ua-who">받는 분 ' + UA_WHO.map(function(w){
+    var tel = uaTel(st[RS_PHONE[w[0]]]), on = tel && UA.whos.indexOf(w[0]) >= 0; if(on) n++;
+    return '<label' + (tel ? '' : ' class="dis"') + '><input type="checkbox" class="uaW" value="' + w[0] + '"' + (on ? ' checked' : '') + (tel ? '' : ' disabled') + '> ' + w[1] +
+      (tel ? ' <small>(' + tel.slice(-4) + ')</small>' : ' <small>(번호 없음)</small>') + '</label>'; }).join('') + '</div>';
+  h += '<div class="ua-pv">‘지필고사 리포트 업데이트 안내’ 알림톡 · ▶ ' + esc(T.title) + (myTr(st.code) ? '' : '<br><b>학생 페이지 링크(접근코드)가 없어 보낼 수 없어요.</b>') + '</div>';
+  h += '<button type="button" class="ua-go" id="uaGo"' + (n && myTr(st.code) && !UA.busy ? '' : ' disabled') + '>' + (UA.busy ? '보내는 중…' : '학부모님께 리포트 알림톡 보내기') + '</button>';
+  if(UA.res) h += '<div class="ua-res ' + (UA.ok ? 'ok' : 'err') + '">' + esc(UA.res) + '</div>';
+  box.innerHTML = h;
+}
+document.getElementById('upAlim').addEventListener('change', function(e){
+  if(!e.target.classList.contains('uaW')) return;
+  UA.whos = Array.prototype.slice.call(document.querySelectorAll('.uaW:checked')).map(function(x){ return x.value; });
+  renderUpAlim(UA.sid);
+});
+document.getElementById('teacherName').addEventListener('input', function(){ if(UA.sid && !UA.busy) renderUpAlim(UA.sid); });
+document.getElementById('upAlim').addEventListener('click', function(e){ if(e.target.id === 'uaGo') upAlimSend(); });
+function upAlimSend(){
+  var s = UA.sid; if(!s || !s.sentAt || UA.busy) return;
+  var st = uaStu(s); if(!st || !myTr(st.code)) return;
+  var teacher = document.getElementById('teacherName').value.trim() || s.teacherName || LOGIN_TEACHER || '';
+  var T = uaTitles(teacher, s), seen = {}, items = [];
+  UA.whos.forEach(function(w){ var tel = uaTel(st[RS_PHONE[w]]); if(!tel || seen[tel]) return; seen[tel] = 1;
+    items.push({ student: myTr(st.name), to: tel, who: w, cls: '공지', date: 'N:' + new Date(Date.now()+9*3600e3).toISOString().slice(0,10) + '|' + T.key,
+      vars: { '학생명': myTr(st.name), '제목': T.title, '접근코드': myTr(st.code) } }); });
+  if(!items.length) return;
+  var whoTxt = items.map(function(it){ return it.who.replace(/학부모(?!님)/,'학부모님'); }).join('·');
+  if(!confirm(s.name + ' 학생의 ' + whoTxt + '께 리포트 알림톡을 보낼까요?\n\n▶ ' + T.title + (teacher ? '\n\n' + teacher + ' 선생님으로 알림톡에 표시됩니다.' : ''))) return;
+  UA.busy = true; UA.res = ''; renderUpAlim(s);
+  fetch(ENDPOINT, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action:'alimSend', pw:'sh', kind:'notice_reportup', by: LOGIN_TEACHER || teacher || '', items: items }) })
+    .then(function(r){ return r.json(); })
+    .then(function(res){
+      if(!res || res.result !== 'success'){ UA.ok = false; UA.res = '보내지 못했습니다: ' + ((res && res.message) || '오류'); return; }
+      var ok = [], dup = [], bad = [];
+      (res.sent || []).forEach(function(x){ var w = String(x.who||'').replace(/학부모(?!님)/,'학부모님'); if(x.dup) dup.push(w); else if(x.ok) ok.push(w); else bad.push(w + ' (' + (x.message||'실패') + ')'); });
+      UA.ok = !bad.length;
+      UA.res = (ok.length ? '✓ ' + ok.join('·') + '께 보냈습니다.' : '') + (dup.length ? ' 오늘 이미 받은 ' + dup.join('·') + '께는 다시 보내지 않았어요.' : '') + (bad.length ? ' 실패: ' + bad.join(', ') : '');
+      if(ok.length && typeof shuegukActivity === 'function') try { shuegukActivity('지필 리포트', '리포트 알림톡', T.title.split(' 리포트에')[0] + ' · ' + s.name, ok.join('·'), true); } catch(e){}
+    })
+    .catch(function(){ UA.ok = false; UA.res = '인터넷 연결을 확인해 주세요. 보냈는지 모르면 알림톡 메뉴의 발송 내역에서 확인해 주세요.'; })
+    .then(function(){ UA.busy = false; renderUpAlim(s); });
 }
 // 리포트 보내기(send=true) / 보내기 취소(false) — 한 마디도 함께 저장한다
 function sendReport(send){
@@ -1499,7 +1597,7 @@ function sendReport(send){
       try { if (window.shuegukActivity) shuegukActivity('지필 리포트', send ? '학생에게 보내기' : '보내기 취소', (document.getElementById('reportSel') && document.getElementById('reportSel').selectedOptions[0] ? document.getElementById('reportSel').selectedOptions[0].textContent + ' · ' : '') + s.name, '', false); } catch (e) {}
       s.sentAt = res.sentAt || ''; if(send){ s.teacherNote = note; s.teacherName = res.teacherName || ''; }
       if(send && res.teacherSaved === false) setStatus('리포트는 보냈지만 담당 선생님 이름은 저장되지 않았어요(데이터베이스 준비 048 전). 학생 페이지에는 이름 없이 보입니다.');
-      var opt = document.querySelector('#studentSel option[value="'+idx+'"]'); if(opt) opt.innerHTML = studentOptLabel(s);
+      refreshStuMarks(s);
       if(!(send && res.teacherSaved === false)) setStatus(send ? '✓ 리포트를 보냈어요. 학생 페이지에 「'+(s.teacherName||'담당')+' 선생님의 한 마디」로 보입니다.' : '✓ 보내기를 취소했어요. 학생 페이지에서 리포트가 숨겨집니다.');
     } else {
       setStatus('실패: ' + (res.message || '알 수 없는 오류'));
@@ -1533,6 +1631,7 @@ function saveTeacherNoteToSheet(){
     btn.disabled = false; btn.textContent = label;
     if(res.result==='success'){
       s.teacherNote = note;   // 로컬 목록도 동기화
+      refreshStuMarks(s);
       setStatus(s.sentAt ? '✓ 저장됐어요. 이미 보낸 리포트라 학생 개별 페이지에도 바로 반영됩니다.'
                          : '✓ 저장됐어요. ‘리포트 보내기’를 눌러야 학생 개별 페이지에 나타납니다.');
     } else {

@@ -163,14 +163,15 @@ const posts = [];
   await page.click('.att-btns .pick-abs');
   await page.waitForSelector('#al-rows');
   ok('괄호 뗀 이름·학부모1만', (await page.textContent('.al-row b')) === '최민하' && (await whoBoxes(0)).join() === '학부모1+');
-  // 3b) [보내지 않기]가 없다 — 보내기만 할 수 있고 바깥을 눌러도 안 닫힌다(2026-10-03 원장님 "보내지 않기는 없애주세요")
+  // 3b) [보내지 않고 닫기]가 있다(2026-12-08 원장님) — 바깥을 눌러 실수로 닫히지는 않는다
   const btnTexts = await page.$$eval('#modal-box .mbtns button', els => els.map(e => e.textContent.trim()));
-  ok('확인 창 버튼은 [알림톡 보내기] 하나', btnTexts.join() === '알림톡 보내기', btnTexts.join());
+  ok('확인 창 버튼은 [보내지 않고 닫기][알림톡 보내기]', btnTexts.join() === '보내지 않고 닫기,알림톡 보내기', btnTexts.join());
   ok('창 머리글에 반드시 보낸다는 안내', (await modalText()).includes('결석 알림톡은 반드시 보냅니다'));
   await page.mouse.click(5, 5);   // 바깥(배경) 누르기
   await page.waitForTimeout(150);
   ok('바깥을 눌러도 창이 안 닫힘', await page.evaluate(() => document.getElementById('modal').classList.contains('on')));
-  await page.evaluate(() => closeModal());   // 검사 진행용
+  await page.click('#modal-box .mbtns button:not(#al-go)');   // 보내지 않고 닫기
+  ok('[보내지 않고 닫기]로 닫힘', !(await page.evaluate(() => document.getElementById('modal').classList.contains('on'))));
   ok('안 보내고 닫으면 POST 없음', posts.filter(p => p.action === 'alimSend').length === n3);
 
   // 4) 연락처 없는 학생
@@ -287,7 +288,7 @@ const posts = [];
   ok('미리보기 — 예고 문구·사유·보충 안내', pv.includes('결석한다는 연락을') && pv.includes('사유: 학교 체험학습') && pv.includes(MKO[0]), pv);
   ok('알린 분 두 가지, 기본값 없음', (await page.$$eval('input[name="al-from"]', e => e.map(x => x.value + (x.checked ? '+' : '')).join('|'))) === FRO.join('|'));
   ok('알린 분을 안 고르면 미리보기에 자리 표시', pv.includes('(학부모님께/학생에게)'), pv);
-  ok('결석 예고 창도 [보내지 않기]·[닫기] 없음', !(await page.$('#modal-box .mbtns button:not(#al-go)')));
+  ok('결석 예고 창도 [보내지 않고 닫기]', ((await page.textContent('#modal-box .mbtns button:not(#al-go)')) || '').trim() === '보내지 않고 닫기');
   await page.click('input[name="al-mk"][value="' + MKO[1] + '"]');
   ok('보충 안내를 바꾸면 미리보기도', (await page.textContent('.al-prev')).includes(MKO[1]));
   await page.fill('#al-rs0', '');

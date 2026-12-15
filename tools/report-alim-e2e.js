@@ -64,10 +64,11 @@ const STUS = [
     }
     return rt.fulfill({ status: 204, body: '' });
   });
+  await pg.addInitScript(() => { if (!sessionStorage.getItem('an_grade')) sessionStorage.setItem('an_grade', '전체'); });
   await pg.goto('http://127.0.0.1:' + port + '/analyses.html', { waitUntil: 'domcontentloaded' });
   await pg.waitForSelector('.a-item', { timeout: 8000 });
-  let r = await pg.evaluate(() => [...document.querySelectorAll('.a-item')].map(x => !!x.querySelector('.a-alim')));
-  ok('배정된 리포트에만 [복기 안내 알림톡]', r.join() === 'true,false', JSON.stringify(r));
+  let r = await pg.evaluate(() => [...document.querySelectorAll('.a-item')].map(x => x.querySelector('.a-title').textContent + ':' + !!x.querySelector('.a-alim')).sort());
+  ok('배정된 리포트에만 [복기 안내 알림톡]', r.join() === '26-2-중간-능곡고2-문학:false,26-2-중간-화정고1-공통국어2:true', JSON.stringify(r));
   await pg.click('.a-alim');
   await pg.waitForSelector('#alSum b', { timeout: 8000 });
   r = await pg.evaluate(() => ({ sum: document.getElementById('alSum').textContent, title: document.getElementById('alTitle').value,
@@ -242,6 +243,31 @@ const STUS = [
   ok('[모든 반 고르기] → [내 반만 고르기] 왕복', await pg.evaluate(() => [...document.querySelectorAll('.al-clsp.on')].map(l => l.querySelector('input').value).join() === 'n001'));
   await pg.keyboard.press('Escape');
   await pg.evaluate(() => localStorage.removeItem('shueguk_teacher_session_v2'));
+  // 학년 버튼·검색·정렬(2026-12-11) — 학년을 고르기 전에는 목록이 없다
+  await pg.evaluate(() => { sessionStorage.setItem('an_grade', 'x-none'); });
+  await pg.reload({ waitUntil: 'domcontentloaded' });
+  await pg.waitForSelector('#gbar .gpill', { timeout: 8000 });
+  await pg.evaluate(() => { sessionStorage.removeItem('an_grade'); GRADE = ''; renderList(); });
+  r = await pg.evaluate(() => ({ g: [...document.querySelectorAll('#gbar .gpill')].map(b => b.textContent), n: document.querySelectorAll('.a-item').length, e: document.getElementById('list').textContent }));
+  ok('학년 버튼(고1·고2·모든 학년) · 고르기 전에는 목록 없음', r.g.join('|') === '고11개|고21개|모든 학년 2개' && r.n === 0 && /학년을 고르면/.test(r.e), JSON.stringify(r));
+  await pg.click('#gbar .gpill[data-g="고2"]');
+  r = await pg.evaluate(() => ({ t: [...document.querySelectorAll('.a-item .a-title')].map(x => x.textContent), on: document.querySelector('#gbar .gpill.on').dataset.g, ss: sessionStorage.getItem('an_grade') }));
+  ok('고2를 누르면 고2 리포트만 + 기억', r.t.join() === '26-2-중간-능곡고2-문학' && r.on === '고2' && r.ss === '고2', JSON.stringify(r));
+  await pg.fill('#aq', '화정');
+  r = await pg.evaluate(() => ({ t: [...document.querySelectorAll('.a-item .a-title')].map(x => x.textContent), mk: !!document.querySelector('.a-item mark'), on: !!document.querySelector('#gbar .gpill.on') }));
+  ok('검색은 학년과 상관없이 그 기간 전체에서 찾고 낱말을 표시', r.t.join() === '26-2-중간-화정고1-공통국어2' && r.mk && !r.on, JSON.stringify(r));
+  await pg.fill('#aq', '');
+  await pg.click('#gbar .gpill[data-g="전체"]');
+  await pg.selectOption('#asort', 'new');
+  r = await pg.evaluate(() => [...document.querySelectorAll('.a-item .a-title')].map(x => x.textContent));
+  ok('정렬 — 최근 등록순', r.join() === '26-2-중간-능곡고2-문학,26-2-중간-화정고1-공통국어2', JSON.stringify(r));
+  await pg.selectOption('#asort', 'school');
+  r = await pg.evaluate(() => [...document.querySelectorAll('.a-item .a-title')].map(x => x.textContent));
+  ok('정렬 — 학교 이름순', r.join() === '26-2-중간-능곡고2-문학,26-2-중간-화정고1-공통국어2', JSON.stringify(r));
+  await pg.selectOption('#asort', 'none');
+  r = await pg.evaluate(() => [...document.querySelectorAll('.a-item .a-title')].map(x => x.textContent));
+  ok('정렬 — 미배정 먼저', r[0] === '26-2-중간-능곡고2-문학', JSON.stringify(r));
+  await pg.selectOption('#asort', 'school');
   ok('페이지 오류 없음', perr === 0);
   console.log((fail ? '실패 ' + fail + ' / ' : '') + '통과 ' + pass + '건');
   await br.close(); srv.close(); process.exit(fail ? 1 : 0);
