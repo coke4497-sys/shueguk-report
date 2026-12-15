@@ -7132,13 +7132,14 @@ function searchStudent(){
     : '<span>검색 결과가 없어요.</span>';
   applySearchHits();
 }
-/* 오늘·전체 시간표 — 명단 그대로. '이 주만' 반은 그 날짜에만 화면에 있으므로 오늘 열리는 것만 넣는다 */
+/* 오늘·전체 시간표 — 명단 그대로. '이 주만' 반은 그 날짜에만 화면에 있으므로 오늘 열리는 것만 넣는다.
+ * 오늘 날짜는 오늘 요일 수업에만 붙인다 — 다른 요일 반(금 5:30)이 '12/16 (수) 5:30'으로 보였다 (2026-12-16) */
 function classSearchHits(q){
   var t = viewYmd(), out = [];
   classes.forEach(function(c){
     if (c.wk && !(mode === 'today' && c.wk === t)) return;
     c.students.forEach(function(nm){
-      if (plainName(nm).indexOf(q) >= 0) out.push({ c: c, nm: nm, ymd: (mode === 'today') ? t : '' });
+      if (plainName(nm).indexOf(q) >= 0) out.push({ c: c, nm: nm, ymd: (mode === 'today' && (c.wk === t || c.day === viewDay())) ? t : '' });
     });
   });
   return sortHits(out);
