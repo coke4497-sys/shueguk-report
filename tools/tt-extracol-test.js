@@ -62,53 +62,35 @@ const CLASSES = [
   ok('전체 확대: 예솔T 열', (await txt(page, '.wk-th')).indexOf('예솔T') >= 0);
   ok('강사 드롭다운에 예솔', await page.evaluate(() => allTeacherList().indexOf('예솔') >= 0));
   await page.close();
-  /* 사명T — 본원·민초센터 두 센터에 빈 칸 (2026-12-06 원장님 "슈국 스케쥴 본원과 정리정독에 김사명 선생님 라인을 추가" → "사명쌤 정리정독 아니고 민초센터") */
-  page = await open('today');
-  await page.waitForSelector('.grid.fitgrid .blk', { timeout: 15000 });
-  const heads = await page.$$eval('.stickhead .thead', e => e.map(x => {
-    const b = x.querySelector('b'); return b ? b.textContent + '|' + x.childNodes[1].textContent : '';
-  }).filter(Boolean));
-  ok('오늘: 사명T 칸 두 개(본원·민초센터)',
-    heads.indexOf('사명|본원') >= 0 && heads.indexOf('사명|민트초코') >= 0
-    && heads.filter(t => t.indexOf('사명|') === 0).length === 2, JSON.stringify(heads));
-  // 빈 칸은 그 센터 줄 옆에 (2026-12-06 원장님 "본원은 본원라인 옆에, 민초는 민초라인 옆에")
-  ok('오늘: 빈 칸이 그 센터 줄 옆에',
-    heads.join(' ') === '슈|본원 사명|본원 덕기|민트초코 사명|민트초코 은지|정리정독 예솔|정리정독', JSON.stringify(heads));
-  ok('강사 드롭다운에 사명', await page.evaluate(() => allTeacherList().indexOf('사명') >= 0));
-  await page.close();
-  page = await open('week');
-  await page.waitForSelector('.wk-mini', { timeout: 15000 });
-  await page.evaluate((d) => { weekZoomDay = d; keepScroll = false; render(); }, OTHER);
-  await page.waitForTimeout(300);
-  const zc = await txt(page, '.wk-ch'), zt = await txt(page, '.wk-th');
-  ok('주차별 확대: 본원·민초센터·정리정독 구역', zc.indexOf('본원') >= 0 && zc.indexOf('민초센터') >= 0 && zc.indexOf('정리정독') >= 0, zc);
-  ok('주차별 확대: 사명T 열 두 개', zt.split('|').filter(t => t === '사명T').length === 2, zt);
-  await page.close();
-  /* 반이 생긴 뒤에도 같은 자리 (2026-12-06 원장님 "김사명 선생님 본원 수업은 승연쌤 옆으로 민초 수업은 현정쌤 옆으로") */
+  /* 시간표 라인 = 센터 → 강사 (2026-12-15 원장님 "시간표 라인 정리") */
   const REAL = [
-    mk('rE', TODAY, '5:30', '7:00', '본원', '슈', '고2 가', ['가']),
-    mk('rF', TODAY, '5:30', '7:00', '본원', '승연', '정리정독 중3', ['나']),
-    mk('rG', TODAY, '5:30', '7:00', '본원', '사명', '중3', ['다']),
-    mk('rH', TODAY, '5:30', '7:00', '민트초코', '현정', '고2 나', ['라']),
-    mk('rI', TODAY, '5:30', '7:00', '민트초코', '사명', '중3', ['마']),
-    mk('rJ', TODAY, '5:30', '7:00', '민트초코', '덕기', '고1 나', ['바']),
-    mk('rK', TODAY, '5:30', '7:00', '정리정독', '은지', '정리정독 중2', ['사']),
+    mk('r1', TODAY, '5:30', '7:00', '도래울센터', '주혜', '고2 도래울', ['가']),
+    mk('r2', TODAY, '5:30', '7:00', '화정센터', '사명', '고1 가', ['나']),
+    mk('r3', TODAY, '5:30', '7:00', '정리정독', '은지', '정리정독 중3', ['다']),
+    mk('r4', TODAY, '5:30', '7:00', '화정센터', '지원', '고1 가', ['라']),
+    mk('r5', TODAY, '5:30', '7:00', '민트초코', '한슬', '고2 가', ['마']),
+    mk('r6', TODAY, '5:30', '7:00', '본원', '현정', '고3 문학(화정A)', ['바']),
+    mk('r7', TODAY, '5:30', '7:00', '화정센터', '승연', '고1 나', ['사']),
+    mk('r8', TODAY, '5:30', '7:00', '민트초코', '현지', '고2 가', ['아']),
+    mk('r9', TODAY, '5:30', '7:00', '본원', '슈', '고3 문학(화수A)', ['자']),
+    mk('r10', TODAY, '5:30', '7:00', '민트초코', '덕기', '고2 나', ['차']),
+    mk('r11', TODAY, '5:30', '7:00', '본원', '선주', '고3 독서(확인)', ['카']),
   ];
+  const WANT = '슈|본원 선주|본원 현정|본원 현지|민트초코 덕기|민트초코 한슬|민트초코 지원|화정센터 승연|화정센터 사명|화정센터 은지|정리정독 예솔|정리정독 주혜|도래울센터 대규|도래울센터';
   page = await open('today', REAL);
   await page.waitForSelector('.grid.fitgrid .blk', { timeout: 15000 });
   const h2 = await page.$$eval('.stickhead .thead', e => e.map(x => {
     const b = x.querySelector('b'); return b ? b.textContent + '|' + x.childNodes[1].textContent : '';
   }).filter(Boolean));
-  ok('오늘: 사명T 본원 칸은 승연T 옆, 민초 칸은 현정T 옆',
-    h2.join(' ') === '슈|본원 승연|본원 사명|본원 현정|민트초코 사명|민트초코 덕기|민트초코 은지|정리정독 예솔|정리정독',
-    JSON.stringify(h2));
+  ok('오늘: 본원 → 민트초코 → 화정센터 → 정리정독 → 도래울 순서', h2.join(' ') === WANT, JSON.stringify(h2));
+  ok('강사 드롭다운에 대규', await page.evaluate(() => allTeacherList().indexOf('대규') >= 0));
   await page.close();
   page = await open('week', REAL);
   await page.waitForSelector('.wk-mini', { timeout: 15000 });
   await page.evaluate((d) => { weekZoomDay = d; keepScroll = false; render(); }, TODAY);
   await page.waitForSelector('.wk-tgrid', { timeout: 5000 });
-  ok('주차별 확대: 센터 안에서도 승연T·현정T 다음',
-    (await txt(page, '.wk-th')) === '슈T|승연T|사명T|현정T|사명T|덕기T|은지T|예솔T', await txt(page, '.wk-th'));
+  ok('주차별 확대: 센터 순서', (await txt(page, '.wk-ch')).replace(/\s/g, '').indexOf('본원|민초센터|화정센터|정리정독|도래울센터') >= 0, await txt(page, '.wk-ch'));
+  ok('주차별 확대: 강사 순서', (await txt(page, '.wk-th')) === '슈T|선주T|현정T|현지T|덕기T|한슬T|지원T|승연T|사명T|은지T|예솔T|주혜T|대규T', await txt(page, '.wk-th'));
   await page.close();
   console.log('통과 ' + pass + ' / 실패 ' + fail);
   await b.close(); srv.close(); process.exit(fail ? 1 : 0);
