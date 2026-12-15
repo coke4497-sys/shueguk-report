@@ -118,8 +118,8 @@ def part_of(name, book, ymd=''):
         return '정규'   # 중3·고3 반 = '정규 수업' 표시
     if book == '내신':
         return '확인' if '확인' in n else '진도'
-    m = re.search(r'(가|나)$', re.sub(r'\(.*\)\s*$', '', n).strip())
-    return m.group(1) if m else ''
+    m = re.search(r'(가|나|문학|독서)$', re.sub(r'\(.*\)\s*$', '', n).strip())
+    return {'문학': '가', '독서': '나'}.get(m.group(1), m.group(1)) if m else ''   # 고3 '문학'=가·'독서'=나 (2026-12-15)
 
 
 NS_HW_NOTE = '내신대비 기간에는 확인 수업에서 과제 검사를 진행합니다. 이번 정규 수업에서는 과제 기록이 없습니다.'
