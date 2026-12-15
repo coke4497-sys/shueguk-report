@@ -314,8 +314,8 @@ function partOf(cls, book){
   var n = tr(cls);
   if (/고3|중3|논술/.test(n)) return '정규';
   if (book === '내신') return /확인/.test(n) ? '확인' : '진도';
-  var m = n.replace(/\(.*\)\s*$/, '').trim().match(/(가|나)$/);
-  return m ? m[1] : '';
+  var m = n.replace(/\(.*\)\s*$/, '').trim().match(/(가|나|문학|독서)$/);
+  return m ? ({ '문학':'가', '독서':'나' }[m[1]] || m[1]) : '';   // 고3 '문학'=가·'독서'=나 (2026-12-15)
 }
 function partLabel(p){ return p ? p + ' 수업' : '수업'; }
 function wIdYmd(id){ var m = /^w(\d{6})/.exec(String(id || '')); return m ? '20' + m[1].slice(0, 2) + '-' + m[1].slice(2, 4) + '-' + m[1].slice(4, 6) : ''; }
