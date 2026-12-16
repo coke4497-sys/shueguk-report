@@ -1912,8 +1912,33 @@
         return byId;
       }, function(){ return {}; });
   }
+  /* 명단 이력(2026-12-16 원장님 "퇴원 친구들의 지난 시간표를 삭제하거나 변경하지 않습니다") — 반 명단(roster)은
+   * 언제나 '지금' 값이라 퇴원·반 이동으로 빠진 학생이 지난 날짜 화면에서도 사라졌다. 빼기·추가·영구 이동 기록으로
+   * 그 날짜의 명단을 되살린다(classesOn·출석 현황). window.__ttRosterLog[시간표][반ID] = [{d, dir, tok, id}]. */
+  window.__ttRosterLog = window.__ttRosterLog || {};
+  function kstYmdOf(ts){
+    var t = Date.parse(ts); if (isNaN(t)) return String(ts || '').slice(0, 10);
+    return new Date(t + 9 * 3600000).toISOString().slice(0, 10);
+  }
+  function fetchRosterLog(book){
+    var from = new Date(Date.now() - 200 * 86400000).toISOString();
+    return sbGet('/tt_log?book=eq.' + q(book) + '&kind=in.(' + ['빼기','추가','영구'].map(function(k){ return encodeURIComponent(k); }).join(',') + ')' +
+                 '&at=gte.' + encodeURIComponent(from) + '&order=id&limit=5000&select=id,at,kind,student,from_class_id,to_class_id')
+      .then(function(rows){
+        var byId = {};
+        var put = function(cid, e){ cid = String(cid || '').trim(); if (!cid) return; (byId[cid] = byId[cid] || []).push(e); };
+        rows.forEach(function(g){
+          var tok = String(g.student || '').trim(); if (!tok) return;
+          var d = kstYmdOf(g.at);
+          if (g.kind === '빼기' || g.kind === '영구') put(g.from_class_id, { d: d, dir: 'out', tok: tok, id: g.id });
+          if (g.kind === '추가' || g.kind === '영구') put(g.to_class_id, { d: d, dir: 'in', tok: tok, id: g.id });
+        });
+        window.__ttRosterLog[book] = byId;
+        return byId;
+      }, function(){ return {}; });
+  }
   function fetchClasses(book){
-    var spP = fetchSpans(book);
+    var spP = Promise.all([fetchSpans(book), fetchRosterLog(book)]);
     var usedKind = kindCol;   // 이 요청이 kind를 넣었는지 — 정규·내신을 나란히 읽을 때 둘 다 각자 다시 읽게
     var sel = CLS_COLS + (usedKind ? ',kind' : '');
     return sbGet('/tt_classes?book=eq.' + q(book) + '&order=id&select=' + sel)
@@ -6616,8 +6641,40 @@ function spanSnapClass(bk, id, snap){
   }
   return spanClone[k];
 }
+/* 그 날짜의 명단 — 지금 명단에서 dstr 뒤(cap 전)에 일어난 빼기·추가·영구 이동을 최근 것부터 되돌린다.
+ * 퇴원·반 이동으로 빠진 학생도 그 전 날짜에는 원래 반에 그대로 보인다(2026-12-16 원장님). */
+var rosterClone = {};
+function rosterAt(bk, c, dstr, cap){
+  var m = (window.__ttRosterLog || {})[bk], ls = m && c && m[c.id];
+  if (!ls || !dstr) return c;
+  var ev = ls.filter(function(e){ return e.d > dstr && (!cap || e.d < cap); });
+  if (!ev.length) return c;
+  var k = bk + '|' + c.id + '|' + dstr + '|' + (cap || '');
+  var hit = rosterClone[k];
+  if (hit && hit.src === c) return hit.o;
+  var st = (c.students || []).slice();
+  ev.slice().sort(function(a, b){ return b.id - a.id; }).forEach(function(e){
+    var p = plainName(e.tok).trim();
+    var i = -1; st.forEach(function(x, j){ if (i < 0 && plainName(x).trim() === p) i = j; });
+    if (e.dir === 'in'){ if (i >= 0) st.splice(i, 1); }
+    else if (i < 0) st.push(e.tok);
+  });
+  var o = {}; Object.keys(c).forEach(function(x){ o[x] = c[x]; });
+  o.students = st; o.rosterOf = c;
+  rosterClone[k] = { src: c, o: o };
+  return o;
+}
 /* 그 날짜의 반 목록 — classes에 적용일 변경을 입힌다. dstr이 없으면 classes 그대로 */
 function classesOn(dstr){
+  if (!dstr) return classesOnRaw(dstr);
+  return classesOnRaw(dstr).map(function(c){
+    var bk = c.book || book;
+    var cap = '';
+    if (c.spanGone){ var ls = spansOf(bk, c.id); (ls || []).forEach(function(x){ if (x.end && x.snap && !cap) cap = x.d; }); }
+    return dstr ? rosterAt(bk, c, dstr, cap) : c;
+  });
+}
+function classesOnRaw(dstr){
   var all = window.__ttSpans || {};
   if (!dstr || !Object.keys(all).some(function(b){ return Object.keys(all[b] || {}).length; })) return classes;
   var out = [], seen = {};
@@ -7454,6 +7511,43 @@ function asKey(nm){
   if (/A$/.test(n) && asRoster[n.slice(0, -1)]) return n.slice(0, -1);
   return n;
 }
+function weekClassYmdOf(id){
+  var m = /^w(\d{2})(\d{2})(\d{2})/.exec(String(id || ''));
+  return m ? '20' + m[1] + '-' + m[2] + '-' + m[3] : '';
+}
+/* 그 주의 반 목록(시간표 하나) — 반마다 그 요일 날짜의 적용일 변경·지운 반 snap·명단 이력을 입힌다 */
+function asClassesAt(bk, wk){
+  var out = [], seen = {}, have = {};
+  (asClassList(bk) || []).forEach(function(c0){
+    seen[c0.id] = 1;
+    var ds = asDateOf(wk, c0.day), c = c0;
+    var wy = c0.wk || weekClassYmdOf(c0.id);
+    if (wy && wy !== ds) return;   // '이 주만' 반은 그 날짜에만
+    var ls = spansOf(bk, c0.id);
+    if (ls && ds){
+      var st = spanAt(ls, ds);
+      if (st.hide) return;
+      c = spanApply(c0, st, bk + '|' + c0.id);
+    }
+    if (ds) c = rosterAt(bk, c, ds, '');
+    have[c.cls + '|' + c.day + '|' + c.start] = 1;
+    out.push(c);
+  });
+  var m = (window.__ttSpans || {})[bk] || {};
+  Object.keys(m).forEach(function(id){
+    if (seen[id]) return;
+    var ls = m[id], sp = null;
+    ls.forEach(function(x){ if (x.end && x.snap && !sp) sp = x; });
+    if (!sp) return;
+    var sc = spanSnapClass(bk, id, sp.snap), ds = asDateOf(wk, sc.day);
+    if (!ds) return;
+    var st = spanAt(ls, ds);
+    if (st.hide || !st.before) return;
+    if (have[sc.cls + '|' + sc.day + '|' + sc.start]) return;
+    out.push(rosterAt(bk, spanApply(sc, st, bk + '|' + id), ds, sp.d));
+  });
+  return out;
+}
 function asBuild(weeks, reg, nae, absLists){
   var att = {}, once = {}, mk = {};
   [[absLists[0], '정규'], [absLists[1], '내신']].forEach(function(pr){
@@ -7488,8 +7582,25 @@ function asBuild(weeks, reg, nae, absLists){
     });
   });
 
+  // 주마다 그 날짜의 명단 — 지운 반(snap)·퇴원·반 이동으로 빠진 학생도 그때 반으로 센다(2026-12-16 원장님)
+  var belongW = weeks.map(function(wk){
+    var b = {};
+    ['정규', '내신'].forEach(function(bk){
+      asClassesAt(bk, wk).forEach(function(c){
+        if (asIsNonsul(c)) return;
+        (c.students || []).forEach(function(s){
+          var nm = asKey(s); if (!nm) return;
+          var key = bk + '|' + nm;
+          b[key] = b[key] || [[], []];
+          b[key][asSlotOf(bk, c)].push(c);
+        });
+      });
+    });
+    return b;
+  });
   var names = {};
   Object.keys(belong).forEach(function(k){ names[k.split('|')[1]] = 1; });
+  belongW.forEach(function(b){ Object.keys(b).forEach(function(k){ names[k.split('|')[1]] = 1; }); });
   Object.keys(att).forEach(function(k){ names[k.split('|')[3]] = 1; });
   if (asRoster) Object.keys(asRoster).forEach(function(n){ names[n] = 1; });
 
@@ -7499,9 +7610,9 @@ function asBuild(weeks, reg, nae, absLists){
     var st = { n: nm, s: r ? r.school : '', g: r ? asGrade(r.grade) : '', tc: r ? r.teacher : '',
                known: !!r, inTT: inTT, left: (!r && !inTT), wk: [], i: [], ex: 0,
                t2: { att:0, late:0, abs:0, move:0, done:0 } };
-    weeks.forEach(function(wk){
+    weeks.forEach(function(wk, wi){
       var bk = effBook(wk.k, st.g);   // 학년별 예외 주면 그 학년은 다른 시간표 (2026-10-11)
-      var cs = belong[bk + '|' + nm] || [[], []];
+      var cs = belongW[wi][bk + '|' + nm] || [[], []];
       var cell = { bk: bk, slots: [[], []], extra: [] };
       var wkMoves = (once[bk + '|' + nm] || []).filter(function(o){ return o.date >= wk.mon && o.date <= wk.sun; });
       cs.forEach(function(group, gi){ group.forEach(function(c){
