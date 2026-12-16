@@ -20,7 +20,7 @@ def rest(m,path,*a,**k):
     if path.startswith('/tt_plan_students'): return STS if '정규' in __import__('urllib.parse').parse.unquote(path) else []
     return []
 t.rest=rest
-olds,new,slots,unreg,warn,_=t.build()
+olds,new,slots,unreg,warn=t.build()[:5]
 ros = {n['name']: n['roster'].split() for n in new if n['book'] == '정규'}
 ok = 0
 def chk(c, m):
