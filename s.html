@@ -185,7 +185,7 @@
   .hwd{display:inline-block;background:#EDE4F4;color:#5A4A6A;border-radius:999px;padding:2px 9px;font-size:.76rem;line-height:1.5;white-space:nowrap;font-weight:600}
   .notice-item.hw-card .ndate.hwd{color:#5A4A6A}
   /* 주간 과제 DAY 알약 — 아이들 눈에 띄게(2026-12-09 원장님): 도현체·크게·진한 연보라 */
-  .hwd.hwday,.notice-item.hw-card .ndate.hwd.hwday{font-family:'Do Hyeon',var(--sans);font-weight:400;font-size:1.02rem;letter-spacing:.02em;background:#D9CAE7;color:#3F3559;padding:3px 12px;vertical-align:1px;margin-right:6px}
+  .hwd.hwday,.notice-item.hw-card .ndate.hwd.hwday{font-family:'Do Hyeon',var(--sans);font-weight:400;font-size:1.02rem;letter-spacing:.02em;background:#EDE4F4;color:#5A4A6A;padding:3px 12px;vertical-align:1px;margin-right:6px}
   .hw-part .pt small .hwd,.hw-card .nbody .hwd{margin-right:4px}
   .notice-item .nbody{font-family:var(--serif);font-size:.93rem;color:var(--ink);line-height:1.85;white-space:pre-wrap;}
   .nchk-btn{display:inline-flex;align-items:center;gap:5px;margin-top:12px;border:none;border-radius:11px;
@@ -3652,6 +3652,12 @@ function hwRedoHtml(url){
   return '<span class="hw-redo" role="button" tabindex="0" data-redo="'+esc(url+'&re=1')+'">다시 입력하기</span>';
 }
 document.addEventListener('click', function(e){
+  var b = e.target.closest && e.target.closest('.hw-redo[data-redo]'); if(!b) return;
+  e.preventDefault(); e.stopPropagation();
+  window.open(b.getAttribute('data-redo'), '_blank', 'noopener');
+}, true);
+document.addEventListener('keydown', function(e){   // 키보드로도 (Enter·Space) — 2026-12-08 Codex 검토
+  if (e.key !== 'Enter' && e.key !== ' ') return;
   var b = e.target.closest && e.target.closest('.hw-redo[data-redo]'); if(!b) return;
   e.preventDefault(); e.stopPropagation();
   window.open(b.getAttribute('data-redo'), '_blank', 'noopener');

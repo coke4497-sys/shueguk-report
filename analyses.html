@@ -670,7 +670,14 @@
     var g=t.match(/(중|고)([1-3])/); return { school:String(rep.school||seg||''), grade:g?g[1]+g[2]:'' };
   }
   function gradeOf(rep){ return repSchoolGrade(rep).grade || '학년 모름'; }
-  function asgCount(rep){ var a=ASSIGN[rep.id]; if(!a||!a.type) return 0; if(a.type==='전체') return 9999; return String(a.target||'').split(/\s*,\s*/).filter(Boolean).length; }
+  function asgCount(rep){ var a=ASSIGN[rep.id]; if(!a||!a.type) return 0; if(a.type==='전체') return 9999;
+    // 학년 배정은 그 학년 재원생 수로 센다(대상 글 '고1' 하나를 1명으로 세지 않게 — 2026-12-16 Codex 검토). 명단이 오기 전엔 옛 셈.
+    if(a.type.indexOf('학년')>=0 && typeof AL!=='undefined' && AL.stus){
+      var n=0; AL.stus.forEach(function(r){ if(!alTr(r.name) || AL_LEFT.test(alTr(r.enrolled))) return;
+        if(alMatches(a.type, a.target, { name:alTr(r.name), school:alTr(r.school), grade:alTr(r.grade), sid:alTr(r.student_id).replace(/^'/,''), code:alTr(r.code) })) n++; });
+      return n;
+    }
+    return String(a.target||'').split(/\s*,\s*/).filter(Boolean).length; }
   function setGrade(g){ GRADE=(GRADE===g ? '' : g); try { sessionStorage.setItem('an_grade', GRADE); } catch(e){} renderList(); }
   function qChange(){ AQ=document.getElementById('aq').value.trim(); renderList(); }
   function sortChange(){ ASORT=document.getElementById('asort').value; try { localStorage.setItem('an_sort', ASORT); } catch(e){} renderList(); }

@@ -128,7 +128,9 @@ def lazy_text(t):
     core = re.sub(r'[\s.·…,?!~\-_ㅋㅎㅠㅜ]', '', t)
     if len(core) <= 2:
         return '내용 없음(%s)' % t[:10]
-    if LAZY_RE.match(t) and len(core) <= 12:
+    m = LAZY_RE.match(t)
+    # 첫 말 뒤에 실제 질문·이유가 이어지면('그냥과 단지의 차이가 뭔가요?'·'없다는 뜻이므로') 성의 없는 글이 아니다(2026-12-16 Codex 검토)
+    if m and len(core) <= 12 and len(re.sub(r'[\s.·…,?!~\-_ㅋㅎㅠㅜ]', '', t[m.end():])) <= 4:
         return '모르겠다는 말만(%s)' % t[:20]
     if len(set(core)) <= 2:
         return '같은 글자 반복(%s)' % t[:10]
@@ -221,7 +223,8 @@ def photos(folder, days=30):
         if not s or (sid, q, -last['id']) in done:
             continue
         chk = ((s.get('checked') or {}).get(q) or {}).get('at')
-        if chk and chk >= kst(last['created_at']):
+        # 확인 시각은 분 단위라 같은 분에 다시 올린 사진은 새 사진으로 본다(빠뜨리느니 한 번 더 보는 쪽 — 2026-12-16 Codex 검토)
+        if chk and chk > kst(last['created_at']):
             continue   # 선생님이 사진을 이미 보고 [잘 고쳤습니다]
         files = []
         for x in L:

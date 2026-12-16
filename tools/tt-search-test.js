@@ -21,12 +21,14 @@ function grab(name){
 }
 const NAMES = ['weekSearchHits','classSearchHits','sortHits','searchHitBtn','weekViewRange',
                'plainName','isStudentLog','wkMovedAway','wkOffAt','wkApplyYmd','wkDayLabel','mdOf','ymdOf',
-               'weekDates','weekDatesOf','mins','esc'];
+               'weekDates','weekDatesOf','mins','esc',
+               'classesOn','classesOnRaw','rosterAt','spansOf','spanAt','spanApply','spanSnapClass','weekClassYmdOf'];
 const src = [
   "var WEEK_VIEW_ORDER = ['월','화','수','목','금','토','일'];",
   "var DAY_IDX = { '월':0, '화':1, '수':2, '목':3, '금':4, '토':5, '일':6 };",
   "var STUDENT_KINDS = { '1회':1, '주간추가':1, '주간빼기':1 };",
   "var mode = 'week', classes = [], weekOnce = [], weekStart = null, onceMoves = [];",
+  "var book = '정규', spanClone = {}, rosterClone = {}; var window = { __ttSpans:{}, __ttRosterLog:{} };",
   "function todayStr(){ return '2026-09-02'; }",
   "var dayYmd = null; function viewYmd(){ return dayYmd || todayStr(); }"   // 오늘의 시간표가 보는 날짜 (2026-10-11)
 ].concat(NAMES.map(grab)).join('\n');
@@ -35,6 +37,7 @@ const ctx = { console }; vm.createContext(ctx);
 vm.runInContext(src + '\n;globalThis.__api = { set: function(o){ classes = o.classes; weekOnce = o.weekOnce; weekStart = o.weekStart; },' +
                 ' hits: function(q){ return weekSearchHits(q); }, btn: searchHitBtn, all: function(q){ mode = "all"; var r = classSearchHits(q); mode = "week"; return r; } };', ctx);
 const API = ctx.__api;
+const setRosterLog = (o) => { ctx.window.__ttRosterLog = o; ctx.rosterClone = {}; vm.runInContext('rosterClone = {};', ctx); };
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) pass++; else { fail++; console.log('  ✗ ' + name + (extra ? ' — ' + extra : '')); } };
@@ -127,6 +130,15 @@ W.students = ['박준호'];
 const allHits = API.all('박준호');
 ok('전체 시간표 — 임시반 제외', allHits.length === 1 && allHits[0].c.id === 'r002', JSON.stringify(allHits.map(x => x.c.id)));
 W.students = [];
+
+/* 13) 퇴원생 — 지금 명단에서 빠졌어도 지난 주에는 그때 명단으로 검색된다 (2026-12-16) */
+set([A, B], []);
+setRosterLog({ '정규': { 'r002': [{ d:'2026-12-10', dir:'out', tok:'남태영', id:900 }] } });
+const gone = API.hits('남태영');
+ok('퇴원생 — 지난 주 검색됨', gone.length === 1 && gone[0].c.id === 'r002', JSON.stringify(gone.map(x => x.c.id)));
+setRosterLog({ '정규': { 'r002': [{ d:'2026-08-20', dir:'out', tok:'남태영', id:901 }] } });
+ok('퇴원생 — 빠진 뒤 주에는 없음', API.hits('남태영').length === 0);
+setRosterLog({});
 
 console.log((fail ? '✗' : '✓') + ' ' + pass + '건 통과' + (fail ? ' / ' + fail + '건 실패' : ''));
 process.exit(fail ? 1 : 0);
