@@ -3036,8 +3036,8 @@ function ttKind_(cls) {
   // 끝 괄호는 떼고 본다 — 2027 고3 '고3 가(화정A)'·'고3 나(내신확인)'(2026-12-04 원장님)
   var c = String(cls || '').trim().replace(/\s*\([^()]*\)\s*$/, '').trim();
   if (/논술/.test(c)) return '';
-  if (/가$/.test(c)) return 'A';
-  if (/나$/.test(c)) return 'B';
+  if (/(가|문학)$/.test(c)) return 'A';   // 2026-12-15 원장님 — 고3 '문학'=가·'독서'=나
+  if (/(나|독서)$/.test(c)) return 'B';
   return 'S';
 }
 /* 내신 반 → 학생정보 열 종류: '확인' 포함 = 내신확인(J), 그 외 = 내신진도(I), 논술 제외.
