@@ -729,7 +729,13 @@
     var x=PK.list.find(function(y){ return y.id===id; }); if(!x) return;
     var pp=prevPerOf(x.per); if(!pp) return;
     var ids={}, n=0;
-    PK.list.forEach(function(y){ if(y.per===pp.per){ ids[String(y.id).trim()]=1; ids[String(y.title).trim()]=1; n++; } });
+    // 같은 학교가 지난 기간에 시험을 여럿 봤으면(문학·독서 등) 이번 시험과 과목이 같은 것만 — 다른 과목 점수와 잇지 않는다(2026-12-16 Codex 검토)
+    var sj=function(v){ return String(v||'').replace(/\s+/g,''); }, bySch={};
+    PK.list.forEach(function(y){ if(y.per===pp.per){ var k=schKey(y.school)+'|'+y.grade; (bySch[k]=bySch[k]||[]).push(y); } });
+    Object.keys(bySch).forEach(function(k){
+      var g=bySch[k]; if(g.length>1) g=g.filter(function(y){ return sj(y.subj)===sj(x.subj); });
+      g.forEach(function(y){ ids[String(y.id).trim()]=1; ids[String(y.title).trim()]=1; n++; });
+    });
     if(!n){ PREV={ pp:pp, none:true, map:{} }; if(SUBS_ID===id) render(); return; }
     PREV={ pp:pp, pending:true };
     if(!ALL_RES) ALL_RES=fetch(ENDPOINT+'?results=ALL&t='+Date.now()).then(function(r){ return r.json(); })
@@ -745,15 +751,18 @@
   }
   function prevOf(s){
     if(!PREV || !PREV.list) return null;
-    var sk=schKey(s.school), nm=String(s.name||'').trim(), ph=String(s.parentPhone||'').trim(), hit=null;
+    // 이름은 앞뒤 괄호를 떼고 정확히 → 없을 때만 끝의 A를 떼고(B·C는 다른 학생) — 2026-12-16 Codex 검토
+    var sk=schKey(s.school), nm=plainNm(s.name), ph=String(s.parentPhone||'').trim(), hit=null, hitA=null;
     PREV.list.forEach(function(r){
       if(schKey(r.school)!==sk) return;                       // 학교가 다르면 잇지 않음
-      var rn=String(r.name||'').trim();
-      if(rn===nm || (ph && String(r.parentPhone||'').trim()===ph && baseNm(rn)===baseNm(nm))) hit=r;
+      var rn=plainNm(r.name);
+      if(rn===nm) hit=r;
+      else if(baseNm(rn)===baseNm(nm) && (!ph || !String(r.parentPhone||'').trim() || String(r.parentPhone||'').trim()===ph)) hitA=r;
     });
-    return hit;
+    return hit || hitA;
   }
-  function baseNm(n){ return String(n||'').replace(/[A-Za-z]$/,''); }
+  function plainNm(n){ return String(n||'').trim().replace(/^\([^)]*\)\s*/,'').replace(/\s*\([^)]*\)$/,'').trim(); }
+  function baseNm(n){ return String(n||'').replace(/A$/,''); }
 
   function loadResults(id){
     loadPrev(id);

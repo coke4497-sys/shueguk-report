@@ -6663,8 +6663,10 @@ function rosterAt(bk, c, dstr, cap){
   if (hit && hit.src === c) return hit.o;
   var st = (c.students || []).slice();
   ev.slice().sort(function(a, b){ return b.id - a.id; }).forEach(function(e){
-    var p = plainName(e.tok).trim();
-    var i = -1; st.forEach(function(x, j){ if (i < 0 && plainName(x).trim() === p) i = j; });
+    // 기록의 원래 표기와 같은 학생 먼저 — 이름으로 찾을 땐 앞 괄호 학교가 다르면 건너뛴다('(화정)심지후' ≠ '(백양)심지후', 2026-12-16 Codex 검토)
+    var p = plainName(e.tok).trim(), tk = String(e.tok || '').trim(), fs = function(t){ var m = String(t || '').trim().match(/^\(([^)]*)\)/); return m ? m[1] : ''; };
+    var i = -1; st.forEach(function(x, j){ if (i < 0 && String(x).trim() === tk) i = j; });
+    if (i < 0) st.forEach(function(x, j){ if (i < 0 && plainName(x).trim() === p && (!fs(x) || !fs(tk) || fs(x) === fs(tk))) i = j; });
     if (e.dir === 'in'){ if (i >= 0) st.splice(i, 1); }
     else if (i < 0) st.push(e.tok);
   });
@@ -10151,7 +10153,7 @@ function crSfApply(data, ymd){   // CR.sf = {접근코드: [{code, teacher, due,
   // 이번 주에 받은 과제 = 다음 수업에서 검사할 과제 — 이 반 학생 중 받은 학생 수와 함께 보여 준다
   var nx = {};
   live.forEach(function(a){
-    var d = crSfYmd(a.date); if (d < wed || d > wedEnd) return;
+    var d = crSfYmd(a.date); if (d < wed || d > wedEnd || d > ymd) return;   // 지난 수업 기록엔 그 수업일 뒤 배정을 넣지 않는다(2026-12-16 Codex 검토)
     var item = crSfTr(a.item), idx = item.indexOf(' / '), code = idx >= 0 ? crSfTr(item.slice(idx + 3)) : item;
     CR.names.forEach(function(x){
       var s = x.stu; if (!s) return;
