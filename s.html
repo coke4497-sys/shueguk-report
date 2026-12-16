@@ -2145,15 +2145,21 @@ function api(extra){
           wkly: wkly
         };
 
-        /* 어휘 설정 — configOpen_·configVal_ ('설정' 탭 미러) */
+        /* 어휘 설정 — configOpen_·configVal_ ('설정' 탭 미러)
+         * 중등/고등을 따로 켠다(2026-12-16, 리포트 vocaCfg_와 같은 규칙): 학생 학년의 급 항목
+         * ('어휘 테스트 고등'·'어휘 주차 고등')이 있으면 그것, 비어 있으면 공통 항목. */
         var cfgMap = {};
         cfg.forEach(function(c){ cfgMap[c.key] = String(c.value || '').trim(); });
+        var vLv = levelGrade(info.grade).charAt(0);
+        vLv = vLv === '중' ? '중등' : (vLv === '고' ? '고등' : '');
+        var vOpenKey = (vLv && cfgMap['어휘 테스트 ' + vLv]) ? '어휘 테스트 ' + vLv : '어휘 테스트';
+        var vWeekKey = (vLv && cfgMap['어휘 주차 ' + vLv]) ? '어휘 주차 ' + vLv : '어휘 주차';
         var vocaOpen = true;
-        if (cfgMap['어휘 테스트'] !== undefined && cfgMap['어휘 테스트'] !== '') {
-          var vs = cfgMap['어휘 테스트'].toLowerCase();
+        if (cfgMap[vOpenKey] !== undefined && cfgMap[vOpenKey] !== '') {
+          var vs = cfgMap[vOpenKey].toLowerCase();
           vocaOpen = !(vs === '중단' || vs === 'off' || vs === 'n' || vs === 'no' || vs === 'x' || vs === '0' || vs === '닫힘' || vs === '꺼짐');
         }
-        var vocaWeek = cfgMap['어휘 주차'] ? (parseInt(cfgMap['어휘 주차'], 10) || null) : null;
+        var vocaWeek = cfgMap[vWeekKey] ? (parseInt(cfgMap[vWeekKey], 10) || null) : null;
 
         /* 모의고사 신청 게이트 — 신청 백엔드 설정의 미러(signup_settings).
          * 아직 미러가 없으면(표 미생성·한 번도 저장 안 됨) null → 페이지가 기존 직접 조회로 폴백. */
