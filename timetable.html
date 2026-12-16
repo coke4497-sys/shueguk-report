@@ -10004,10 +10004,12 @@ function crSfLoad(ymd){
 }
 function crSfApply(data, ymd){   // CR.sf = {접근코드: [{code, teacher, due, sub}]}
   CR.sf = {}; if (!data) return;
-  // 배정일 ≤ 수업일인 과제 모두 — 마감이 지난 과제도 넣는다 (2026-11-25 원장님 "마감이 지난 과제도 모두 확인할 수 있어야해요")
+  // 배정일 ≤ 수업일 ≤ 마감일인 과제만 (2026-12-16 원장님 "수업 기록에는 제출 기한이 남아있는 hwork가 보이면 돼요" — 11/25의 '마감 지난 과제도 모두'를 대체).
+  // 마감일이 없는 배정은 기한이 남은 것으로 보고 넣는다.
   var asg = data.asg.filter(function(a){
     if (!CR_SF_RE.test(a.item || '')) return false;
-    var d = crSfYmd(a.date); return !!d && d <= ymd && !(ymd >= CR_HW_RESET && d < CR_HW_RESET);   // 기말 과제 끊기
+    var d = crSfYmd(a.date); if (!d || d > ymd || (ymd >= CR_HW_RESET && d < CR_HW_RESET)) return false;   // 기말 과제 끊기
+    var due = crSfYmd(a.due, d); return !due || due >= ymd;
   });
   if (!asg.length) return;
   CR.names.forEach(function(x){
