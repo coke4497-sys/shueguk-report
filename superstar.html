@@ -2007,8 +2007,13 @@
       P27_DAYS.indexOf(a.day) - P27_DAYS.indexOf(b.day) ||
       String(a.start||'').localeCompare(String(b.start||'')) || String(a.teacher||'').localeCompare(String(b.teacher||''),'ko');
   }
+  // 2026-12-14 개편으로 계획이 실제 시간표로 옮겨진 뒤에는 계획 반을 고르지 않는다
+  // (2026-12-16 원장님 "신입생 등록하면 시간표에 들어가야 해요" — 장주원이 계획 반만 골라 시간표에서 빠졌다)
+  var P27_DONE = '2026-12-14';
   function p27Fill(){
     var box = $('f-p27'); if (!box) return;
+    var kd = window.__p27Today || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);   // __p27Today: 검사용
+    if (kd >= P27_DONE){ box.style.display = 'none'; $('f-p27g').value = ''; $('f-p27n').value = ''; return; }
     var g = p27Grade();
     if (!g){ box.style.display = 'none'; return; }
     p27Load().then(function(P){

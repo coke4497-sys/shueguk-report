@@ -44,6 +44,8 @@ function serve(){ return new Promise(res => { const s = http.createServer((q, r)
     }
     return rt.fulfill({ status: 204, body: '' });
   });
+  await pg.clock.setFixedTime(new Date('2026-12-04T10:00:00+09:00'));   // 개편 전 날짜로 고정
+  await pg.addInitScript(() => { window.__p27Today = '2026-12-04'; });
   await pg.addInitScript(() => { try { localStorage.setItem('shueguk_teacher_session_v2', JSON.stringify({ access_token: 'me', refresh_token: 'r', expires_at: Date.now() / 1000 + 3600, user: { id: 'u' } })); } catch (e) {} });
   await pg.goto('http://127.0.0.1:' + port + '/superstar.html#new', { waitUntil: 'domcontentloaded' });
   await pg.waitForFunction(() => document.querySelectorAll('#f-grade option').length > 3, null, { timeout: 8000 });
@@ -82,6 +84,10 @@ function serve(){ return new Promise(res => { const s = http.createServer((q, r)
   await pg.waitForFunction(() => /넣지 못했습니다/.test(document.getElementById('doneP27').textContent), null, { timeout: 6000 }).catch(() => {});
   r = await pg.evaluate(() => document.getElementById('doneP27').textContent);
   ok('같은 이름 다른 학교(능곡중)면 넣지 않고 안내', /다른 학교\(능곡중\)/.test(r) && posts.length + patches.length === before, r);
+  // 12/14 개편 뒤에는 계획 반 칸을 숨긴다(2026-12-16 — 신입은 실제 시간표 반으로)
+  await pg.evaluate(() => { window.__p27Today = '2026-12-16'; resetForm(); });
+  await pg.selectOption('#f-grade', '2026 중등 3학년'); await pg.waitForTimeout(400);
+  ok('12/14 뒤 — 2027 계획 반 칸 숨김', await pg.evaluate(() => document.getElementById('f-p27').style.display === 'none' && !p27Picks().ga));
   ok('페이지 오류 없음', perr === 0);
   console.log(`\n${pass} 통과 · ${fail} 실패`); await br.close(); srv.close(); process.exit(fail ? 1 : 0);
 })();
