@@ -34,4 +34,10 @@ t(snap&&snap.students.includes('F')&&snap.students.includes('E'),'지운 반 sna
 t(!cs.some(c=>c.id==='w261209a'),"'이 주만' 반은 그 날짜 주에만");
 t(asClassesAt('내신',{mon:'2026-12-07',sun:'2026-12-13'}).some(c=>c.id==='w261209a'),"'이 주만' 반은 그 주엔 있음");
 t(!asClassesAt('내신',{mon:'2026-12-14',sun:'2026-12-20'}).some(c=>c.id==='n9'),'지운 반은 지운 날 뒤엔 없음');
+// 지운 원본 반을 따라가는 '이 주만' 복사본(직전보강) — snap 명단, 그 날짜 기준 (2026-12-16)
+eval(grab('syncWeekClassRosters'));
+var book='내신', onceMoves=[], weekOnce=[{kind:'주간반이동',fromId:'n9',toId:'w261204a'}];
+var classes=[{id:'w261204a',day:'금',start:'6:30',cls:'고2 백양A',book:'내신',students:[]}];
+syncWeekClassRosters();
+t(classes[0].students.includes('E')&&classes[0].students.includes('F'),'지운 원본 반의 복사본 = snap 명단 + 그 날 전 퇴원생 '+classes[0].students);
 console.log(bad?`✗ ${bad}건 실패 / ${ok}건 통과`:`✓ ${ok}건 통과`);process.exit(bad?1:0);

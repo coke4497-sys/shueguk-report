@@ -4194,7 +4194,16 @@ function syncWeekClassRosters(){
       if (classes[i].id === o.toId) copy = classes[i];
       if (classes[i].id === o.fromId) from = classes[i];
     }
-    if (copy && from) copy.students = from.students.slice();
+    var bk = (copy && copy.book) || book, cap = '';
+    if (copy && !from){
+      /* 원본 반을 지웠으면(2027 개편 등) 지울 때 남긴 명단(snap)으로 — 지난 주 '이 주만' 반이 0명·'이동'으로 보이지 않게 (2026-12-16 원장님) */
+      (spansOf(bk, o.fromId) || []).forEach(function(x){ if (!from && x.end && x.snap){ from = spanSnapClass(bk, o.fromId, x.snap); cap = x.d; } });
+    }
+    if (copy && from){
+      var cy = weekClassYmdOf(o.toId);
+      var src = cy ? rosterAt(bk, from, cy, cap) : from;
+      copy.students = src.students.slice();
+    }
   });
 }
 /* 화면을 다시 그린 뒤 — 검색 결과도 지금 보기·주차 기준으로 다시 만든다
