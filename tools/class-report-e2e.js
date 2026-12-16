@@ -597,7 +597,8 @@ const STUDENTS = [
             { seq: 4, date: D7, type: '일부', target: '최다은', item: '이수경 / 문장 1권 01', due: '' },
             { seq: 5, date: D16, type: '일부', target: '김하늘', item: '이수경 / ' + SF2, due: '' },
             { seq: 6, date: D7, type: '일부', target: '최다은', item: '이수경 / ' + WK, due: '' },
-            { seq: 7, date: D16, type: '일부', target: '김하늘', item: '이수경 / ' + SF3, due: D7 }],
+            { seq: 7, date: D16, type: '일부', target: '김하늘', item: '이수경 / ' + SF3, due: D7 },
+            { seq: 8, date: ymd(T0), type: '일부', target: '박보검', item: '이수경 / wkly shueguk 고2 2호 · DAY01 · 01 다음 주 과제', due: FUT }],
       sfSubs: [{ id: 5, ts: '2026-11-01 10:00', teacher: '이수경', code: SF, school: '서정고', grade: '고2', name: '박보검', got: 2, total: 10, detail: {}, review: {} },
                { id: 7, ts: '2026-11-02 10:00', teacher: '이수경', code: SF, school: '화정고', grade: '고2', name: '박보검', got: 9, total: 10,
                  detail: { '1': { ok: true }, '3': { ok: false } }, review: { '3': { cleared_at: '2026-11-02 10:10' } } },
@@ -613,6 +614,9 @@ const STUDENTS = [
     ok('슈핏: 아직 안 낸 학생은 미제출 표시', (cd('김하늘').tasks || []).indexOf(SF + ' H WORK · 미제출') >= 0 && cd('김하늘').tasks[0].indexOf(SF2) === 0, JSON.stringify(cd('김하늘')));
     ok('슈핏: 마감 지난 과제·마감 없는 오래된 배정도 보임 · 다른 학교 토큰·슈핏이 아닌 과제는 넣지 않음', cd('최다은').tasks.length === 1 && cd('최다은').tasks[0].indexOf(SF2 + ' H WORK · 제출 · 30/33점') === 0, JSON.stringify(cd('최다은')));
     ok('주간지: 마감일이 없는 배정은 보이고 마감 지난 배정은 빠짐 — 김하늘은 두 과제(2026-12-16 원장님 "제출 기한이 남아있는 hwork")', cd('김하늘').tasks.length === 2 && !(cd('김하늘').tasks || []).some(t => t.indexOf(SF3) === 0), JSON.stringify(cd('김하늘')));
+    const nxt = await page.evaluate(() => [...document.querySelectorAll('.cr-sfnext li')].map(li => li.textContent));
+    ok('주간지: 이번 주에 받은 과제는 검사 목록에서 빠지고 "다음 수업까지 H WORK 과제"에 보임(2026-12-16 원장님 "과제는 다음주에 검사")',
+       !(cd('박보검').tasks || []).some(t => /다음 주 과제/.test(t)) && nxt.length === 1 && /고2 2호 · DAY01 · 01 다음 주 과제/.test(nxt[0]) && /받은 학생 1명/.test(nxt[0]), JSON.stringify([cd('박보검'), nxt]));
     ok('주간지: 배정 조회 = H WORK·wkly', (st.asgGets || []).some(u => /tool=eq\.H WORK/.test(u) && /item=ilike\.\*wkly\*/.test(u)), JSON.stringify(st.asgGets));
     ok('슈핏 과제는 수업 기록에 넣지 않음(2026-12-16 원장님 "주간지 과제만")', !(cd('최다은').tasks || []).some(t => t.indexOf(WK) === 0), JSON.stringify(cd('최다은')));
     // 제출했는데 아직 평가하지 않은 H WORK → 이름 옆 빨간 원 숫자(2026-11-19 원장님)
