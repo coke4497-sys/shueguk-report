@@ -26,13 +26,15 @@ function serve(){ return new Promise(res => { const s = http.createServer((q, r)
     { name: '박보검', school: '화정고', grade: '2027 고등 2학년', enrolled: '재원', student_id: '11112222', code: 'c1', phone_student: '01011112222', phone_parent1: '01033334444', phone_parent2: '' },
     { name: '김하늘', school: '화정고', grade: '2027 고등 2학년', enrolled: '재원', student_id: '55556666', code: 'c2', phone_student: '', phone_parent1: '01055556666', phone_parent2: '' },
     { name: '이능곡', school: '능곡고', grade: '2027 고등 2학년', enrolled: '재원', student_id: '7', code: 'c3', phone_student: '01077778888' }];
-  const CLS = [{ class_id: 'n1', name: '고1 화정A(천재)', teacher: '현지', roster: '박보검 김하늘' }, { class_id: 'n2', name: '고1 능곡A', teacher: '지원', roster: '이능곡' }];
+  let SNAP = [];
+  let CLS = [{ class_id: 'n1', name: '고1 화정A(천재)', teacher: '현지', roster: '박보검 김하늘' }, { class_id: 'n2', name: '고1 능곡A', teacher: '지원', roster: '이능곡' }];
   await p.route('**/*', rt => {
     const u = rt.request().url(), m = rt.request().method();
     const j = o => rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
     if (u.startsWith('http://127.0.0.1:' + port)) return rt.continue();
     if (/\/auth\/v1\/token/.test(u)) return j({ access_token: 'tok', expires_in: 3600 });
     if (/teacher_accounts/.test(u)) return j([{ display_name: '김현지', login_id: 'hj' }]);
+    if (/tt_log/.test(u)) return j(SNAP);
     if (/tt_classes/.test(u)) return j(CLS);
     if (/\/students/.test(u)) return j(STU);
     if (/\/submissions/.test(u)) return j([{ id: 1, exam: '26-2-기말-화정고1-공통국어2', name: '박보검', school: '화정고', grade: '1', parent_phone: '11112222', wrong_count: 0, score: '100' }]);
@@ -66,6 +68,19 @@ function serve(){ return new Promise(res => { const s = http.createServer((q, r)
   await p.click('[data-rsi]');
   r = await p.evaluate(() => document.getElementById('studentSel').value);
   ok('제출한 친구를 누르면 그 학생 선택', r === '0', r);
+  // ④ 12/14 시간표 개편 뒤 — 지금 내 반은 2027 새 반(다른 학생), 26년 시험은 옛 반 snap 명단으로 (수정 요청 1418)
+  CLS = [{ class_id: 'n200', name: '고1 화정A', teacher: '현지', roster: '새학생' }];
+  SNAP = [{ apply_date: '2026-12-14', reason: '2027 개편\n#spec ' + JSON.stringify({ end: true, snap: { name: '고1 화정A(천재)', teacher: '현지', roster: '박보검 김하늘' } }) }];
+  await p.reload({ waitUntil: 'domcontentloaded' });
+  await p.waitForFunction(() => MY.ready && document.querySelectorAll('#reportSel option').length > 1, null, { timeout: 8000 });
+  r = await p.evaluate(() => [...document.querySelectorAll('#reportSel option')].map(o => o.value).filter(Boolean));
+  ok('개편 뒤에도 26년 화정고1 기말 시험이 보임(옛 반 명단)', JSON.stringify(r) === '["b"]', JSON.stringify(r));
+  SNAP = [];
+  await p.reload({ waitUntil: 'domcontentloaded' });
+  await p.waitForFunction(() => MY.ready, null, { timeout: 8000 });
+  await p.waitForTimeout(300);
+  r = await p.evaluate(() => [...document.querySelectorAll('#reportSel option')].map(o => o.value).filter(Boolean));
+  ok('옛 반 기록이 없으면 지금 반 기준(화정고1 학생 없음 → 시험 없음)', !r.includes('b'), JSON.stringify(r));
   ok('페이지 오류 없음', perr === 0);
   await br.close(); srv.close();
   console.log('\nt-my-school-e2e: ' + pass + ' 통과 / ' + fail + ' 실패'); process.exit(fail ? 1 : 0);

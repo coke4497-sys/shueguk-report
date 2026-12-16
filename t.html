@@ -957,27 +957,42 @@ function myLoad(){
   var nameP = (typeof shuegukTeacherName === 'function') ? shuegukTeacherName() : Promise.resolve('');
   Promise.all([ nameP,
     all('/tt_classes?select=class_id,name,teacher,roster&book=eq.' + encodeURIComponent('내신') + '&class_id=not.like.w*'),
-    all('/students?select=name,school,grade,enrolled,student_id,code,phone_student,phone_parent1,phone_parent2&order=id')
+    all('/students?select=name,school,grade,enrolled,student_id,code,phone_student,phone_parent1,phone_parent2&order=id'),
+    all('/tt_log?select=apply_date,reason&book=eq.' + encodeURIComponent('내신') + '&kind=eq.' + encodeURIComponent('적용일변경') + '&reason=like.*snap*').catch(function(){ return []; })
   ]).then(function(rs){
     var login = rs[0] || '', cls = rs[1] || [], stus = rs[2] || [];
+    /* 시간표 개편(2026-12-14)으로 지운 반의 그때 명단(적용일변경 snap) — 개편 전 해의 시험은 그 반 기준으로 거른다
+     * (2026-12-15 김지원T "26-2-기말 화정고1·도래울고1 리포트가 뜨지 않습니다" — 지금 반은 2027 새 반이라 맞지 않았다) */
+    var old = [], oldYear = 0;
+    (rs[3] || []).forEach(function(r){
+      var m = String(r.reason||'').match(/#spec\s*(\{[\s\S]*\})\s*$/); if(!m) return;
+      try { var sp = JSON.parse(m[1]); } catch(e){ return; }
+      if(!sp || !sp.end || !sp.snap) return;
+      var y = +String(r.apply_date||'').slice(0,4) || 0; if(y > oldYear){ oldYear = y; old = []; }
+      if(y === oldYear) old.push({ name: sp.snap.name, teacher: sp.snap.teacher, roster: sp.snap.roster });
+    });
     MY.name = login;
     MY.all = stus.filter(function(st){ return myTr(st.name) && !/^(퇴원|n|no|off|x|중단|비재원|졸업)$/i.test(myTr(st.enrolled)); });
     if(STUDENTS_RID) rosterDraw();
     if(UA.sid) renderUpAlim(UA.sid);
-    var mine = cls.filter(function(c){ return myTeacherHit(login, c.teacher); });
-    var prog = mine.filter(function(c){ return !/확인/.test(c.name||''); });
-    if(prog.length) mine = prog;
-    if(!login || !mine.length){ MY.keys = null; MY.ready = true; fillReportSel(); if(STUDENTS_RID) rosterDraw(); return; }
     var byName = {};
     stus.forEach(function(st){ if(/^(퇴원|n|no|off|x|중단|비재원)$/i.test(myTr(st.enrolled))) return; var n = myTr(st.name); (byName[n] = byName[n] || []).push(st); });
-    var names = {};
-    mine.forEach(function(c){ String(c.roster||'').split(/\s+/).map(myPlain).filter(Boolean).forEach(function(n){ names[n] = 1; }); });
-    var keys = {};
-    Object.keys(names).forEach(function(n){
-      var hit = byName[n] || byName[n.replace(/A$/,'')] || (/[A-Za-z]$/.test(n) ? null : byName[n + 'A']) || [];
-      hit.forEach(function(st){ keys[JSON.stringify(st)] = st; });
-    });
-    MY.stus = Object.keys(keys).map(function(k){ return keys[k]; });
+    function stusOf(list){
+      var mine = list.filter(function(c){ return myTeacherHit(login, c.teacher); });
+      var prog = mine.filter(function(c){ return !/확인/.test(c.name||''); });
+      if(prog.length) mine = prog;
+      if(!mine.length) return null;
+      var names = {}, keys = {};
+      mine.forEach(function(c){ String(c.roster||'').split(/\s+/).map(myPlain).filter(Boolean).forEach(function(n){ names[n] = 1; }); });
+      Object.keys(names).forEach(function(n){
+        var hit = byName[n] || byName[n.replace(/A$/,'')] || (/[A-Za-z]$/.test(n) ? null : byName[n + 'A']) || [];
+        hit.forEach(function(st){ keys[JSON.stringify(st)] = st; });
+      });
+      return Object.keys(keys).map(function(k){ return keys[k]; });
+    }
+    var now = login ? stusOf(cls) : null, before = login && old.length ? stusOf(old) : null;
+    if(!now && !before){ MY.keys = null; MY.ready = true; fillReportSel(); if(STUDENTS_RID) rosterDraw(); return; }
+    MY.stus = now || []; MY.stusOld = before; MY.oldYear = oldYear;
     MY.keys = true; MY.ready = true;
     fillReportSel();
     if(STUDENTS_RID) rosterDraw();
@@ -987,7 +1002,12 @@ function myOk(rp){
   if(!MY.keys || document.getElementById('myAll').checked) return true;
   var k = myRepKey(rp); if(!k) return true;
   var yy = +((String(rp.title||'').match(/^(\d{2})-/)||[])[1] || 0);
-  return (MY.stus || []).some(function(st){ return myStuKey(st, yy) === k; });
+  return myStusFor(yy).some(function(st){ return myStuKey(st, yy) === k; });
+}
+/* 시험 해가 시간표 개편 해 이전(이하)이면 개편 전 반 명단, 아니면 지금 반 명단 */
+function myStusFor(yy){
+  if(MY.stusOld && MY.oldYear && yy && 2000 + yy <= MY.oldYear) return MY.stusOld;
+  return MY.stus || [];
 }
 function fillReportSel(){
   var sel = document.getElementById('reportSel');
@@ -1092,7 +1112,7 @@ function rsList(){
   var rp = rsRep(); if(!rp || !MY.ready || !MY.all) return null;
   var k = myRepKey(rp); if(!k) return null;
   var yy = +((String(rp.title||'').match(/^(\d{2})-/)||[])[1] || 0);
-  var mine = !!MY.keys, src = mine ? (MY.stus||[]) : MY.all;
+  var mine = !!MY.keys, src = mine ? myStusFor(yy) : MY.all;
   var list = src.filter(function(st){ return myStuKey(st, yy) === k; });
   if(mine && !list.length){ mine = false; list = MY.all.filter(function(st){ return myStuKey(st, yy) === k; }); }
   var done = {};
