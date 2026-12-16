@@ -74,6 +74,18 @@ const ok = (n, c, x) => { if (c) pass++; else { fail++; console.log('  ✗ ' + n
     return ids;
   });
   ok('같은 수업이 이미 있으면 snap을 겹쳐 그리지 않음', dup.indexOf('r08') < 0, JSON.stringify(dup));
+  /* ①-3 담당 변경 기록이 먼저 있고 나중에 지운 반 — 변경일 사이 날짜에도 snap으로, 담당은 그때 값 (2026-12-08 Codex 검토, 2027 개편) */
+  const mid = await page.evaluate(() => {
+    var d = viewYmd(), day = classes[0].day;
+    window.__ttSpans['정규'].r07 = [
+      { d: '2000-01-01', before: { teacher: '연주', location: '민트초코' }, after: { teacher: '슈', location: '본원' } },
+      { d: '2999-01-01', end: true, snap: { day: day, start: '8:30', end: '10:00', location: '본원', teacher: '슈', name: '고2 나', roster: '하하' } } ];
+    var c = classesOn(d).find(x => x.id === 'r07');
+    var gone = classesOn('2999-01-02').find(x => x.id === 'r07');
+    delete window.__ttSpans['정규'].r07;
+    return { has: !!c, teacher: c && c.teacher, gone: !!gone };
+  });
+  ok('앞선 변경 뒤 지운 반: 사이 날짜에 보임', mid.has && mid.teacher === '슈' && !mid.gone, JSON.stringify(mid));
   /* ② 변경일(내일) 기준 */
   const after = await page.evaluate(t => classesOn(t).map(c => c.id + ':' + c.teacher + ':' + c.loc).sort(), TOM);
   ok('내일: r01 슈·본원, r02·r09 없음', JSON.stringify(after) === JSON.stringify(['r01:슈:본원', 'r03:지원:화정센터']), JSON.stringify(after));
