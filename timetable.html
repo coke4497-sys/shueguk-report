@@ -7210,7 +7210,18 @@ function classSearchHits(q){
  * 주·요일로 옮겨 가 학생 칩을 찾아 준다 — 다른 주로 당긴 수업도 같다. */
 function weekSearchHits(q){
   var dates = weekDates(), r = weekViewRange(), byId = {}, out = [], used = {}, seen = {};
-  classes.forEach(function(c){ byId[c.id] = c; });
+  // 요일마다 그 날짜의 반 목록 — 지운 반(snap)·퇴원·반 이동으로 빠진 학생도 그때 명단으로 찾는다(2026-12-16 원장님)
+  var wkClasses = [], got = {};
+  Object.keys(dates).forEach(function(dn){
+    var dy = ymdOf(dates[dn]);
+    classesOn(dy).forEach(function(c){
+      if (c.day !== dn || got[c.id]) return;
+      got[c.id] = 1; wkClasses.push(c);
+    });
+  });
+  classes.forEach(function(c){ if (!got[c.id] && c.wk){ got[c.id] = 1; wkClasses.push(c); } });
+  wkClasses.forEach(function(c){ byId[c.id] = c; });
+  classes.forEach(function(c){ if (!byId[c.id]) byId[c.id] = c; });
   var away = {}, came = [];
   weekOnce.forEach(function(o){
     if (!isStudentLog(o)) return;   // 반 단위 기록(주간반이동·보강)은 학생 기록이 아니다
@@ -7225,7 +7236,7 @@ function weekSearchHits(q){
     seen[k] = 1;
     out.push(h);
   }
-  classes.forEach(function(c){
+  wkClasses.forEach(function(c){
     if (c.wk && (c.wk < r.from || c.wk > r.to)) return;   // 다른 주의 '이 주만' 반
     var ymd = ymdFor(c), mvd = wkMovedAway(c.id, ymd), off = wkOffAt(c.id, ymd);
     c.students.forEach(function(nm){
