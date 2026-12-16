@@ -9275,7 +9275,7 @@ function openClassNote(c, ctx){
     crStudentsEnsure().catch(function(){ return null; }),
     CR.ns ? crStudentsEnsure().catch(function(){ return null; }).then(function(){ return crNsOwnResolve(CR.ns, c); }).then(function(){ return crNsLoad(CR.ns, CR.ns.own, c); }).catch(function(e){ console.warn('시험범위 조회 실패', e); CR.ns = null; }) : Promise.resolve(),   // 범위를 못 읽어도 창은 연다(정규처럼)
     crSibLoad(c, bk, ymd).catch(function(){ return []; }),
-    crSfLoad(ymd).catch(function(e){ console.warn('슈핏 문법 과제 조회 실패', e); return null; })
+    crSfLoad(ymd).catch(function(e){ console.warn('H WORK 과제 조회 실패', e); return null; })
   ]).then(function(r){
     if (CR !== mine) return;
     CR.note = r[0][0] || null;
@@ -9939,7 +9939,7 @@ function crRowTasks(r, nm){
  * 그 학생에게 맞고 배정일 ≤ 수업일 ≤ 마감일(없으면 배정일 + 14일)이면 그 수업의 검사 목록에 H WORK 과제 이름 그대로 넣는다
  * (학생 페이지의 '수업에서 확인한 H WORK는 목록에서 뺀다' 규칙과 이어지게). 옆에 제출 결과(점수·오답하기 클리어) 표시,
  * 수행 평가는 선생님이 매긴다. 배정 판정 = s.html noticeMatches, 제출 = 이름(끝 알파벳 뗌)+학년 숫자+학교 — 학교가 다르면 잇지 않는다. */
-var CR_SF_RE = /shuefit/i;
+var CR_SF_RE = /wkly shueguk/i;   // 2026-12-16 원장님 "주간지 과제만 뜨면 돼요" — 슈핏 과제(지난 기말 대비)는 빼고 주간지(wkly shueguk) 과제만
 function crSfTr(v){ return String(v == null ? '' : v).trim(); }
 function crSfGd(s){ s = String(s || '').replace(/\s+/g, ''); var m = s.match(/([1-3])학년/) || s.match(/[고중초]([1-6])/); if (m) return m[1]; var a = s.match(/[1-6]/g); return a ? a[a.length - 1] : ''; }
 function crSfLv(s){ s = String(s || ''); return /고/.test(s) ? '고' : /중/.test(s) ? '중' : /초/.test(s) ? '초' : ''; }
@@ -9998,8 +9998,8 @@ function crSfAll(path){   // 1000줄씩 끝까지 — 마감 지난 과제까지
 }
 function crSfLoad(ymd){
   return Promise.all([
-    crSfAll('/assignments?tool=eq.' + encodeURIComponent('H WORK') + '&item=ilike.*shuefit*&select=seq,date,type,target,item,due&order=seq.asc'),
-    crSfAll('/hwork_submissions?code=ilike.*shuefit*&select=id,ts,teacher,code,school,grade,name,got,total,detail,review,review_at,check_done&order=id.asc')
+    crSfAll('/assignments?tool=eq.' + encodeURIComponent('H WORK') + '&item=ilike.*wkly*&select=seq,date,type,target,item,due&order=seq.asc'),
+    crSfAll('/hwork_submissions?code=ilike.*wkly*&select=id,ts,teacher,code,school,grade,name,got,total,detail,review,review_at,check_done&order=id.asc')
   ]).then(function(r){ return { asg: r[0] || [], subs: r[1] || [] }; });
 }
 function crSfApply(data, ymd){   // CR.sf = {접근코드: [{code, teacher, due, sub}]}
@@ -10047,11 +10047,11 @@ function crSfOf(x, t){ var l = (x && x.stu && CR.sf && CR.sf[x.stu.code]) || [];
 function crSfBadge(x, t){
   var f = crSfOf(x, t); if (!f) return '';
   var s = f.sub;
-  if (!s) return ' <small class="cr-sf no" title="슈핏 문법 H WORK 과제 — 아직 제출하지 않았습니다">H WORK · 미제출</small>';
+  if (!s) return ' <small class="cr-sf no" title="H WORK 과제 — 아직 제출하지 않았습니다">H WORK · 미제출</small>';
   var det = s.detail || {}, rv = s.review || {}, wrong = 0, cl = 0;
   Object.keys(det).forEach(function(q){ var d = det[q]; if (d && d.ok === false){ wrong++; if (rv[q] && rv[q].cleared_at) cl++; } });
   var txt = 'H WORK · 제출 · ' + (s.got == null ? '-' : s.got) + '/' + (s.total == null ? '-' : s.total) + '점' + (wrong ? ' · 오답하기 클리어 ' + cl + '/' + wrong : '');
-  return ' <small class="cr-sf' + (wrong && cl < wrong ? ' part' : ' ok') + '" title="슈핏 문법 H WORK 과제 · 제출 ' + esc(s.ts || '') + '">' + esc(txt) + '</small>';
+  return ' <small class="cr-sf' + (wrong && cl < wrong ? ' part' : ' ok') + '" title="H WORK 과제 · 제출 ' + esc(s.ts || '') + '">' + esc(txt) + '</small>';
 }
 /* 제출했는데 아직 평가하지 않은 H WORK 과제 수(2026-11-19 원장님 "제출한 h work가 있는데 평가하지 않은 것이 있다면 친구 이름에 빨간 원 안 숫자")
  * — 이 수업 검사 목록의 슈핏 문법 H WORK 과제 중 제출 기록이 있고, 이 수업 과제 검사에서 어느 항목도 매기지 않았고 미제출로도 표시하지 않은 것. */
@@ -10083,7 +10083,7 @@ function crSrcOf(x){
   if (!xt.length) head = base ? base.label + ' 과제' + (baseTasks.length < base.tasks.length ? ' (' + (base.tasks.length - baseTasks.length) + '개 뺌)' : '') : '';
   else head = baseTasks.length ? base.label + ' 과제 + 반 전체 추가 과제' : '반 전체에 추가한 과제';
   var sfAdd = crSfTasks(x).filter(function(t){ return xrm.indexOf(t) < 0 && tasks.indexOf(t) < 0; });
-  if (sfAdd.length){ sfAdd.forEach(function(t){ tasks.push(t); }); head = head ? head + ' + 슈핏 문법 H WORK 과제' : '슈핏 문법 H WORK 과제'; }
+  if (sfAdd.length){ sfAdd.forEach(function(t){ tasks.push(t); }); head = head ? head + ' + H WORK 과제' : 'H WORK 과제'; }
   var all = tasks.length;
   tasks = tasks.filter(function(t){ return mine.indexOf(t) < 0; });
   if (!tasks.length) return null;
