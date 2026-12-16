@@ -885,6 +885,7 @@ var PRESELECT = '';
   var m = location.search.match(/[?&]id=([^&]+)/);
   if(m) PRESELECT = decodeURIComponent(m[1]);
 })();
+var URL_RID = PRESELECT;
 
 // 선택한 시험의 '빈 분석지'를 새 탭에서 열어 자동으로 이미지(PNG) 저장
 function openBlankSheet(){
@@ -958,18 +959,21 @@ function myLoad(){
   Promise.all([ nameP,
     all('/tt_classes?select=class_id,name,teacher,roster&book=eq.' + encodeURIComponent('내신') + '&class_id=not.like.w*'),
     all('/students?select=name,school,grade,enrolled,student_id,code,phone_student,phone_parent1,phone_parent2&order=id'),
-    all('/tt_log?select=apply_date,reason&book=eq.' + encodeURIComponent('내신') + '&kind=eq.' + encodeURIComponent('적용일변경') + '&reason=like.*snap*').catch(function(){ return []; })
+    all('/tt_log?select=apply_date,reason&book=eq.' + encodeURIComponent('내신') + '&kind=eq.' + encodeURIComponent('적용일변경') + '&reason=like.*snap*').catch(function(){ return []; }),
+    all('/assignments?select=item,type,target&tool=eq.' + encodeURIComponent('지필고사 분석지') + '&order=seq').catch(function(){ return null; })
   ]).then(function(rs){
+    if(rs[4]){ MY.asg = {}; rs[4].forEach(function(a){ if(a.item) MY.asg[String(a.item)] = { type:a.type||'', target:a.target||'' }; }); }
     var login = rs[0] || '', cls = rs[1] || [], stus = rs[2] || [];
     /* 시간표 개편(2026-12-14)으로 지운 반의 그때 명단(적용일변경 snap) — 개편 전 해의 시험은 그 반 기준으로 거른다
      * (2026-12-15 김지원T "26-2-기말 화정고1·도래울고1 리포트가 뜨지 않습니다" — 지금 반은 2027 새 반이라 맞지 않았다) */
-    var old = [], oldYear = 0;
+    // 해마다 따로 보관한다 — 시험 해에 맞는(그 해 이후 가장 이른) 개편의 명단을 쓴다(2026-12-16 Codex 검토)
+    var oldBy = {};
     (rs[3] || []).forEach(function(r){
       var m = String(r.reason||'').match(/#spec\s*(\{[\s\S]*\})\s*$/); if(!m) return;
       try { var sp = JSON.parse(m[1]); } catch(e){ return; }
       if(!sp || !sp.end || !sp.snap) return;
-      var y = +String(r.apply_date||'').slice(0,4) || 0; if(y > oldYear){ oldYear = y; old = []; }
-      if(y === oldYear) old.push({ name: sp.snap.name, teacher: sp.snap.teacher, roster: sp.snap.roster });
+      var y = +String(r.apply_date||'').slice(0,4) || 0; if(!y) return;
+      (oldBy[y] = oldBy[y] || []).push({ name: sp.snap.name, teacher: sp.snap.teacher, roster: sp.snap.roster });
     });
     MY.name = login;
     MY.all = stus.filter(function(st){ return myTr(st.name) && !/^(퇴원|n|no|off|x|중단|비재원|졸업)$/i.test(myTr(st.enrolled)); });
@@ -982,17 +986,29 @@ function myLoad(){
       var prog = mine.filter(function(c){ return !/확인/.test(c.name||''); });
       if(prog.length) mine = prog;
       if(!mine.length) return null;
-      var names = {}, keys = {};
-      mine.forEach(function(c){ String(c.roster||'').split(/\s+/).map(myPlain).filter(Boolean).forEach(function(n){ names[n] = 1; }); });
-      Object.keys(names).forEach(function(n){
+      var keys = {};
+      // 등록 전 표기('박서연(입학예정)')는 잇지 않고, 앞 괄호 학교('(화정)심지후')가 있으면 그 학교 학생만 —
+      // 같은 이름이 여럿이면 반이름의 학교로 가리고, 그래도 못 가리면 잇지 않는다(학교가 다른 학생은 잇지 않는다, 2026-12-16 Codex 검토)
+      var base = function(x){ return mySchool(x).replace(/[고중]$/, ''); };
+      mine.forEach(function(c){ String(c.roster||'').split(/\s+/).filter(Boolean).forEach(function(tok){
+        if(/\(([^)]*(입학|예비|미정|입테|상담|체험)[^)]*)\)\s*$/.test(tok)) return;
+        var n = myPlain(tok); if(!n) return;
+        var fm = tok.match(/^\(([^)]*)\)/), fs = fm ? base(fm[1]) : '';
         var hit = byName[n] || byName[n.replace(/A$/,'')] || (/[A-Za-z]$/.test(n) ? null : byName[n + 'A']) || [];
+        if(fs) hit = hit.filter(function(st){ return base(st.school) === fs; });
+        else if(hit.length > 1){
+          var cn = String(c.name||'').replace(/\s+/g,'');
+          var hh = hit.filter(function(st){ var b = base(st.school); return b && cn.indexOf(b) >= 0; });
+          hit = hh.length === 1 ? hh : [];
+        }
         hit.forEach(function(st){ keys[JSON.stringify(st)] = st; });
-      });
+      }); });
       return Object.keys(keys).map(function(k){ return keys[k]; });
     }
-    var now = login ? stusOf(cls) : null, before = login && old.length ? stusOf(old) : null;
-    if(!now && !before){ MY.keys = null; MY.ready = true; fillReportSel(); if(STUDENTS_RID) rosterDraw(); return; }
-    MY.stus = now || []; MY.stusOld = before; MY.oldYear = oldYear;
+    var now = login ? stusOf(cls) : null, beforeBy = {}, anyOld = false;
+    if(login) Object.keys(oldBy).forEach(function(y){ var b = stusOf(oldBy[y]); if(b){ beforeBy[y] = b; anyOld = true; } });
+    if(!now && !anyOld){ MY.keys = null; MY.ready = true; fillReportSel(); if(STUDENTS_RID) rosterDraw(); return; }
+    MY.stus = now || []; MY.stusOldBy = beforeBy;
     MY.keys = true; MY.ready = true;
     fillReportSel();
     if(STUDENTS_RID) rosterDraw();
@@ -1006,7 +1022,10 @@ function myOk(rp){
 }
 /* 시험 해가 시간표 개편 해 이전(이하)이면 개편 전 반 명단, 아니면 지금 반 명단 */
 function myStusFor(yy){
-  if(MY.stusOld && MY.oldYear && yy && 2000 + yy <= MY.oldYear) return MY.stusOld;
+  if(MY.stusOldBy && yy){
+    var ys = Object.keys(MY.stusOldBy).map(Number).filter(function(y){ return y >= 2000 + yy; }).sort(function(a,b){ return a - b; });
+    if(ys.length) return MY.stusOldBy[ys[0]];
+  }
   return MY.stus || [];
 }
 function fillReportSel(){
@@ -1019,7 +1038,8 @@ function fillReportSel(){
     return rp_p === p;
   });
   var total = reps.length;
-  reps = reps.filter(myOk);
+  // 주소(?id=)로 연 시험은 담당 학교 밖이어도 남긴다 — 전달받은 링크로 바로 열리게(2026-12-16 Codex 검토)
+  reps = reps.filter(function(rp){ return myOk(rp) || (URL_RID && String(rp.id) === String(URL_RID)); });
   var note = document.getElementById('myNote'), row = document.getElementById('myRow');
   if(row) row.style.display = MY.keys ? '' : 'none';
   if(note) note.textContent = MY.keys ? (document.getElementById('myAll').checked ? '' : MY.name + ' 선생님 담당 학교 시험 ' + reps.length + '개' + (total > reps.length ? ' · 다른 학교 ' + (total - reps.length) + '개 숨김' : '')) : '';
@@ -1067,6 +1087,7 @@ function onReportChange(){
   document.getElementById('report').classList.remove('show');
   document.getElementById('pdfBtn').disabled = true;
   document.getElementById('htmlBtn').disabled = true;
+  UA.sid = null; UA.res = ''; renderUpAlim(null);   // 앞 시험 학생의 알림톡 상자를 남기지 않는다(2026-12-16 Codex 검토)
   STUDENTS_RID = ''; rosterDraw();
   if(!rid){ setStatus(''); return; }
 
@@ -1116,10 +1137,12 @@ function rsList(){
   var list = src.filter(function(st){ return myStuKey(st, yy) === k; });
   if(mine && !list.length){ mine = false; list = MY.all.filter(function(st){ return myStuKey(st, yy) === k; }); }
   var done = {};
-  (STUDENTS||[]).forEach(function(x){ var n = myTr(x.name); done[n] = x; done[n.replace(/[A-Za-z]$/,'')] = done[n.replace(/[A-Za-z]$/,'')] || x; });
+  // 정확히 → 없을 때만 끝의 A를 떼고(B·C는 다른 학생 — 2026-12-16 Codex 검토)
+  var doneA = {};
+  (STUDENTS||[]).forEach(function(x){ var n = myTr(x.name); done[n] = x; var na = n.replace(/A$/,''); doneA[na] = doneA[na] || x; });
   var ok = [], no = [];
   list.sort(function(a,b){ return myTr(a.name).localeCompare(myTr(b.name),'ko'); }).forEach(function(st){
-    var n = myTr(st.name), hit = done[n] || done[n.replace(/[A-Za-z]$/,'')];
+    var n = myTr(st.name), hit = done[n] || doneA[n.replace(/A$/,'')];
     if(hit) ok.push({ st:st, sub:hit }); else no.push(st);
   });
   return { rep:rp, mine:mine, ok:ok, no:no };
@@ -1147,21 +1170,63 @@ function rosterDraw(){
       return '<label><input type="checkbox" class="rsW" value="' + w[0] + '"' + (whos.indexOf(w[0]) >= 0 ? ' checked' : '') + '> ' + w[1] + '</label>'; }).join('') + '</div>' +
       '<button type="button" class="rs-go" id="rsGo"' + (plan.items.length && !RS.busy ? '' : ' disabled') + '>미제출 ' + plan.people + '명에게 알림톡 보내기 (' + plan.items.length + '건)</button>' +
       (plan.miss.length ? '<div class="rs-res err">연락처나 학생 페이지 링크가 없어 못 보내는 친구: ' + plan.miss.map(esc).join(', ') + '</div>' : '') +
+      (plan.unasg.length ? '<div class="rs-res err">이 시험에 배정되지 않아 보내지 않는 친구: ' + plan.unasg.map(esc).join(', ') + ' — 분석지 배정에서 먼저 배정해 주세요.</div>' : '') +
       '<div style="color:#8A958F;font-size:12px;margin-top:6px">‘지필고사 리포트 제작 안내’ 알림톡 — ▶ ' + esc(rsNice(L.rep.title || L.rep.id)) + '</div>';
   }
   if(RS.res) h += '<div class="rs-res ' + (RS.resOk ? 'ok' : 'err') + '">' + esc(RS.res) + '</div>';
   box.innerHTML = h;
 }
 function rsPlan(L, whos){
-  var items = [], miss = [], seen = {}, people = 0;
+  var items = [], miss = [], seen = {}, people = 0, unasg = [];
+  // 이 시험에 배정되지 않은 학생은 학생 페이지에서 시험을 찾을 수 없으니 알림톡도 보내지 않는다 — 분석지 배정 화면과 같은 규칙(2026-12-16 Codex 검토)
+  var a = MY.asg ? (MY.asg[String(L.rep.id)] || {}) : null;
   L.no.forEach(function(st){
     var c = myTr(st.code) || myTr(st.name); if(RS.off[c]) return;
+    if(a && !rsMatches(a.type, a.target, { name:myTr(st.name), school:myTr(st.school), grade:myTr(st.grade), sid:myTr(st.student_id).replace(/^'/,''), code:myTr(st.code) })){ unasg.push(myTr(st.name)); return; }
     var tos = whos.map(function(w){ return { who:w, to:String(st[RS_PHONE[w]]||'').replace(/\D/g,'') }; }).filter(function(t){ return /^01\d{8,9}$/.test(t.to); });
     if(!tos.length || !myTr(st.code)){ miss.push(myTr(st.name)); return; }
     people++;
     tos.forEach(function(t){ if(seen[t.to]) return; seen[t.to] = 1; items.push({ student:myTr(st.name), to:t.to, who:t.who, code:myTr(st.code) }); });
   });
-  return { items:items, miss:miss, people:people };
+  return { items:items, miss:miss, people:people, unasg:unasg, asgUnknown:!a };
+}
+/* 분석지 배정 조건 — analyses.html alMatches 와 같은 규칙(두 벌 — 고치면 함께). 배정이 비면 아무에게도 보내지 않는다. */
+function rsGradeDigit(s){ s = String(s || '').replace(/\s+/g, ''); var m = s.match(/([1-3])학년/) || s.match(/고([1-3])/); if (m) return m[1]; var a = s.match(/[1-3]/g); return a ? a[a.length - 1] : ''; }
+function rsNormGrade(s){ s = myTr(s); if (!s) return ''; var lv = /고/.test(s) ? '고' : (/중/.test(s) ? '중' : (/초/.test(s) ? '초' : '')); if (!lv) return ''; var m = s.match(/([1-6])\s*학년/) || s.match(/(?:고|중|초)\s*([1-6])/); return m ? lv + m[1] : ''; }
+function rsSchool(a, b){
+  a = String(a || '').replace(/\s+/g, ''); b = String(b || '').replace(/\s+/g, '');
+  if (!a || !b) return false; if (a === b) return true;
+  var na = a.replace(/(등학교|고등학교|중학교|학교|고|중)$/, ''), nb = b.replace(/(등학교|고등학교|중학교|학교|고|중)$/, '');
+  if (na && nb && na === nb) return true;
+  return a.indexOf(b) >= 0 || b.indexOf(a) >= 0;
+}
+function rsMatches(type, target, stu){
+  type = myTr(type); target = myTr(target);
+  if (type.indexOf('전체') >= 0) return true;
+  if (type === '' && target === '') return false;
+  var tokens = target.split(/[,\n;\/·\s]+/).map(myTr).filter(Boolean);
+  if (!tokens.length) return false;
+  if (type.indexOf('학년') >= 0){
+    var g = stu.grade.replace(/\s+/g, ''), sg = (stu.school + stu.grade).replace(/\s+/g, '');
+    var gd = rsGradeDigit(stu.grade), ng = rsNormGrade(stu.grade), lvS = /중/.test(g) ? '중' : (/고/.test(g) ? '고' : '');
+    return target.split(/[,\n;\/·]+/).map(myTr).filter(Boolean).some(function(t){
+      var tt = t.replace(/\s+/g, ''); if (!tt) return false;
+      var td = rsGradeDigit(tt); if (td && gd && td !== gd) return false;
+      var lvT = /중/.test(tt) ? '중' : (/고/.test(tt) ? '고' : ''); if (lvT && lvS && lvT !== lvS) return false;
+      if (ng && rsNormGrade(tt) === ng) return true;
+      return tt === g || sg.indexOf(tt) >= 0 || g.indexOf(tt) >= 0;
+    });
+  }
+  return tokens.some(function(t){
+    if (t.indexOf('|') >= 0){
+      var p = t.split('|'), tn = myTr(p[0]), ts = myTr(p[1]), tg = myTr(p[2]);
+      if (!tn || tn !== stu.name) return false;
+      if (ts && stu.school && !rsSchool(ts, stu.school)) return false;
+      if (tg && stu.grade && tg.replace(/\s+/g, '') !== stu.grade.replace(/\s+/g, '')) return false;
+      return true;
+    }
+    return t === stu.name || t === stu.sid || t === stu.code;
+  });
 }
 document.getElementById('rosterBox').addEventListener('click', function(e){
   var b = e.target.closest('[data-rsi]');
@@ -1202,7 +1267,8 @@ function rsSend(){
     if(err){ RS.resOk = false; RS.res = '알림톡을 보내지 못했습니다: ' + err + (okN ? ' (그전 ' + okN + '건은 보냈어요)' : ''); }
     else { RS.resOk = !bad.length; RS.res = '알림톡 ' + okN + '건을 보냈습니다.' + (dup ? ' 오늘 같은 제목으로 이미 받은 ' + dup + '건은 건너뛰었어요.' : '') + (bad.length ? ' 실패: ' + bad.join(', ') : ''); }
     rosterDraw();
-    if(typeof shuegukActivity === 'function') try { shuegukActivity('지필 리포트', '미제출 알림톡', title, okN + '건', true); } catch(e){}
+    // 실제로 보낸 건이 있을 때만 알린다 — 일부만 나가고 멈췄으면 그 사정도 함께(2026-12-16 Codex 검토)
+    if(okN && typeof shuegukActivity === 'function') try { shuegukActivity('지필 리포트', '미제출 알림톡', title, okN + '건' + (err ? ' · 중간에 멈춤: ' + err : (bad.length ? ' · 실패 ' + bad.length + '건' : '')), true); } catch(e){}
   });
 }
 
@@ -1525,10 +1591,12 @@ var UA_WHO = [['학부모1','학부모님1'],['학부모2','학부모님2'],['�
 function uaSch(v){ return myTr(v).replace(/\s+/g,'').replace(/고등학교$/,'고').replace(/중학교$/,'중'); }
 function uaStu(s){
   if(!s || !MY.all) return null;
-  var nm = myTr(s.name), base = nm.replace(/[A-Za-z]$/,''), sc = uaSch(s.school);
-  var c = MY.all.filter(function(st){ var n = myTr(st.name); return n === nm || n.replace(/[A-Za-z]$/,'') === base; })
-    .filter(function(st){ return sc ? uaSch(st.school) === sc : myTr(st.student_id).replace(/^'/,'') === String(s.parentPhone || '-'); });
-  if(c.length > 1){ var ex = c.filter(function(st){ return myTr(st.name) === nm; }); if(ex.length) c = ex; }
+  // 이름은 괄호를 떼고 정확히 → 없을 때만 끝의 A를 떼고(B·C는 다른 학생), 학부모 번호가 다르면 다른 학생(2026-12-16 Codex 검토)
+  var nm = myPlain(s.name), base = nm.replace(/A$/,''), sc = uaSch(s.school), pp = String(s.parentPhone || '');
+  var pool = MY.all.filter(function(st){ return sc ? uaSch(st.school) === sc : myTr(st.student_id).replace(/^'/,'') === (pp || '-'); });
+  var c = pool.filter(function(st){ return myPlain(st.name) === nm; });
+  if(!c.length) c = pool.filter(function(st){ return myPlain(st.name).replace(/A$/,'') === base; });
+  if(pp) c = c.filter(function(st){ var id = myTr(st.student_id).replace(/^'/,''); return !id || id === pp; });
   if(c.length > 1 && s.parentPhone){ var byId = c.filter(function(st){ return myTr(st.student_id).replace(/^'/,'') === String(s.parentPhone); }); if(byId.length) c = byId; }
   return c.length === 1 ? c[0] : null;
 }
@@ -1567,6 +1635,7 @@ document.getElementById('teacherName').addEventListener('input', function(){ if(
 document.getElementById('upAlim').addEventListener('click', function(e){ if(e.target.id === 'uaGo') upAlimSend(); });
 function upAlimSend(){
   var s = UA.sid; if(!s || !s.sentAt || UA.busy) return;
+  if((STUDENTS||[]).indexOf(s) < 0){ UA.sid = null; renderUpAlim(null); return; }   // 지금 고른 시험의 학생일 때만
   var st = uaStu(s); if(!st || !myTr(st.code)) return;
   var teacher = document.getElementById('teacherName').value.trim() || s.teacherName || LOGIN_TEACHER || '';
   var T = uaTitles(teacher, s), seen = {}, items = [];
