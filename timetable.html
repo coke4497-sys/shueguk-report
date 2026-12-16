@@ -5591,10 +5591,11 @@ function buildDayGrid(list){
 }
 
 /* 모바일 목록 보기(오늘의 시간표) — 그리드 대신 수업을 카드로.
- * 구역(정리정독→화정센터→민트초코→본원) 순서로 묶고, 구역 안에서는 시간순 (2026-08-20 사용자 확정).
+ * 구역은 그리드와 같은 센터 순서(WK_LOC_ORDER — 본원→민트초코→화정센터→정리정독→도래울센터, 2026-12-16 원장님 "같게")로 묶고,
+ * 구역 안에서는 시간순.
  * 진행 중 수업은 테두리 강조, 끝난 수업은 흐리게. 카드 자체는 blockEl 재사용이라
  * 출석 체크·1회 이동·특이사항 등 모든 기능이 그리드와 동일하게 동작한다. */
-var LOC_ORDER = ['정리정독', '화정센터', '민트초코', '본원'];
+var LOC_ORDER = ['본원', '민트초코', '화정센터', '정리정독', '도래울센터'];   // WK_LOC_ORDER 와 같게
 function narrowScreen(){ return window.innerWidth < 760; }
 function useListView(){ return narrowScreen() && (localStorage.getItem('tt_mview') || 'list') === 'list'; }
 function mviewToggleBtn(){
