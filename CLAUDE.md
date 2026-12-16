@@ -1092,6 +1092,12 @@ s.html '주말 실전 모의고사 · 성적' 화면 맨 위(회차 탭 위)에 
 ## 공지 확인(별 +1) — 수파베이스가 원본 (2026-08-26)
 - s.html 공지 [확인했습니다 ⭐]가 `notice_read_submit` RPC 먼저(022 — 학생·공지 가시성·중복 판정까지 서버 함수에서), 성공 시 시트 '공지확인' 사본을 옛 백엔드로 뒤에서 기록, 실패 시 옛 경로 폴백. 공지 등록·별 보너스·설정값 원본은 그대로 시트·백엔드(교사 전용·드문 저장 — 유지 결정). 일일 점검은 notice_reads 보고만. 자세한 것은 `supabase/README.md` '공지 확인' 절.
 
+## 어휘 테스트 중등/고등 따로 켜기 (2026-12-16 원장님 "어휘테스트를 학년별로 켤수있을까요?" → "중등 고등으로 구분")
+- 설정 항목이 네 벌: **'어휘 테스트 중등'·'어휘 테스트 고등'·'어휘 주차 중등'·'어휘 주차 고등'**('설정' 탭 + report_config 미러). **급 항목이 비어 있으면 공통 항목('어휘 테스트'·'어휘 주차')을 그대로 쓴다** — 아직 안 정한 급은 종전처럼 동작. 같은 규칙이 세 벌: 백엔드 `vocaLevel_`/`vocaCfg_`(getStudent·vocaStatus), s.html 수파베이스 경로(cfgMap, `levelGrade`로 급), SQL `voca_level_`/`voca_cfg_key_`/`voca_open_(lv)`(116 — `voca_submit`이 제출 본문 grade로 급 판정, 2026-12-16 실제 적용). 고치면 함께.
+- 백엔드 액션: `vocaStatus&grade=`(학년·학년 코드 h1/m2·'중등'/'고등' → 그 급의 open·week, 응답에 `levels{중등,고등}` 함께) · `setVoca&level=`·`setVocaWeek&level=`(level 없으면 옛날처럼 공통 항목 — 옛 화면 호환). 설정로그에도 급 항목 이름으로 남는다.
+- 화면: 허브 voca.html 토글 상자가 중등·고등 둘(급마다 켜기/끄기 + 열린 주차, 미러도 급 항목으로) · 어휘 test.html/review.html이 `grade=`(학년 코드)로 조회 · 어휘 Code.gs `vocaStatus_(grade)` 급별 캐시(예비 경로).
+- 검증: `node tools/voca-level-stub-test.js`(14건 — 급 항목 없음→공통, 급별 저장·조회, 공통 저장은 다른 급에 영향 없음) · 실 DB 왕복(임시 급 항목 넣고 고1 10주차 ok/9주차 wrong_week/중2 closed/학년 없음 공통 → 정리) · 브라우저(세션 스크래치패드 voca-level-e2e.js 11건 — 토글 상자 둘·급별 저장·미러 키·학생 페이지 급별 차단). **재배포 필요**: 리포트 백엔드(vocaStatus/setVoca/getStudent)·어휘 Code.gs(예비 경로) — 재배포 전엔 토글 화면이 공통 값을 둘 다에 보이고 저장은 공통 항목에 들어간다(해롭지 않음).
+
 ## 어휘 테스트 제출 — 수파베이스가 원본 (2026-08-26)
 - test.html 제출이 `voca_submit` RPC 먼저(021 마이그레이션 — 열린 주차·운영 판정은 report_config 미러), 성공 시 시트 사본을 옛 백엔드로 no-cors 전송, 실패 시 옛 경로 폴백. 거절(wrong_week·closed)을 이제 학생에게 표시. 티쳐스 대시보드는 어긋나도 원본 화면 유지(사본 없는 줄은 삭제 잠금). 일일 점검 --voca는 시트에만 있는 행만 추가. 자세한 것은 `supabase/README.md` '어휘 테스트 제출' 절과 shueguk-voca CLAUDE.md.
 
