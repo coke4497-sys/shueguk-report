@@ -2743,7 +2743,10 @@
       if (tt.length) parts.push('시간표 명단 '+t1.ok+'건 정리'+(t1.fail?' ('+t1.fail+'건 실패)':''));
       if (tl.length) parts.push('주간 기록 '+t2.ok+'건 삭제'+(t2.fail?' ('+t2.fail+'건 실패)':''));
       if (t3 && (t3.ok || t3.fail)) parts.push('2027 시간표 계획 '+t3.ok+'건에서 뺌'+(t3.fail?' (실패 — 다시 시도해 주세요)':''));
-      setStatus('leaveStatus','✓ '+parts.join(' · ')+(to==='퇴원'?' — 기록은 모두 남겨 두었어요.':''), (fail||t1.fail||t2.fail||(t3&&t3.fail))?'err':'ok');
+      var anyFail = fail||t1.fail||t2.fail||(t3&&t3.fail);
+      // 퇴원 처리 완료를 분명히 알린다(2026-12-17 원장님) — 슈톡 정리 글에도 1분 안에 '완료'로 바뀐다
+      var head = (to==='퇴원' && ids.length && ok && !anyFail) ? '퇴원 처리가 완료되었습니다. 슈톡 정리 글에도 완료로 표시돼요. ' : '';
+      setStatus('leaveStatus','✓ '+head+parts.join(' · ')+(to==='퇴원'?' — 기록은 모두 남겨 두었어요.':''), anyFail?'err':'ok');
       try { if (window.shuegukActivity) shuegukActivity('아웃 슈스', to==='퇴원'?'퇴원 처리':'재원 복귀', names || $('x-name').value.trim(), parts.join(' · '), true); } catch (e) {}
       LINKS = null; ROSTER_CACHE = null;
       var keep = $('leaveStatus').textContent, kc = $('leaveStatus').className;

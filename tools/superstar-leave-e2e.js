@@ -73,7 +73,7 @@ const srv = http.createServer((q, r) => {
   const pp = patches.find(p => /\/tt_plan_students\?/.test(p.u));
   ok('2027 계획 — 이름·학교가 맞는 줄만 excluded (다른 학교·다른 이름 제외)', pp && pp.b.excluded === true && /id=in\.\(11,12\)/.test(pp.u), pp && pp.u);
   r = await pg.evaluate(() => ({ st: document.getElementById('leaveStatus').textContent, back: getComputedStyle(document.getElementById('backBtn')).display }));
-  ok('완료 안내 — 기록은 모두 남김', /퇴원 처리 1명/.test(r.st) && /기록은 모두 남겨/.test(r.st) && /2027 시간표 계획 2건/.test(r.st), r.st);
+  ok('완료 안내 — 퇴원 처리가 완료되었습니다 · 기록은 모두 남김', /퇴원 처리가 완료되었습니다/.test(r.st) && /퇴원 처리 1명/.test(r.st) && /기록은 모두 남겨/.test(r.st) && /2027 시간표 계획 2건/.test(r.st), r.st);
   ok('퇴원 뒤 다시 검색하면 [재원으로 되돌리기]가 보임', r.back !== 'none');
   await pg.click('#backBtn');
   await pg.waitForFunction(() => /재원으로 되돌림 1명/.test(document.getElementById('leaveStatus').textContent), null, { timeout: 8000 });
