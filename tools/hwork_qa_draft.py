@@ -307,9 +307,11 @@ def typed(days, by, cache):
 
 
 # 학년 담당 선생님 — 리포트 111 private.hwork_grade_teachers_ · H WORK hw-teacher.js WKLY_GRADE 와 같은 표(고치면 함께)
-GRADE_TEACHERS = {'고3': ['이수경', '배선주', '우현정'], '고2': ['김현지', '김덕기', '이한슬', '남주혜'],
-                  '고1': ['김지원', '이승연', '김사명', '남주혜'], '중3': ['이은지', '박예솔'],
-                  '중2': ['박예솔', '남주혜'], '중1': ['박예솔', '남주혜']}
+GRADE_TEACHERS = {'고3': ['이수경', '배선주', '우현정'], '고2': ['김현지', '김덕기', '이한슬'],
+                  '고1': ['김지원', '이승연', '김사명'], '중3': ['이은지', '박예솔'],
+                  '중2': ['박예솔'], '중1': ['박예솔']}
+# 센터 담당 — 그 학교 학생만(2026-12-17 원장님 "도래울센터 학생만 남주혜선생님에게") · 리포트 118 · hw-teacher.js CENTER
+CENTER_TEACHERS = {'남주혜': ('도래울', ['중1', '중2', '중3', '고1', '고2'])}
 LADDER = ['초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3']
 
 
@@ -348,7 +350,10 @@ def tell_teachers(rows):
     for x in rows:
         s = subs.get(x['sub_id']) or {}
         gk = grade_key(s.get('grade'), s.get('ts'))
-        to = GRADE_TEACHERS.get(gk) or ['이수경']
+        to = list(GRADE_TEACHERS.get(gk) or [])
+        sch = re.sub(r'\s', '', s.get('school') or '')
+        to += [n for n, (pre, gs) in CENTER_TEACHERS.items() if sch.startswith(pre) and gk in gs and n not in to]
+        to = to or ['이수경']
         what = '서술형 첨삭' if x['after_id'] < 0 else '질문 답장'
         off = (x.get('note') or '').strip().startswith('문제와 관계없는 글')   # 2026-12-17 원장님 — 문제 말고 다른 이야기
         head, why = (('[H WORK 학생 글 확인]', '문제와 관계없는 글이 질문으로 올라왔어요. 학생 글을 직접 확인해 주세요.') if off else
