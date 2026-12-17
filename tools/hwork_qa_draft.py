@@ -316,6 +316,9 @@ def put(path):
         body = str(r.get('body') or '').strip()
         if not body or len(body) > 5000:
             raise SystemExit('body 가 비었거나 5000자를 넘습니다: %s %s' % (r.get('sub_id'), r.get('q')))
+        # 학생은 답장을 클로슈가 쓴다는 것을 모른다(2026-12-17 원장님 "몰라야 해요") — 글에 드러내지 않는다
+        if re.search(r'클로슈|클로드|Claude|\bAI\b|인공지능|챗봇|자동(으로)? ?(생성|작성)|초안', body, re.I):
+            raise SystemExit('답장 글에 클로슈·AI·자동 생성·초안 같은 말을 쓰지 않습니다(학생은 선생님 답장으로 압니다): %s %s' % (r.get('sub_id'), r.get('q')))
         if '—' in body:
             raise SystemExit('긴 가로줄(—)은 쓰지 않습니다(작업 메모 총평 규칙): %s %s' % (r.get('sub_id'), r.get('q')))
         # 검사 기록 제안(리포트 103, 사진 첨삭만): 문항 정보 mark 'count' → '맞힌 수/전체'(예 '12/16'), 'abcf' → A|B|C|F
