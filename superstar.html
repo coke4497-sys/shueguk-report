@@ -1740,7 +1740,18 @@
   function unlock(){
     document.body.classList.remove('locked'); loadRoster(); loadNewList(); ttPickerFill();
     var h=(location.hash||'').replace('#','');   // superstar.html#star 처럼 열면 그 기능으로 바로
+    // 슈톡 [퇴원] 정리 글의 [퇴원 처리하기] — superstar.html?leave=이름&school=학교#out 이면 아웃 슈스에서 그 이름을 바로 찾는다(2026-12-17 원장님)
+    // showTab 이 주소를 고치므로 먼저 읽는다
+    var lq=null; try{ lq=new URLSearchParams(location.search); }catch(e){}
     if(['new','out','link','star','wait'].indexOf(h)>=0) showTab(h);
+    var lv=lq && (lq.get('leave')||'').trim();
+    if(lv){
+      showTab('out'); $('x-name').value=lv;
+      var lsch=(lq.get('school')||'').trim();
+      SCAN_AFTER=function(){ setStatus('leaveStatus','슈톡에서 넘어왔습니다 — '+(lsch?lsch+' ':'')+lv+' 학생의 기록인지 확인한 뒤 [퇴원 처리]를 눌러 주세요. 통통통에서는 따로 처리해야 합니다.'); };
+      try{ history.replaceState(null,'',location.pathname+'#out'); }catch(e){}
+      setTimeout(function(){ scan(); }, 0);
+    }
   }
   function checkLock(){
     var v=$('lockInput').value, ok=false;
