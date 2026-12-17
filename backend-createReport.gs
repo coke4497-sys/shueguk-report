@@ -442,29 +442,35 @@ function collectMockSignups_(info) {
 function doGet(e) {
   var p = (e && e.parameter) ? e.parameter : {};
   // 어휘 테스트 켜짐 상태 + 열린 주차 조회 (티쳐스 페이지 토글·주차 드롭다운용)
+  //  grade(학년 '고1'·학년 코드 'h1'·'중등'/'고등')를 주면 그 급의 값, 없으면 공통 값.
+  //  levels에 중등·고등 둘 다 담는다(티쳐스 화면용). — 2026-12-16 중등/고등 분리
   if (p.action === 'vocaStatus') {
     var ssv = SpreadsheetApp.getActiveSpreadsheet();
-    var wkv = configVal_(ssv, '어휘 주차', '');
-    return json({ result:'success', open: configOpen_(ssv, '어휘 테스트', true), week: wkv ? parseInt(wkv, 10) : null });
+    var stv = vocaCfg_(ssv, vocaLevel_(p.grade));
+    return json({ result:'success', open: stv.open, week: stv.week,
+                  levels: { '중등': vocaCfg_(ssv, '중등'), '고등': vocaCfg_(ssv, '고등') } });
   }
   // 어휘 테스트 켜기/끄기 (비밀번호 필요) — '설정' 탭에 열림/중단 기록
+  //  level('중등'|'고등')을 주면 그 급의 항목('어휘 테스트 중등'), 없으면 공통 항목(옛 화면 호환)
   if (p.action === 'setVoca') {
     if (String(p.pw || '') !== TEACHER_PW) return json({ result:'error', message:'unauthorized' });
     var vopen = (p.open === '1' || p.open === 'true');
     var ssv2 = SpreadsheetApp.getActiveSpreadsheet();
-    setConfig_(ssv2, '어휘 테스트', vopen ? '열림' : '중단');
-    logConfig_(ssv2, '어휘 테스트', vopen ? '열림' : '중단');
-    return json({ result:'success', open: vopen });
+    var vkey = vocaCfgKey_('어휘 테스트', p.level);
+    setConfig_(ssv2, vkey, vopen ? '열림' : '중단');
+    logConfig_(ssv2, vkey, vopen ? '열림' : '중단');
+    return json({ result:'success', open: vopen, level: vocaLevel_(p.level) || '' });
   }
-  // 열린 어휘 주차 지정 (비밀번호 필요) — '설정' 탭에 주차 번호 기록
+  // 열린 어휘 주차 지정 (비밀번호 필요) — '설정' 탭에 주차 번호 기록 (level은 setVoca와 같음)
   if (p.action === 'setVocaWeek') {
     if (String(p.pw || '') !== TEACHER_PW) return json({ result:'error', message:'unauthorized' });
     var wset = parseInt(p.w, 10);
     if (!(wset >= 1)) return json({ result:'error', message:'bad week' });
     var ssw = SpreadsheetApp.getActiveSpreadsheet();
-    setConfig_(ssw, '어휘 주차', String(wset));
-    logConfig_(ssw, '어휘 주차', String(wset));
-    return json({ result:'success', week: wset });
+    var wkey = vocaCfgKey_('어휘 주차', p.level);
+    setConfig_(ssw, wkey, String(wset));
+    logConfig_(ssw, wkey, String(wset));
+    return json({ result:'success', week: wset, level: vocaLevel_(p.level) || '' });
   }
   // 학생 명단(roster) — 티쳐스 공지·선택 위젯용. 민감정보(학생ID=비밀번호)는 제외.
   if (p.action === 'roster')     { return getRoster(); }
@@ -844,10 +850,11 @@ function getStudent(opts) {
   // 슈퍼스타 별: 총 별 개수 + 출처별 내역 + 최근 깜짝 보너스
   resp.stars = collectStars_(ss, info, key, siblingShared);
   // 어휘 테스트 켜짐/꺼짐 (설정 탭의 '어휘 테스트' 값. 기본 열림)
-  resp.vocaOpen = configOpen_(ss, '어휘 테스트', true);
+  //  중등/고등을 따로 켠다(2026-12-16) — 학생 학년의 급 항목이 있으면 그것, 없으면 공통 항목
+  var vcfg = vocaCfg_(ss, vocaLevel_(info.grade));
+  resp.vocaOpen = vcfg.open;
   // 어휘 주차: 교사가 연 주차(없으면 null → 학생 카드 준비 중)
-  var vwk = configVal_(ss, '어휘 주차', '');
-  resp.vocaWeek = vwk ? parseInt(vwk, 10) : null;
+  resp.vocaWeek = vcfg.week;
   // 접속 지연 대책(2026-08-19): 학생 페이지가 따로 묻던 것들을 함께 담는다 (실패 시 null → 직접 조회 폴백)
   resp.mockGates = mockGates_();                 // 모의고사 신청 가능 학년·요일 (60초 공유 캐시)
   if (resp.vocaOpen !== false && resp.vocaWeek) {
@@ -2496,6 +2503,36 @@ function configVal_(ss, label, dflt) {
     if (String(v[i][0] || '').trim() === label) return String(v[i][1] || '').trim();
   }
   return dflt;
+}
+
+/* ── 어휘 테스트 중등/고등 분리 (2026-12-16 원장님 "중등 고등으로 구분") ──
+ * 설정 항목: '어휘 테스트 중등'·'어휘 테스트 고등'·'어휘 주차 중등'·'어휘 주차 고등'.
+ * 급 항목이 비어 있으면(아직 안 정함) 공통 항목 '어휘 테스트'·'어휘 주차'를 그대로 쓴다 —
+ * 바꾸는 중에도 종전처럼 동작. 같은 규칙이 s.html(수파베이스 경로)·voca_submit(SQL)에도 있다. */
+function vocaLevel_(g) {
+  var s = String(g == null ? '' : g).trim();
+  if (!s) return '';
+  if (s === '중등' || s === '고등') return s;
+  var lo = s.toLowerCase();
+  if (lo === 'm' || /^m[1-3]$/.test(lo)) return '중등';
+  if (lo === 'h' || /^h[1-3]$/.test(lo)) return '고등';
+  if (s.indexOf('중') >= 0) return '중등';
+  if (s.indexOf('고') >= 0) return '고등';
+  return '';
+}
+function vocaCfgKey_(base, level) {
+  var lv = vocaLevel_(level);
+  return lv ? (base + ' ' + lv) : base;
+}
+function vocaCfg_(ss, level) {
+  var lv = vocaLevel_(level);
+  var openKey = '어휘 테스트', weekKey = '어휘 주차';
+  if (lv) {
+    if (configVal_(ss, '어휘 테스트 ' + lv, '') !== '') openKey = '어휘 테스트 ' + lv;
+    if (configVal_(ss, '어휘 주차 ' + lv, '') !== '') weekKey = '어휘 주차 ' + lv;
+  }
+  var wk = configVal_(ss, weekKey, '');
+  return { open: configOpen_(ss, openKey, true), week: wk ? (parseInt(wk, 10) || null) : null };
 }
 
 /** '설정' 탭에서 label 항목(A열)의 값(B열)을 보고 켜짐/꺼짐 판단.
