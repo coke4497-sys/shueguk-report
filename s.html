@@ -265,6 +265,12 @@
   /* 복습 영상 (2026-09-27) — 유튜브 복습 영상 시청. 화면이 보이는 동안 재생된 시간만 센다 */
   #reviewView{display:none;}
   #planView{display:none;}
+  #scView{display:none;}
+  .sc-note{white-space:pre-line;font-size:.92rem;line-height:1.7;}
+  .sc-meta{font-size:.82rem;color:var(--ink-soft);margin:2px 0 8px;}
+  .sc-memo{font-size:.84rem;color:var(--ink);background:#F7F4FA;border-radius:10px;padding:8px 11px;margin:6px 0 4px;white-space:pre-line;}
+  .sc-clash{color:#B0525D}
+  .sc-mine{font-size:.88rem;font-weight:700;color:#5A4A6A;margin:8px 0 2px;}
   /* 학력평가 성적(2026-10-21, 057) — 학교 모의고사 점수·틀린 문항을 회차마다 입력·누적. 회차 하나 = 별 +1 */
   #smView{display:none;}
   /* 시간표 조사(2026-11-05, 062) — 새 시간표로 바꿀 때 안 되는 시간을 골라 제출. 조사 하나 = 별 +1 */
@@ -1220,6 +1226,17 @@
   <footer><p>이수경국어 Shueguk · 학생용</p></footer>
 </main></div>
 
+<!-- 방학 특강 수강신청 (2026-12-17, 120) — 특강마다 반 하나, 정원 선착순 -->
+<div id="scView"><main class="wrap gwrap">
+  <div class="gv-bar">
+    <button class="gv-back" onclick="scBack()" id="scBackBtn"></button>
+    <span class="gv-ttl">특강 신청</span>
+  </div>
+  <div class="pl-msg" id="scMsg"></div>
+  <div id="scBody"></div>
+  <footer><p>이수경국어 Shueguk · 학생용</p></footer>
+</main></div>
+
 <!-- 예비 고1 반 신청 (2026-10-17, 053) — 27 예상 정규 시간표에서 나 반 고르기·가 반 옮기기(선착순) -->
 <div id="planView"><main class="wrap gwrap">
   <div class="gv-bar">
@@ -1608,7 +1625,7 @@ var IS_ID = false;
 var STATE = { info:null, authed:false, exams:null, examCount:0, notices:null, homework:null, analyses:null, clinic:null, stars:null, vocaOpen:null, vocaWeek:null, mockGrades:null, mockOpen:null, clinicEligible:null, vocaTaken:null, mockSignups:null, mockFromServer:false, mockGatesFromServer:false, vocaFromServer:false, clinicFromServer:false, hwcheck:null, qq:null, qqLoading:false, qqTeachers:null, review:null, reviewLoading:false };
 
 function showError(title, msg){
-  hide('loadBox'); hide('hubView'); $('gradeView').style.display='none'; $('mockHubView').style.display='none'; $('mockView').style.display='none'; $('clinicView').style.display='none'; $('hwcheckView').style.display='none'; $('questionView').style.display='none'; $('reviewView').style.display='none'; $('planView').style.display='none'; $('smView').style.display='none'; $('avView').style.display='none'; $('lhView').style.display='none';
+  hide('loadBox'); hide('hubView'); $('gradeView').style.display='none'; $('mockHubView').style.display='none'; $('mockView').style.display='none'; $('clinicView').style.display='none'; $('hwcheckView').style.display='none'; $('questionView').style.display='none'; $('reviewView').style.display='none'; $('planView').style.display='none'; $('scView').style.display='none'; $('smView').style.display='none'; $('avView').style.display='none'; $('lhView').style.display='none';
   $('errTitle').textContent = title || '불러올 수 없습니다';
   $('errMsg').textContent = msg || '';
   show('errBox');
@@ -2661,6 +2678,19 @@ function renderHub(){
               '<span class="go">'+(plDo?'신청 ':'열기 ')+svg(ICON.arrow)+'</span></button>';
   }
 
+  // 방학 특강 수강신청 (2026-12-17, 120) — 신청을 연 특강이 있거나 내가 신청한 특강이 있을 때만
+  if(STATE.sc === undefined && !SC.loading) scRefresh(true);
+  var sc0 = STATE.sc || [];
+  if(sc0.length){
+    var scOpen = sc0.filter(function(c){ return c.open; }), scMine = sc0.filter(function(c){ return c.mine; });
+    var scTodo = scOpen.filter(function(c){ return !c.mine; }).length;
+    var scDesc = scMine.length ? ('신청 ' + scMine.length + '개 · ' + (scOpen.length ? '마감 전까지 바꿀 수 있어요' : '신청이 마감됐어요')) : '반을 골라 신청해 주세요 · 선착순';
+    html += '<button class="card t-lav" onclick="openSc()">' +
+              '<span class="icon">'+svg(ICON.cal)+(scTodo?'<span class="new-dot">'+scTodo+'</span>':'')+'</span>' +
+              '<h3>특강 신청</h3><p class="desc">'+esc(scDesc)+'</p>' +
+              '<span class="go">'+(scTodo?'신청 ':'열기 ')+svg(ICON.arrow)+'</span></button>';
+  }
+
   // 과제 검사 카드는 2026-10-02 원장님 "학생 개별 페이지의 과제 검사 메뉴 불필요"로 뺐다 — 과제 검사 결과는 수업 리포트 카드 안에서 본다
 
   // 질문 대기열 상태 (2026-09-06) — 클리닉 카드 안에 '질문하기'가 들어 있어 카드 설명에 상태를 붙인다
@@ -2793,7 +2823,7 @@ function renderHub(){
 
   renderStars();   // 슈퍼스타 별 카드 (백엔드가 stars를 주면 표시)
 
-  hide('loadBox'); hide('errBox'); $('gradeView').style.display='none'; $('noticeView').style.display='none'; $('homeworkView').style.display='none'; $('mockHubView').style.display='none'; $('mockView').style.display='none'; $('clinicView').style.display='none'; $('hwcheckView').style.display='none'; $('questionView').style.display='none'; $('reviewView').style.display='none'; $('planView').style.display='none'; $('smView').style.display='none'; $('avView').style.display='none'; $('lhView').style.display='none'; show('hubView');
+  hide('loadBox'); hide('errBox'); $('gradeView').style.display='none'; $('noticeView').style.display='none'; $('homeworkView').style.display='none'; $('mockHubView').style.display='none'; $('mockView').style.display='none'; $('clinicView').style.display='none'; $('hwcheckView').style.display='none'; $('questionView').style.display='none'; $('reviewView').style.display='none'; $('planView').style.display='none'; $('scView').style.display='none'; $('smView').style.display='none'; $('avView').style.display='none'; $('lhView').style.display='none'; show('hubView');
   noticePopupMaybe();   // 미확인 공지 팝업(허브 화면일 때만, 탭당 한 번)
 }
 
@@ -4858,6 +4888,93 @@ var RVC = (function(){
   return { bitsFrom: bitsFrom, pct: pct, merge: merge, step: step, fmt: fmt, ytId: ytId };
 })();
 /* ==/REVIEW-CORE== */
+
+/* ── 방학 특강 수강신청 (2026-12-17 원장님, 120) ─────────────────
+ * 선생님이 티쳐스 [특강 신청]에서 특강·반·정원을 만들고 신청을 열면 대상 학년 학생에게 카드가 보인다.
+ * 특강마다 반 하나만 — 다른 반을 누르면 옮긴다. 정원·마감·학년은 서버(sc_pick)가 잠금 안에서 확인한다. */
+var SC = { loading: false, busy: false };
+function scRefresh(quiet){
+  SC.loading = true;
+  return rvRpc('sc_mine').then(function(r){
+    SC.loading = false;
+    STATE.sc = (r && r.ok) ? (r.items || []) : [];
+    STATE.scNotes = (r && r.ok) ? (r.notes || []) : [];
+    if ($('scView').style.display === 'block') scRender();
+    else if (quiet && $('hubView').style.display !== 'none') renderHub();
+  }).catch(function(){ SC.loading = false; if (STATE.sc === undefined) STATE.sc = []; if ($('scView').style.display === 'block') scRender(); });
+}
+function openSc(){
+  hide('hubView'); $('scView').style.display = 'block'; window.scrollTo(0, 0);
+  $('scBackBtn').innerHTML = svg(ICON.back) + ' 메뉴';
+  scMsg('', ''); scRender(); scRefresh();
+}
+function scBack(){ $('scView').style.display = 'none'; show('hubView'); renderHub(); window.scrollTo(0, 0); }
+function scMsg(t, k){ var e = $('scMsg'); e.textContent = t; e.className = 'pl-msg' + (t ? ' on ' + k : ''); }
+function scMd(d){ var x = new Date(String(d) + 'T00:00:00'); return isNaN(x) ? '' : (x.getMonth() + 1) + '/' + x.getDate() + '(' + '일월화수목금토'.charAt(x.getDay()) + ')'; }
+function scWhen(k){ return k.day + ' ' + k.start + '~' + k.end; }
+function scMin(t){ t = String(t||'').replace(/\s/g,''); var m = t.match(/^(오전|밤)?(\d{1,2}):(\d{2})$/); if (!m) return null;
+  var h = +m[2], n = +m[3]; if (m[1] === '밤') h = h < 12 ? h + 12 : h; else if (!m[1] && h < 10) h += 12; return h * 60 + n; }
+function scSpan(k){ var s = scMin(k.start), e = scMin(k.end); if (s == null || e == null) return null; if (e <= s) e += 720; return [s, e]; }
+function scHit(a, ca, b, cb){ // 두 특강 반이 기간·요일·시간 모두 겹치나 (서버 121 sc_clash_ 와 같은 규칙)
+  if (!a || !b || a.day !== b.day) return false;
+  if (ca.ends && cb.starts && ca.ends < cb.starts) return false; if (cb.ends && ca.starts && cb.ends < ca.starts) return false;
+  var x = scSpan(a), y = scSpan(b); return !!(x && y && x[0] < y[1] && y[0] < x[1]); }
+function scClashOf(c, k){ // 내가 신청한 다른 특강 반과 겹치면 그 이름
+  var hit = ''; (STATE.sc || []).forEach(function(o){ if (hit || o.id === c.id || !o.mine) return;
+    var m = (o.classes || []).filter(function(x){ return x.id === o.mine; })[0]; if (scHit(k, c, m, o)) hit = o.title + ' ' + m.label; });
+  return hit; }
+function scRender(){
+  var list = STATE.sc, box = $('scBody');
+  if (list === undefined){ box.innerHTML = '<div class="rv-empty">불러오는 중…</div>'; return; }
+  if (!list.length){ box.innerHTML = '<div class="rv-empty">지금 신청할 수 있는 특강이 없어요.</div>'; return; }
+  box.innerHTML = (STATE.scNotes || []).map(function(n){ return '<div class="pl-box sc-note">' + esc(n.body) + '</div>'; }).join('') +
+    '<p class="pl-state open">특강마다 반 하나를 고릅니다. 선착순이라 정원이 차면 마감돼요. 신청 기간에는 다른 반으로 옮기거나 취소할 수 있습니다.</p>' +
+    list.map(function(c){
+      var mineK = (c.classes || []).filter(function(k){ return k.id === c.mine; })[0];
+      var h = '<div class="pl-box"><p class="pl-h">' + esc(c.title) + '</p>' +
+        '<p class="sc-meta">' + esc(scMd(c.starts) + ' ~ ' + scMd(c.ends)) + (c.season ? ' · ' + esc(c.season) : '') + '</p>' +
+        (c.memo ? '<div class="sc-memo">' + esc(c.memo) + '</div>' : '') +
+        '<p class="sc-mine">' + (mineK ? '신청한 반 · ' + esc(mineK.label + ' ' + scWhen(mineK)) : '아직 신청하지 않았어요') + '</p>';
+      if (!c.open){ return h + '<p class="pl-state closed">신청이 마감됐어요.</p></div>'; }
+      h += '<div class="pl-opts">' + (c.classes || []).map(function(k){
+        var isMine = k.id === c.mine, left = k.cap - (+k.cnt || 0);
+        var clash = isMine ? '' : scClashOf(c, k);
+        var dis = isMine || left <= 0 || SC.busy || !!clash;
+        var note = isMine ? '내가 신청한 반' : clash ? '<span class="sc-clash">신청한 ' + esc(clash) + '과 시간이 겹쳐요</span>' : (left <= 0 ? '마감' : '<span class="left' + (left <= 2 ? ' few' : '') + '">남은 자리 ' + left + '</span> / ' + k.cap + '명');
+        return '<button type="button" class="pl-opt na' + (isMine ? ' mine' : '') + '" data-sc="' + k.id + '" data-scc="' + c.id + '"' + (dis ? ' disabled' : '') + '>' +
+          '<b>' + esc(k.label + ' · ' + scWhen(k)) + '</b><small>' + esc([k.teacher ? k.teacher + 'T' : '', k.location].filter(Boolean).join(' · ')) + '</small>' +
+          '<small>' + note + '</small></button>';
+      }).join('') + '</div>' +
+        (c.mine ? '<button type="button" class="pl-btn" data-scx="' + c.id + '">신청 취소</button>' : '');
+      return h + '</div>';
+    }).join('');
+}
+var SC_ERR = { closed: '신청이 마감됐어요.', full: '방금 자리가 다 찼어요. 다른 반을 골라 주세요.', not_target: '이 특강의 신청 대상 학년이 아니에요.',
+  bad_class: '없는 반이에요. 화면을 새로 불러올게요.', no_student: '학생 정보를 찾지 못했어요.', clash: '신청한 다른 특강과 시간이 겹쳐요.' };
+function scPick(courseId, classId){
+  if (SC.busy) return;
+  var c = (STATE.sc || []).filter(function(x){ return String(x.id) === String(courseId); })[0]; if (!c) return;
+  var k = (c.classes || []).filter(function(x){ return String(x.id) === String(classId); })[0];
+  var q = k ? (c.title + '\n' + k.label + ' (' + scWhen(k) + ')' + (c.mine ? '으로 옮길까요?' : '을 신청할까요?')) : (c.title + ' 신청을 취소할까요?');
+  if (!confirm(q)) return;
+  SC.busy = true; scRender(); scMsg('저장하는 중…', 'ok');
+  rvRpc('sc_pick', { course_id: +courseId, class_id: k ? +classId : '' }).then(function(r){
+    SC.busy = false;
+    if (r && r.ok){
+      STATE.sc = r.items || []; STATE.scNotes = r.notes || [];
+      scMsg(k ? (c.title + ' ' + k.label + ' 신청을 마쳤어요.') : (c.title + ' 신청을 취소했어요.'), 'ok');
+      scRender(); window.scrollTo(0, 0); return;
+    }
+    scMsg(r && r.error === 'clash' && r.with ? '신청한 ' + r.with + '과 시간이 겹쳐요. 다른 반을 골라 주세요.' : (SC_ERR[r && r.error] || '저장하지 못했어요. 다시 시도해 주세요.'), 'err');
+    scRefresh();
+  }).catch(function(){ SC.busy = false; scMsg('인터넷 연결을 확인하고 다시 시도해 주세요.', 'err'); scRender(); });
+}
+document.addEventListener('click', function(e){
+  var b = e.target.closest && e.target.closest('#scView [data-sc]');
+  if (b){ scPick(b.getAttribute('data-scc'), b.getAttribute('data-sc')); return; }
+  var x = e.target.closest && e.target.closest('#scView [data-scx]');
+  if (x) scPick(x.getAttribute('data-scx'), '');
+});
 
 /* ── 예비 고1 반 신청 (2026-10-17 원장님 "학생 페이지 신청으로 만들어줘, 선착순으로" + "가 반 이동도 가능하게", 053) ──
  * 27 예상 정규 시간표(선생님 화면 [27 예상])에 놓인 학생이 나 반을 고르고, 가 반을 다른 시간으로 옮긴다.
