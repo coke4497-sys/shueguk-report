@@ -3072,7 +3072,7 @@ function ttTime_(v) {
 function ttKind_(cls) {
   // 끝 괄호는 떼고 본다 — 2027 고3 '고3 가(화정A)'·'고3 나(내신확인)'(2026-12-04 원장님)
   var c = String(cls || '').trim().replace(/\s*\([^()]*\)\s*$/, '').trim();
-  if (/논술/.test(c)) return '';
+  if (/논술|특강/.test(c)) return '';   // 방학 특강 반(120)은 정규가/나에 넣지 않는다
   if (/(가|문학)$/.test(c)) return 'A';   // 2026-12-15 원장님 — 고3 '문학'=가·'독서'=나
   if (/(나|독서)$/.test(c)) return 'B';
   return 'S';

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>특강 신청 · 이수경 국어</title>
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Do+Hyeon&display=swap" rel="stylesheet">
+<style>
+  /* 방학 특강 공개 신청(2026-12-17 원장님 — 외부 학생도 받기). 재원생은 슈퍼스타 페이지 [특강 신청]에서 신청한다.
+     sc_public 으로 신청을 연 특강을 받고 sc_apply(마이그레이션 120)로 낸다 — 반 명단에 '이름(체험)'으로 들어가고 대기 슈스 예비 명단에도 한 줄. */
+  .crs{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+  .crs:first-child{border-top:0;margin-top:0;padding-top:0}
+  .crs h3{font-family:"Gowun Batang";font-size:18px;margin:0 0 2px}
+  .crs .m{font-size:13px;color:var(--sub)}
+  .crs .memo{font-size:13.5px;background:#F7F4FA;border-radius:10px;padding:8px 11px;margin:8px 0;white-space:pre-line}
+  .opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
+  .opt{font:inherit;text-align:left;border:0;border-radius:12px;padding:10px 12px;background:#F2F5F3;color:var(--ink);cursor:pointer}
+  .opt b{display:block;font-size:15px} .opt small{font-size:12.5px;color:var(--sub)}
+  .opt.on{background:var(--lav);outline:2px solid var(--lavd)}
+  .opt:disabled{opacity:.5;cursor:default}
+  .notes .nt{white-space:pre-line;font-size:15px;line-height:1.75;margin:0 0 14px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+  .notes .nt:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}
+  .empty{color:var(--sub);text-align:center;padding:24px 0}
+  :root{--bg:#E4EFEA;--ink:#2A332F;--sub:#4F5C56;--line:#DCE4DF;--lav:#EDE4F4;--lavd:#5A4A6A;--sage:#4C6E66;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Gowun Dodum",sans-serif;line-height:1.6}
+  .wrap{max-width:560px;margin:0 auto;padding:24px 16px 60px}
+  .card{background:#fff;border-radius:22px;padding:24px 22px;margin-bottom:14px}
+  .brand{font-family:"Do Hyeon";letter-spacing:.2em;font-size:12px;color:#7C8A83}
+  h1{font-family:"Gowun Batang";font-weight:700;font-size:26px;margin:4px 0 12px}
+  .intro p{margin:0 0 8px;color:var(--sub);font-size:15px}
+  .intro b{color:var(--ink)}
+  .note{background:#F4F7F5;border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--sub);margin-top:10px}
+  label.f{display:block;font-weight:700;font-size:14.5px;margin:16px 0 6px}
+  label.f i{font-style:normal;color:#B0525D;margin-left:2px}
+  label.f small{font-weight:400;color:#6A776F;margin-left:6px}
+  input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:#FAFBF9;border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+  textarea{min-height:92px;resize:vertical}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:#B9A5CC;background:#fff}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .seg{display:flex;gap:8px}
+  .seg button{flex:1;font:inherit;font-size:15px;border:0;border-radius:12px;padding:11px;background:#F2F5F3;color:var(--sub);cursor:pointer}
+  .seg button.on{background:var(--lav);color:var(--lavd);font-weight:700}
+  .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+  .go{width:100%;margin-top:22px;font:inherit;font-size:17px;font-weight:700;border:0;border-radius:14px;padding:15px;background:#4a4266;color:#fff;cursor:pointer}
+  .go:disabled{background:#A8A1B8;cursor:default}
+  .msg{margin-top:12px;font-size:14px;color:#B0525D;min-height:1em}
+  .done{text-align:center;padding:36px 22px}
+  .done h2{font-family:"Gowun Batang";font-size:23px;margin:10px 0}
+  .done p{color:var(--sub);margin:4px 0}
+  .done svg{width:54px;height:54px}
+  @media (max-width:420px){.row2{grid-template-columns:1fr}}
+  /* ?embed=1 — 홈페이지(oopy) 안에 넣을 때: 소개 글 숨김·바탕 투명·높이를 부모 창에 알림 */
+  body.embed{background:transparent} body.embed .wrap{padding:0 0 8px;max-width:none} body.embed .intro{display:none} body.embed .card{border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card intro">
+    <div class="brand">SHUEGUK</div>
+    <h1>특강 신청</h1>
+    <p>‘다르게 하기의 힘’ 이수경 국어 방학 특강 신청서입니다.</p>
+    <p>듣고 싶은 특강마다 반을 하나 골라 주세요. <b>선착순</b>이라 정원이 차면 마감됩니다.</p>
+    <div class="note">이수경 국어에 다니는 학생은 슈퍼스타 페이지의 [특강 신청]에서 신청해 주세요.</div>
+  </div>
+
+  <div class="card notes" id="notes" hidden></div>
+
+  <form class="card" id="form" autocomplete="on" novalidate>
+    <div class="row2">
+      <div><label class="f" for="name">학생 이름<i>*</i></label><input id="name" maxlength="20" placeholder="이수경"></div>
+      <div><label class="f" for="grade">지금 학년<i>*</i></label><select id="grade"><option value="">고르세요</option></select></div>
+    </div>
+    <div class="row2">
+      <div><label class="f" for="school">학교<i>*</i></label><select id="school"><option value="">고르세요</option></select></div>
+      <div id="otherBox" hidden><label class="f" for="other">학교 이름</label><input id="other" maxlength="30" placeholder="예) 지도중"></div>
+    </div>
+    <div class="row2">
+      <div><label class="f" for="pp">학부모님 연락처<i>*</i></label><input id="pp" type="tel" inputmode="numeric" maxlength="13" placeholder="010-1234-5678"></div>
+      <div><label class="f" for="ps">학생 연락처<small>선택</small></label><input id="ps" type="tel" inputmode="numeric" maxlength="13" placeholder="010-1234-5678"></div>
+    </div>
+    <label class="f">특강 고르기<i>*</i></label>
+    <div id="courses"><div class="empty">불러오는 중…</div></div>
+    <div class="hp" aria-hidden="true"><input id="website" tabindex="-1" autocomplete="off"></div>
+    <button class="go" id="go" type="submit">특강 신청하기</button>
+    <div class="msg" id="msg"></div>
+  </form>
+
+  <div class="card done" id="done" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="#4C6E66" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>
+    <h2>특강 신청이 접수되었습니다</h2>
+    <div id="doneList"></div>
+    <p>수업 안내는 남겨 주신 연락처로 드리겠습니다.</p>
+  </div>
+</div>
+<script>
+(function(){
+  var SB = 'https://bangdbhqpphqqdwcledg.supabase.co', KEY = 'sb_publishable_dE9d1KIbpgYaQkaS2MSrlg_-7SiRJuT';
+  var SCHOOLS = [['고등학교', ['능곡고', '도래울고', '무원고', '백양고', '서정고', '행신고', '화수고', '화정고']],
+                 ['중학교', ['고양중', '능곡중', '도래울중', '목암중', '무원중', '백양중', '서정중', '지도중', '지축중', '행신중', '향동중', '화수중', '화정중']]];
+  var GRADES = ['초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3'];
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
+  var sel = $('school');
+  SCHOOLS.forEach(function(g){
+    var og = document.createElement('optgroup'); og.label = g[0];
+    g[1].forEach(function(s){ var o = document.createElement('option'); o.value = o.textContent = s; og.appendChild(o); });
+    sel.appendChild(og);
+  });
+  var oo = document.createElement('option'); oo.value = '__other'; oo.textContent = '다른 학교 (직접 입력)'; sel.appendChild(oo);
+  GRADES.forEach(function(g){ var o = document.createElement('option'); o.value = o.textContent = g; $('grade').appendChild(o); });
+  sel.addEventListener('change', function(){ $('otherBox').hidden = sel.value !== '__other'; if (sel.value === '__other') $('other').focus(); });
+  function fmtPhone(v){
+    var d = v.replace(/\D/g, '').slice(0, 11);
+    if (d.length < 4) return d;
+    if (d.length < 8) return d.slice(0, 3) + '-' + d.slice(3);
+    return d.slice(0, 3) + '-' + d.slice(3, d.length - 4) + '-' + d.slice(-4);
+  }
+  ['pp', 'ps'].forEach(function(id){ $(id).addEventListener('input', function(){ this.value = fmtPhone(this.value); }); });
+  function okPhone(v){ return /^01\d{8,9}$/.test(v.replace(/\D/g, '')); }
+  function fail(t, el){ $('msg').textContent = t; if (el) el.focus(); return false; }
+  function md(d){ var x = new Date(String(d) + 'T00:00:00'); return isNaN(x) ? '' : (x.getMonth() + 1) + '/' + x.getDate() + '(' + '일월화수목금토'.charAt(x.getDay()) + ')'; }
+  var ITEMS = [], PICK = {};
+  function draw(){
+    var g = $('grade').value;
+    var list = ITEMS.filter(function(c){ return !g || !(c.grades || []).length || c.grades.indexOf(g) >= 0; });
+    if (!ITEMS.length){ $('courses').innerHTML = '<div class="empty">지금 신청을 받는 특강이 없습니다.</div>'; return; }
+    if (!list.length){ $('courses').innerHTML = '<div class="empty">' + esc(g) + ' 학생이 신청할 수 있는 특강이 없습니다.</div>'; return; }
+    $('courses').innerHTML = list.map(function(c){
+      return '<div class="crs"><h3>' + esc(c.title) + '</h3><div class="m">' + esc(md(c.starts) + ' ~ ' + md(c.ends)) +
+        ((c.grades || []).length ? ' · 대상 ' + esc(c.grades.join('·')) : '') + '</div>' +
+        (c.memo ? '<div class="memo">' + esc(c.memo) + '</div>' : '') +
+        '<div class="opts">' + (c.classes || []).map(function(k){
+          var left = k.cap - (+k.cnt || 0), on = PICK[c.id] === k.id;
+          return '<button type="button" class="opt' + (on ? ' on' : '') + '" data-c="' + c.id + '" data-k="' + k.id + '"' + (left <= 0 && !on ? ' disabled' : '') + '>' +
+            '<b>' + esc(k.label + ' · ' + k.day + ' ' + k.start + '~' + k.end) + '</b>' +
+            '<small>' + (left <= 0 ? '마감' : '남은 자리 ' + left) + (k.location ? ' · ' + esc(k.location) : '') + '</small></button>';
+        }).join('') + '</div></div>';
+    }).join('');
+  }
+  function load(){
+    return fetch(SB + '/rest/v1/rpc/sc_public', { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: '{"p":{}}' })
+      .then(function(r){ return r.json(); }).then(function(j){ ITEMS = (j && j.items) || []; var ns = (j && j.notes) || [];
+        $('notes').hidden = !ns.length; $('notes').innerHTML = ns.map(function(n){ return '<div class="nt">' + esc(n.body) + '</div>'; }).join(''); draw(); })
+      .catch(function(){ $('courses').innerHTML = '<div class="empty">특강 목록을 불러오지 못했습니다. 새로고침해 주세요.</div>'; });
+  }
+  $('grade').addEventListener('change', function(){ PICK = {}; draw(); });
+  $('courses').addEventListener('click', function(e){
+    var b = e.target.closest('[data-k]'); if (!b) return;
+    var c = +b.dataset.c, k = +b.dataset.k;
+    if (PICK[c] === k) delete PICK[c]; else PICK[c] = k;
+    draw();
+  });
+  var ERR = { too_many: '오늘은 신청을 더 받을 수 없습니다. 학원으로 연락해 주세요.', bad_phone: '휴대폰 번호를 확인해 주세요.',
+    no_name: '학생 이름을 확인해 주세요.', closed: '신청이 마감된 특강이 있습니다.', full: '방금 자리가 다 찬 반이 있습니다. 다른 반을 골라 주세요.' };
+  $('form').addEventListener('submit', function(e){
+    e.preventDefault();
+    var school = sel.value === '__other' ? $('other').value.trim() : sel.value;
+    var picks = Object.keys(PICK).map(function(c){ return { class_id: PICK[c] }; });
+    var p = { name: $('name').value.trim(), school: school, grade: $('grade').value,
+              phone_parent: $('pp').value, phone_student: $('ps').value, picks: picks, website: $('website').value };
+    if (!p.name) return fail('학생 이름을 적어 주세요.', $('name'));
+    if (!p.grade) return fail('지금 학년을 골라 주세요.', $('grade'));
+    if (!school) return fail('학교를 골라 주세요.', sel.value === '__other' ? $('other') : sel);
+    if (!okPhone(p.phone_parent)) return fail('학부모님 휴대폰 번호를 확인해 주세요.', $('pp'));
+    if (p.phone_student && !okPhone(p.phone_student)) return fail('학생 휴대폰 번호를 확인해 주세요.', $('ps'));
+    if (!picks.length) return fail('특강 반을 하나 이상 골라 주세요.');
+    $('msg').textContent = '';
+    var go = $('go'); go.disabled = true; go.textContent = '보내는 중…';
+    fetch(SB + '/rest/v1/rpc/sc_apply', { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p: p }) })
+      .then(function(r){ return r.json(); }).then(function(j){
+        go.disabled = false; go.textContent = '특강 신청하기';
+        if (j && j.ok){
+          $('form').hidden = true; $('done').hidden = false; window.scrollTo(0, 0);
+          $('doneList').innerHTML = (j.items || []).map(function(x){ return '<p><b>' + esc(x.course) + '</b> ' + esc(x.class) + (x.when ? ' · ' + esc(x.when) : '') + '</p>'; }).join('');
+          return;
+        }
+        var t = ERR[j && j.error] || '신청을 보내지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
+        if (j && j.course && (j.error === 'full' || j.error === 'closed')) t = j.course + ' ' + (j.class || '') + ' — ' + t;
+        fail(t); load();
+      }).catch(function(){ go.disabled = false; go.textContent = '특강 신청하기'; fail('인터넷 연결을 확인하고 다시 시도해 주세요.'); });
+  });
+  load();
+})();
+</script>
+</body>
+</html>
