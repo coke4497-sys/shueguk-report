@@ -17,7 +17,9 @@ const srv = http.createServer((q, r) => {
   const br = await chromium.launch();
   let enrolled = '재원'; let roster = '강구현 박보검';
   const patches = [], dels = [], posts = [], logs = [];
-  const pg = await (await br.newContext()).newPage();
+  const cx = await br.newContext();
+  await cx.addInitScript(() => localStorage.setItem('shueguk_teacher_session_v2', JSON.stringify({ access_token: 't', refresh_token: 'r', expires_at: Date.now() / 1000 + 3600, user: { id: 'u-lee' } })));
+  const pg = await cx.newPage();
   pg.on('pageerror', e => { fail++; console.log('  ✗ pageerror', e.message); });
   pg.on('dialog', d => d.accept());
   await pg.route('**/*', rt => {
@@ -35,6 +37,7 @@ const srv = http.createServer((q, r) => {
         return j([]);
       }
       if (m === 'POST'){ if (/tt_log/.test(u)) logs.push(JSON.parse(q.postData())); return j([], 201); }
+      if (/\/teacher_accounts\?/.test(u)) return j([{ display_name: '이수경', login_id: 'lee', role: 'admin' }]);
       if (/\/students\?select=id,name/.test(u)) return j([{ id: 7, name: '강구현', student_id: '12345678', school: '백양고', grade: '고1', teacher: '이수경', enrolled, code: 'Mj9mS2FACpG8' }]);
       if (/\/submissions\?/.test(u)) return j([{ id: 31, name: '강구현', parent_phone: '12345678', submitted_at: '2026-10-01', exam: '26-2-중간', school: '백양고' }]);
       if (/\/tt_classes\?select=book/.test(u)) return j([{ book: '정규', class_id: 'r001', name: '고1 가', day: '수', start_time: '5:30', teacher: '슈', roster }]);
@@ -70,6 +73,7 @@ const srv = http.createServer((q, r) => {
   ok('기록은 하나도 지우지 않음', dels.length === 0, dels.join(' '));
   ok('시트 사본 studentEnrolledSet', posts.some(b => b.action === 'studentEnrolledSet' && b.items[0].code === 'Mj9mS2FACpG8' && b.items[0].enrolled === '퇴원'));
   ok('시간표 명단에서 빠짐 + 빼기 기록', roster === '박보검' && logs.some(l => l.kind === '빼기'), roster);
+  ok('빼기 기록에 처리한 선생님 이름(author)', logs.some(l => l.kind === '빼기' && l.author === '이수경'), JSON.stringify(logs));
   const pp = patches.find(p => /\/tt_plan_students\?/.test(p.u));
   ok('2027 계획 — 이름·학교가 맞는 줄만 excluded (다른 학교·다른 이름 제외)', pp && pp.b.excluded === true && /id=in\.\(11,12\)/.test(pp.u), pp && pp.u);
   r = await pg.evaluate(() => ({ st: document.getElementById('leaveStatus').textContent, back: getComputedStyle(document.getElementById('backBtn')).display }));
