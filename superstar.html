@@ -1748,6 +1748,7 @@
     if(lv){
       showTab('out'); $('x-name').value=lv;
       var lsch=(lq.get('school')||'').trim();
+      LEAVE_MSG = Number(lq.get('msg'))||null;   // 슈톡 정리 글 번호 — 완료 글을 그 글의 답글로
       SCAN_AFTER=function(){ setStatus('leaveStatus','슈톡에서 넘어왔습니다 — '+(lsch?lsch+' ':'')+lv+' 학생의 기록인지 확인한 뒤 [퇴원 처리]를 눌러 주세요. 통통통에서는 따로 처리해야 합니다.'); };
       try{ history.replaceState(null,'',location.pathname+'#out'); }catch(e){}
       setTimeout(function(){ scan(); }, 0);
@@ -2710,6 +2711,27 @@
       return '<a href="'+S_BASE+encodeURIComponent(it.code)+'" target="_blank" rel="noopener">'+esc(it.name)+' 학생 페이지 보기 ↗</a>';
     }).join('');
   }
+  /* 퇴원 처리를 마치면 슈톡에 완료 글(2026-12-17 원장님 "앞으로도 퇴원 처리가 끝나면 완료 글이 올라가게").
+   * 처리한 선생님(허브 개인 로그인) 이름으로 msg_send — 슈톡 [퇴원 정리] 글에서 왔으면(?msg=) 그 글의 답글로.
+   * 글 앞에 [퇴원] 꼬리표를 붙이지 않는다(붙이면 클로슈가 정리 글을 또 올린다). 휴대폰 알림은 msg-push send(한 번만 보냄). */
+  var LEAVE_MSG = null;
+  function leaveTalk(stu, ttN, planN){
+    var who = stu.map(function(it){ return it.name + (it.school ? '(' + it.school + ')' : ''); }).join(', ');
+    var body = who + ' 학생의 퇴원 처리가 완료되었습니다.\n'
+      + '학생정보는 \'퇴원\'으로 바뀌었고' + (ttN ? ', 시간표 명단 ' + ttN + '건' : '') + (planN ? ', 2027 시간표 계획 ' + planN + '건' : '') + (ttN || planN ? '에서 빠졌습니다.' : '습니다.') + '\n'
+      + '성적·리포트·출석 기록은 그대로 남아 있어요.';
+    var a = { p_body: body, p_files: [], p_mentions: [] }; if (LEAVE_MSG) a.p_reply = LEAVE_MSG;
+    var reply = LEAVE_MSG; LEAVE_MSG = null;
+    return sbx('POST', '/rpc/msg_send', a).then(function(res){
+      var mid = res && res.message && res.message.id;
+      var tok = null; try { tok = (JSON.parse(localStorage.getItem('shueguk_teacher_session_v2') || 'null') || {}).access_token; } catch (e) {}
+      if (mid && tok) (window.__sbRawFetch || fetch)(SBR.replace('/rest/v1', '') + '/functions/v1/msg-push', { method: 'POST', keepalive: true,
+        headers: { 'apikey': SBK, 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'send', message_id: mid }) }).catch(function(){});
+      var st = $('leaveStatus'); if (st && mid) st.textContent += ' 슈톡에 완료 글을 올렸습니다' + (reply ? '(정리 글 답글)' : '') + '.';
+      return mid;
+    }).catch(function(e){ console.warn('슈톡 완료 글 실패', e); var st = $('leaveStatus'); if (st) st.textContent += ' (슈톡 완료 글은 올리지 못했어요 — 슈톡에 직접 알려 주세요.)'; });
+  }
   function leaveChecked(to){
     var sel = checkedItems();
     var stu = sel.filter(function(it){ return it.src==='sb' && it.table==='students'; });
@@ -2744,6 +2766,7 @@
       if (tl.length) parts.push('주간 기록 '+t2.ok+'건 삭제'+(t2.fail?' ('+t2.fail+'건 실패)':''));
       if (t3 && (t3.ok || t3.fail)) parts.push('2027 시간표 계획 '+t3.ok+'건에서 뺌'+(t3.fail?' (실패 — 다시 시도해 주세요)':''));
       var anyFail = fail||t1.fail||t2.fail||(t3&&t3.fail);
+      if (to==='퇴원' && ok && !fail) leaveTalk(stu, tt.length ? t1.ok : 0, t3 ? t3.ok : 0);
       // 퇴원 처리 완료를 분명히 알린다(2026-12-17 원장님) — 슈톡 정리 글에도 1분 안에 '완료'로 바뀐다
       var head = (to==='퇴원' && ids.length && ok && !anyFail) ? '퇴원 처리가 완료되었습니다. 슈톡 정리 글에도 완료로 표시돼요. ' : '';
       setStatus('leaveStatus','✓ '+head+parts.join(' · ')+(to==='퇴원'?' — 기록은 모두 남겨 두었어요.':''), anyFail?'err':'ok');
