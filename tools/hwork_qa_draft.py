@@ -310,8 +310,38 @@ def typed(days, by, cache):
 GRADE_TEACHERS = {'고3': ['이수경', '배선주', '우현정'], '고2': ['김현지', '김덕기', '이한슬'],
                   '고1': ['김지원', '이승연', '김사명'], '중3': ['이은지', '박예솔'],
                   '중2': ['박예솔'], '중1': ['박예솔']}
-# 센터 담당 — 그 학교 학생만(2026-12-17 원장님 "도래울센터 학생만 남주혜선생님에게") · 리포트 118 · hw-teacher.js CENTER
-CENTER_TEACHERS = {'남주혜': ('도래울', ['중1', '중2', '중3', '고1', '고2'])}
+# 센터 담당 — 그 센터에서 수업하는 학생만(2026-12-17 원장님 "학생이 수업하는 장소를 보면 구분이 분명합니다")
+# · 리포트 119 private.hwork_center_teachers_ · hw-teacher.js CENTER 와 세 벌
+CENTER_TEACHERS = {'도래울센터': ['남주혜']}
+
+
+def _nm(n):
+    return re.sub(r'\s', '', re.sub(r'\(.*?\)', '', n or ''))
+
+
+def _sch(x):
+    return re.sub(r'중학교$', '중', re.sub(r'고등학교$', '고', re.sub(r'\s', '', x or '')))
+
+
+def center_map():
+    """'이름|학교' → 센터 담당 선생님. 명단 이름은 학생정보에 꼭 같은 이름이 한 명일 때만 잇는다."""
+    locs = ','.join(CENTER_TEACHERS)
+    cls = R.rest('GET', '/tt_classes?select=class_id,location,roster&location=in.(%s)&class_id=not.like.w*'
+                 % U.quote(locs)) or []
+    by = {}
+    for x in R.rest('GET', '/students?select=name,school') or []:
+        by.setdefault(_nm(x['name']), []).append(x)
+    out = {}
+    for c in cls:
+        for tk in (c.get('roster') or '').split():
+            m = by.get(_nm(tk))
+            if _nm(tk) and m and len(m) == 1:
+                k = _nm(tk) + '|' + _sch(m[0]['school'])
+                for n in CENTER_TEACHERS.get(c['location'], []):
+                    out.setdefault(k, [])
+                    if n not in out[k]:
+                        out[k].append(n)
+    return out
 LADDER = ['초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3']
 
 
@@ -345,13 +375,17 @@ def tell_teachers(rows):
         return
     import urllib.request
     ids = sorted({x['sub_id'] for x in rows})
+    try:
+        cmap = center_map()
+    except Exception as e:   # 명단을 못 읽으면 학년 담당으로
+        print('알림: 센터 명단을 읽지 못했습니다(%s)' % e)
+        cmap = {}
     subs = {s['id']: s for s in R.rest('GET', '/hwork_submissions?select=id,name,school,grade,code,ts&id=in.(%s)'
                                          % ','.join(map(str, ids))) or []}
     for x in rows:
         s = subs.get(x['sub_id']) or {}
         gk = grade_key(s.get('grade'), s.get('ts'))
-        sch = re.sub(r'\s', '', s.get('school') or '')
-        cen = [n for n, (pre, gs) in CENTER_TEACHERS.items() if sch.startswith(pre) and gk in gs]
+        cen = cmap.get(_nm(s.get('name')) + '|' + _sch(s.get('school')))
         to = cen or list(GRADE_TEACHERS.get(gk) or []) or ['이수경']   # 센터 학생은 그 센터 담당만
         what = '서술형 첨삭' if x['after_id'] < 0 else '질문 답장'
         off = (x.get('note') or '').strip().startswith('문제와 관계없는 글')   # 2026-12-17 원장님 — 문제 말고 다른 이야기
