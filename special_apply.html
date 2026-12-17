@@ -122,6 +122,15 @@
   function okPhone(v){ return /^01\d{8,9}$/.test(v.replace(/\D/g, '')); }
   function fail(t, el){ $('msg').textContent = t; if (el) el.focus(); return false; }
   function md(d){ var x = new Date(String(d) + 'T00:00:00'); return isNaN(x) ? '' : (x.getMonth() + 1) + '/' + x.getDate() + '(' + '일월화수목금토'.charAt(x.getDay()) + ')'; }
+  function scMin(t){ t = String(t||'').replace(/\s/g,''); var m = t.match(/^(오전|밤)?(\d{1,2}):(\d{2})$/); if (!m) return null;
+    var h = +m[2], n = +m[3]; if (m[1] === '밤') h = h < 12 ? h + 12 : h; else if (!m[1] && h < 10) h += 12; return h * 60 + n; }
+  function scSpan(k){ var s = scMin(k.start), e = scMin(k.end); if (s == null || e == null) return null; if (e <= s) e += 720; return [s, e]; }
+  function scHit(a, ca, b, cb){ // 두 특강 반이 기간·요일·시간 모두 겹치나 (서버 121 sc_clash_ 와 같은 규칙)
+    if (!a || !b || a.day !== b.day) return false;
+    if (ca.ends && cb.starts && ca.ends < cb.starts) return false; if (cb.ends && ca.starts && cb.ends < ca.starts) return false;
+    var x = scSpan(a), y = scSpan(b); return !!(x && y && x[0] < y[1] && y[0] < x[1]); }
+  function clashOf(c, k){ var hit = ''; ITEMS.forEach(function(o){ if (hit || o.id === c.id || !PICK[o.id]) return;
+    var m = (o.classes || []).filter(function(x){ return x.id === PICK[o.id]; })[0]; if (scHit(k, c, m, o)) hit = o.title + ' ' + m.label; }); return hit; }
   var ITEMS = [], PICK = {};
   function draw(){
     var g = $('grade').value;
@@ -133,10 +142,10 @@
         ((c.grades || []).length ? ' · 대상 ' + esc(c.grades.join('·')) : '') + '</div>' +
         (c.memo ? '<div class="memo">' + esc(c.memo) + '</div>' : '') +
         '<div class="opts">' + (c.classes || []).map(function(k){
-          var left = k.cap - (+k.cnt || 0), on = PICK[c.id] === k.id;
-          return '<button type="button" class="opt' + (on ? ' on' : '') + '" data-c="' + c.id + '" data-k="' + k.id + '"' + (left <= 0 && !on ? ' disabled' : '') + '>' +
+          var left = k.cap - (+k.cnt || 0), on = PICK[c.id] === k.id, clash = on ? '' : clashOf(c, k);
+          return '<button type="button" class="opt' + (on ? ' on' : '') + '" data-c="' + c.id + '" data-k="' + k.id + '"' + ((left <= 0 || clash) && !on ? ' disabled' : '') + '>' +
             '<b>' + esc(k.label + ' · ' + k.day + ' ' + k.start + '~' + k.end) + '</b>' +
-            '<small>' + (left <= 0 ? '마감' : '남은 자리 ' + left) + (k.location ? ' · ' + esc(k.location) : '') + '</small></button>';
+            '<small>' + (clash ? '고른 ' + esc(clash) + '과 시간이 겹칩니다' : left <= 0 ? '마감' : '남은 자리 ' + left) + (k.location ? ' · ' + esc(k.location) : '') + '</small></button>';
         }).join('') + '</div></div>';
     }).join('');
   }
@@ -154,7 +163,7 @@
     draw();
   });
   var ERR = { too_many: '오늘은 신청을 더 받을 수 없습니다. 학원으로 연락해 주세요.', bad_phone: '휴대폰 번호를 확인해 주세요.',
-    no_name: '학생 이름을 확인해 주세요.', closed: '신청이 마감된 특강이 있습니다.', full: '방금 자리가 다 찬 반이 있습니다. 다른 반을 골라 주세요.' };
+    no_name: '학생 이름을 확인해 주세요.', closed: '신청이 마감된 특강이 있습니다.', full: '방금 자리가 다 찬 반이 있습니다. 다른 반을 골라 주세요.', clash: '이미 신청한 다른 특강과 시간이 겹칩니다.' };
   $('form').addEventListener('submit', function(e){
     e.preventDefault();
     var school = sel.value === '__other' ? $('other').value.trim() : sel.value;
@@ -178,7 +187,7 @@
           return;
         }
         var t = ERR[j && j.error] || '신청을 보내지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
-        if (j && j.course && (j.error === 'full' || j.error === 'closed')) t = j.course + ' ' + (j.class || '') + ' — ' + t;
+        if (j && j.course && (j.error === 'full' || j.error === 'closed' || j.error === 'clash')) t = j.course + ' ' + (j.class || '') + ' — ' + t;
         fail(t); load();
       }).catch(function(){ go.disabled = false; go.textContent = '특강 신청하기'; fail('인터넷 연결을 확인하고 다시 시도해 주세요.'); });
   });

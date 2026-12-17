@@ -269,6 +269,7 @@
   .sc-note{white-space:pre-line;font-size:.92rem;line-height:1.7;}
   .sc-meta{font-size:.82rem;color:var(--ink-soft);margin:2px 0 8px;}
   .sc-memo{font-size:.84rem;color:var(--ink);background:#F7F4FA;border-radius:10px;padding:8px 11px;margin:6px 0 4px;white-space:pre-line;}
+  .sc-clash{color:#B0525D}
   .sc-mine{font-size:.88rem;font-weight:700;color:#5A4A6A;margin:8px 0 2px;}
   /* 학력평가 성적(2026-10-21, 057) — 학교 모의고사 점수·틀린 문항을 회차마다 입력·누적. 회차 하나 = 별 +1 */
   #smView{display:none;}
@@ -4911,6 +4912,17 @@ function scBack(){ $('scView').style.display = 'none'; show('hubView'); renderHu
 function scMsg(t, k){ var e = $('scMsg'); e.textContent = t; e.className = 'pl-msg' + (t ? ' on ' + k : ''); }
 function scMd(d){ var x = new Date(String(d) + 'T00:00:00'); return isNaN(x) ? '' : (x.getMonth() + 1) + '/' + x.getDate() + '(' + '일월화수목금토'.charAt(x.getDay()) + ')'; }
 function scWhen(k){ return k.day + ' ' + k.start + '~' + k.end; }
+function scMin(t){ t = String(t||'').replace(/\s/g,''); var m = t.match(/^(오전|밤)?(\d{1,2}):(\d{2})$/); if (!m) return null;
+  var h = +m[2], n = +m[3]; if (m[1] === '밤') h = h < 12 ? h + 12 : h; else if (!m[1] && h < 10) h += 12; return h * 60 + n; }
+function scSpan(k){ var s = scMin(k.start), e = scMin(k.end); if (s == null || e == null) return null; if (e <= s) e += 720; return [s, e]; }
+function scHit(a, ca, b, cb){ // 두 특강 반이 기간·요일·시간 모두 겹치나 (서버 121 sc_clash_ 와 같은 규칙)
+  if (!a || !b || a.day !== b.day) return false;
+  if (ca.ends && cb.starts && ca.ends < cb.starts) return false; if (cb.ends && ca.starts && cb.ends < ca.starts) return false;
+  var x = scSpan(a), y = scSpan(b); return !!(x && y && x[0] < y[1] && y[0] < x[1]); }
+function scClashOf(c, k){ // 내가 신청한 다른 특강 반과 겹치면 그 이름
+  var hit = ''; (STATE.sc || []).forEach(function(o){ if (hit || o.id === c.id || !o.mine) return;
+    var m = (o.classes || []).filter(function(x){ return x.id === o.mine; })[0]; if (scHit(k, c, m, o)) hit = o.title + ' ' + m.label; });
+  return hit; }
 function scRender(){
   var list = STATE.sc, box = $('scBody');
   if (list === undefined){ box.innerHTML = '<div class="rv-empty">불러오는 중…</div>'; return; }
@@ -4926,8 +4938,9 @@ function scRender(){
       if (!c.open){ return h + '<p class="pl-state closed">신청이 마감됐어요.</p></div>'; }
       h += '<div class="pl-opts">' + (c.classes || []).map(function(k){
         var isMine = k.id === c.mine, left = k.cap - (+k.cnt || 0);
-        var dis = isMine || left <= 0 || SC.busy;
-        var note = isMine ? '내가 신청한 반' : (left <= 0 ? '마감' : '<span class="left' + (left <= 2 ? ' few' : '') + '">남은 자리 ' + left + '</span> / ' + k.cap + '명');
+        var clash = isMine ? '' : scClashOf(c, k);
+        var dis = isMine || left <= 0 || SC.busy || !!clash;
+        var note = isMine ? '내가 신청한 반' : clash ? '<span class="sc-clash">신청한 ' + esc(clash) + '과 시간이 겹쳐요</span>' : (left <= 0 ? '마감' : '<span class="left' + (left <= 2 ? ' few' : '') + '">남은 자리 ' + left + '</span> / ' + k.cap + '명');
         return '<button type="button" class="pl-opt na' + (isMine ? ' mine' : '') + '" data-sc="' + k.id + '" data-scc="' + c.id + '"' + (dis ? ' disabled' : '') + '>' +
           '<b>' + esc(k.label + ' · ' + scWhen(k)) + '</b><small>' + esc([k.teacher ? k.teacher + 'T' : '', k.location].filter(Boolean).join(' · ')) + '</small>' +
           '<small>' + note + '</small></button>';
@@ -4937,7 +4950,7 @@ function scRender(){
     }).join('');
 }
 var SC_ERR = { closed: '신청이 마감됐어요.', full: '방금 자리가 다 찼어요. 다른 반을 골라 주세요.', not_target: '이 특강의 신청 대상 학년이 아니에요.',
-  bad_class: '없는 반이에요. 화면을 새로 불러올게요.', no_student: '학생 정보를 찾지 못했어요.' };
+  bad_class: '없는 반이에요. 화면을 새로 불러올게요.', no_student: '학생 정보를 찾지 못했어요.', clash: '신청한 다른 특강과 시간이 겹쳐요.' };
 function scPick(courseId, classId){
   if (SC.busy) return;
   var c = (STATE.sc || []).filter(function(x){ return String(x.id) === String(courseId); })[0]; if (!c) return;
@@ -4952,7 +4965,7 @@ function scPick(courseId, classId){
       scMsg(k ? (c.title + ' ' + k.label + ' 신청을 마쳤어요.') : (c.title + ' 신청을 취소했어요.'), 'ok');
       scRender(); window.scrollTo(0, 0); return;
     }
-    scMsg(SC_ERR[r && r.error] || '저장하지 못했어요. 다시 시도해 주세요.', 'err');
+    scMsg(r && r.error === 'clash' && r.with ? '신청한 ' + r.with + '과 시간이 겹쳐요. 다른 반을 골라 주세요.' : (SC_ERR[r && r.error] || '저장하지 못했어요. 다시 시도해 주세요.'), 'err');
     scRefresh();
   }).catch(function(){ SC.busy = false; scMsg('인터넷 연결을 확인하고 다시 시도해 주세요.', 'err'); scRender(); });
 }

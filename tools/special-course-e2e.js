@@ -18,6 +18,9 @@ const NOTE = '안녕하세요 :-) 2027 슈국 고1 친구들! 수경쌤입니다
 function course(mine, cntA){ return { id: 7, season:'2027 겨울', title:'문법(형태소, 단어, 품사) 특강', memo:'담당 김사명 선생님 · 16만 원(4주)', starts:'2027-01-06', ends:'2027-01-28', open:true, mine,
   classes:[{ id: 21, label:'A반', day:'수', start:'2:00', end:'4:00', teacher:'사명', location:'화정센터', cap: 12, cnt: cntA },
            { id: 22, label:'B반', day:'목', start:'2:00', end:'4:00', teacher:'사명', location:'화정센터', cap: 12, cnt: 3 }] }; }
+function course8(mine){ return { id: 8, season:'2027 겨울', title:'고전시가의 흐름 PART1', starts:'2027-01-06', ends:'2027-01-28', open:true, mine, grades:['고1'],
+  classes:[{ id: 31, label:'A반', day:'수', start:'12:00', end:'2:00', teacher:'승연', location:'화정센터', cap: 12, cnt: 0 },
+           { id: 32, label:'B반', day:'목', start:'2:00', end:'4:00', teacher:'승연', location:'화정센터', cap: 12, cnt: 0 }] }; }
 (async () => {
   await new Promise(res => srv.listen(0, res));
   const base = 'http://127.0.0.1:' + srv.address().port;
@@ -30,9 +33,9 @@ function course(mine, cntA){ return { id: 7, season:'2027 겨울', title:'문법
     let picks = [], state = { mine: null, cntA: 12 };
     await pg.route(/supabase\.co\/rest\/v1\//, rt => rt.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
     await pg.route(/rpc\/student_bundle/, rt => rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(bundle) }));
-    await pg.route(/rpc\/sc_mine/, rt => rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, grade:'고1', notes:[{ season:'2027 겨울', grade:'고1', body: NOTE }], items:[course(state.mine, state.cntA)] }) }));
+    await pg.route(/rpc\/sc_mine/, rt => rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, grade:'고1', notes:[{ season:'2027 겨울', grade:'고1', body: NOTE }], items:[course(state.mine, state.cntA), course8(null)] }) }));
     await pg.route(/rpc\/sc_pick/, rt => { const b = JSON.parse(rt.request().postData()); picks.push(b.p); state.mine = b.p.class_id || null;
-      rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, notes: [], items:[course(state.mine, state.cntA)] }) }); });
+      rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, notes: [], items:[course(state.mine, state.cntA), course8(null)] }) }); });
     await pg.route(/script\.google/, rt => { const m = rt.request().url().match(/callback=([^&]+)/); const payload = { result:'error', message:'x' };
       if (m) return rt.fulfill({ status:200, contentType:'text/javascript', body: m[1] + '(' + JSON.stringify(payload) + ')' }); rt.fulfill({ status:200, contentType:'application/json', body: JSON.stringify(payload) }); });
     await pg.route(/fonts\.|coke4497-sys\.github\.io/, rt => rt.fulfill({ status: 200, body: '' }));
@@ -51,6 +54,8 @@ function course(mine, cntA){ return { id: 7, season:'2027 겨울', title:'문법
     ok(picks[0] && picks[0].course_id === 7 && picks[0].class_id === 22 && picks[0].key === 'tok-park', 'sc_pick 본문(과정·반·접근코드): ' + JSON.stringify(picks[0]));
     const b2 = await pg.innerText('#scView');
     ok(/신청한 반 · B반/.test(b2) && /신청을 마쳤어요/.test(b2), '신청 뒤 내 반 표시');
+    ok(await pg.$eval('#scView [data-sc="32"]', b => b.disabled && /시간이 겹쳐요/.test(b.innerText)), '목 2:00 고전 B반 = 겹침으로 잠김');
+    ok(await pg.$eval('#scView [data-sc="31"]', b => !b.disabled), '수 12:00 고전 A반은 열림');
     await pg.click('#scView [data-scx="7"]'); await pg.waitForTimeout(400);
     ok(picks[1] && picks[1].class_id === '' , '신청 취소 = class_id 빈 값');
     await ctx.close();
@@ -62,7 +67,7 @@ function course(mine, cntA){ return { id: 7, season:'2027 겨울', title:'문법
     let sent = null;
     await pg.route(/fonts\./, rt => rt.fulfill({ status: 200, body: '' }));
     await pg.route(/rpc\/sc_public/, rt => rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, notes:[{ body: NOTE }],
-      items:[Object.assign(course(null, 2), { grades:['고1'] })] }) }));
+      items:[Object.assign(course(null, 2), { grades:['고1'] }), course8(null)] }) }));
     await pg.route(/rpc\/sc_apply/, rt => { sent = JSON.parse(rt.request().postData()).p; rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, items:[{ course:'문법 특강', class:'A반', when:'수 2:00~4:00' }] }) }); });
     await pg.goto(base + '/special_apply.html'); await pg.waitForTimeout(500);
     ok(/수경쌤입니다/.test(await pg.innerText('#notes')), '공개 페이지 안내 글');
@@ -71,6 +76,10 @@ function course(mine, cntA){ return { id: 7, season:'2027 겨울', title:'문법
     await pg.selectOption('#grade', '고1');
     await pg.fill('#name', '홍길동'); await pg.selectOption('#school', '화정중'); await pg.fill('#pp', '01012345678');
     await pg.click('#go'); ok(/반을 하나 이상/.test(await pg.innerText('#msg')), '반 안 고르면 막음');
+    await pg.click('[data-k="22"]'); await pg.waitForTimeout(100);
+    ok(await pg.$eval('[data-k="32"]', b => b.disabled && /겹칩니다/.test(b.innerText)), '공개 페이지: 고른 목 2:00과 겹치는 반 잠김');
+    await pg.click('[data-k="22"]'); await pg.waitForTimeout(100);
+    ok(await pg.$eval('[data-k="32"]', b => !b.disabled), '고른 것을 풀면 다시 열림');
     await pg.click('[data-k="21"]');
     if (SHOT) await pg.screenshot({ path: SHOT + '/sc-public.png', fullPage: true });
     await pg.click('#go'); await pg.waitForTimeout(300);
