@@ -646,6 +646,33 @@
   .rv-warn.on{display:block;}
   .rv-star{display:none;margin-top:10px;background:linear-gradient(160deg,#FFFDF6,#FBF3DC);color:#7A6330;border-radius:12px;padding:11px 14px;font-size:.9rem;font-weight:700;}
   .rv-star.on{display:block;}
+  /* 영상보충 과제 필기 · 선생님께 질문 (2026-12-17 원장님, 118) — 내 것만 보인다 */
+  .rv-steps{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;}
+  .rv-steps span{font-size:.76rem;border-radius:20px;padding:3px 10px;background:#EEF2EF;color:var(--ink-soft);}
+  .rv-steps span.on{background:#DCE6E0;color:#3A6B5E;font-weight:700;}
+  .rv-note2{background:var(--surface);border-radius:var(--radius);padding:15px 17px;margin-top:12px;}
+  .rv-note2 .t{font-family:var(--serif);font-weight:700;font-size:.95rem;margin:0 0 4px;}
+  .rv-note2 .d{font-size:.82rem;color:var(--ink-soft);margin:0 0 10px;line-height:1.6;}
+  .rv-thumbs{display:flex;gap:8px;flex-wrap:wrap;}
+  .rv-th{position:relative;width:88px;height:88px;border-radius:10px;background:#EEF2EF center/cover no-repeat;}
+  .rv-th button{position:absolute;top:3px;right:3px;width:24px;height:24px;border:none;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:14px;line-height:24px;padding:0;}
+  .rv-up{display:inline-flex;align-items:center;justify-content:center;width:88px;height:88px;border-radius:10px;background:#EDE4F4;color:#5A4A6A;font-size:.8rem;font-weight:700;border:none;text-align:center;line-height:1.4;}
+  .rv-chk{margin-top:10px;background:#EAF3ED;border-radius:12px;padding:10px 13px;font-size:.86rem;color:#3A6B5E;line-height:1.6;}
+  .rv-askbtn{display:block;width:100%;margin-top:12px;border:none;border-radius:12px;background:#EDE4F4;color:#5A4A6A;font-weight:700;font-size:.92rem;padding:12px;}
+  .sq-box{background:var(--surface);border-radius:var(--radius);padding:15px 15px 12px;margin-bottom:12px;}
+  .sq-msg{max-width:86%;margin:0 0 10px;padding:9px 12px;border-radius:14px;font-size:.92rem;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;}
+  .sq-msg.me{margin-left:auto;background:#EDE4F4;color:#3E3450;border-bottom-right-radius:4px;}
+  .sq-msg.t{background:#EAF3ED;color:#2F4A42;border-bottom-left-radius:4px;}
+  .sq-msg .h{display:block;font-size:.74rem;color:var(--ink-soft);margin-bottom:3px;white-space:normal;}
+  .sq-msg img{display:block;max-width:100%;border-radius:10px;margin-top:6px;}
+  .sq-ref{display:inline-block;font-size:.74rem;background:#fff;border-radius:10px;padding:1px 8px;margin-bottom:4px;color:#5A4A6A;}
+  .sq-form textarea{width:100%;min-height:84px;font-family:var(--sans);font-size:.95rem;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#FBFCFB;resize:vertical;line-height:1.6;}
+  .sq-row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;}
+  .sq-row .grow{flex:1;}
+  .sq-send{border:none;border-radius:12px;background:#5A4A6A;color:#fff;font-weight:700;padding:10px 18px;font-size:.92rem;}
+  .sq-pic{border:none;border-radius:12px;background:#EDE4F4;color:#5A4A6A;font-weight:700;padding:10px 14px;font-size:.86rem;}
+  .sq-tag{font-size:.8rem;background:#EDE4F4;color:#5A4A6A;border-radius:10px;padding:4px 10px;}
+  .sq-err{display:none;margin-top:8px;color:#B0736A;font-size:.84rem;}
   .rv-files{background:var(--surface);border-radius:var(--radius);padding:14px 17px;margin-top:12px;}
   .rv-files .t{font-family:var(--serif);font-weight:700;font-size:.95rem;margin:0 0 6px;}
   .rv-file{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line-soft);font-size:.9rem;}
@@ -1161,6 +1188,8 @@
     <div class="rv-warn" id="rvWarn"></div>
     <div class="rv-star" id="rvStar">시청 완료! 끝까지 잘 봤어요.</div>
     <div class="rv-files" id="rvFiles" style="display:none"></div>
+    <div class="rv-note2" id="rvNoteBox" style="display:none"></div>
+    <button class="rv-askbtn" id="rvAskBtn" onclick="sqFromVideo()">이 영상에 대해 선생님께 질문하기</button>
     <div class="rv-stat">
       <p class="rv-big" id="rvPct">본 구간 0%</p>
       <div class="rv-bar" id="rvBarBox"><i id="rvBar" style="width:0%"></i></div>
@@ -1203,6 +1232,21 @@
 </main></div>
 
 <!-- 질문하기 — 선생님별 질문 대기열 (2026-09-06) -->
+<!-- 선생님께 질문 (2026-12-17 원장님, 118) — 나와 선생님만 보는 1:1 대화. 영상보충 질문은 영상 올린 선생님께 -->
+<div id="sqView" style="display:none"><main class="wrap gwrap">
+  <div class="gv-bar"><button class="gv-back" onclick="sqClose()" id="sqBack"></button><span class="gv-ttl">선생님께 질문</span></div>
+  <p class="rv-note" style="margin:0 2px 12px">여기 남긴 글은 <b>나와 선생님만</b> 볼 수 있어요. 다른 친구에게는 보이지 않아요.</p>
+  <div class="sq-box" id="sqList"><div class="rv-empty">불러오는 중…</div></div>
+  <div class="sq-box sq-form">
+    <div id="sqRefBox" style="display:none;margin-bottom:8px"><span class="sq-tag" id="sqRef"></span> <button class="gv-back" style="padding:2px 8px" onclick="sqRefClear()">빼기</button></div>
+    <textarea id="sqText" maxlength="1000" placeholder="궁금한 점이나 하고 싶은 말을 적어 주세요."></textarea>
+    <div id="sqPrev" style="display:none;margin-top:8px"><img id="sqPrevImg" style="max-width:160px;border-radius:10px;display:block"><button class="gv-back" style="padding:2px 8px;margin-top:4px" onclick="sqClearPhoto()">사진 빼기</button></div>
+    <div class="sq-row"><label class="sq-pic">사진 붙이기<input type="file" accept="image/*" style="display:none" onchange="sqPickPhoto(this)"></label><span class="grow"></span><button class="sq-send" id="sqSend" onclick="sqSend()">보내기</button></div>
+    <p class="sq-err" id="sqErr"></p>
+  </div>
+  <footer><p>이수경국어 Shueguk · 학생용</p></footer>
+</main></div>
+
 <div id="questionView"><main class="wrap gwrap">
   <div class="gv-bar">
     <button class="gv-back" onclick="closeQuestion()" id="qqBack"></button>
@@ -2586,12 +2630,22 @@ function renderHub(){
   var rv0 = STATE.review || [];
   if(rv0.length){
     var rvTodo = rv0.filter(function(v){ return !v.done; }).length;
-    var rvDesc = rvTodo>0 ? ('볼 영상 '+rvTodo+'개 · 75% 보면 완료') : '모두 시청 완료';
+    var rvDesc = rvTodo>0 ? ('남은 영상 '+rvTodo+'개 · 75% 시청 + 과제 필기') : '모두 완료';
     var rvDot = rvTodo>0 ? '<span class="new-dot">'+(rvTodo>9?'9+':rvTodo)+'</span>' : '';
     html += '<button class="card t-mnt" onclick="openReview()">' +
               '<span class="icon">'+svg(ICON.play)+rvDot+'</span>' +
               '<h3>복습 영상</h3><p class="desc">'+esc(rvDesc)+'</p>' +
               '<span class="go">'+(rvTodo>0?'보기 ':'열기 ')+svg(ICON.arrow)+'</span></button>';
+  }
+  // 선생님께 질문 (118) — 복습 영상을 받았거나 대화가 있는 학생만. 선생님 답장이 안 읽혔으면 빨간 숫자
+  if(STATE.sqa === undefined){ STATE.sqa = null; sqRefresh(); }
+  var sq0 = STATE.sqa || [];
+  if(rv0.length || sq0.length){
+    var sqNew = sq0.filter(function(m){ return m.who === '선생님' && !m.read; }).length;
+    html += '<button class="card t-lav" onclick="sqOpen()">' +
+              '<span class="icon">'+svg(ICON.ask)+(sqNew?'<span class="new-dot">'+sqNew+'</span>':'')+'</span>' +
+              '<h3>선생님께 질문</h3><p class="desc">'+(sqNew?'선생님 답장이 왔습니다':'나와 선생님만 보는 대화예요')+'</p>' +
+              '<span class="go">열기 '+svg(ICON.arrow)+'</span></button>';
   }
 
   // 예비 고1 반 신청 (2026-10-17, 053) — 27 예상 계획에 들어 있는 학생에게, 선생님이 신청을 연 동안만 보인다
@@ -5524,14 +5578,140 @@ function rvRenderList(){
   if (list === null){ $('rvList').innerHTML = '<div class="rv-empty">불러오는 중…</div>'; return; }
   if (!list.length){ $('rvList').innerHTML = '<div class="rv-empty">배정된 복습 영상이 없어요.</div>'; return; }
   $('rvList').innerHTML = list.map(function(v){
-    var tag = v.done ? '<span class="rv-tag ok">시청 완료 ✓</span>' : (v.pct > 0 ? '' : '<span class="rv-tag no">아직 안 봄</span>');
+    var tag = v.done ? '<span class="rv-tag ok">완료 ✓</span>' : (v.pct > 0 ? '' : '<span class="rv-tag no">아직 안 봄</span>');
+    var stp = v.note_req ? rvStepsHtml(v.watched, v.notes > 0, v.checked) : '';
     var sub = (v.cls ? esc(v.cls) + ' · ' : '') + '본 구간 ' + (v.pct || 0) + '%' + (v.sec ? ' · 시청 ' + RVC.fmt(v.sec) : '') + (v.nfiles ? ' · 자료 ' + (+v.nfiles) + '개' : '');
     return '<button class="rv-item" onclick="rvOpen(' + (+v.id) + ')">' +
       '<span class="rv-thumb" style="background-image:url(https://i.ytimg.com/vi/' + encodeURIComponent(v.yt) + '/mqdefault.jpg)"></span>' +
       '<span class="rv-body"><p class="rv-ttl">' + esc(v.title || '복습 영상') + tag + '</p>' +
       '<p class="rv-sub">' + sub + '</p>' +
-      '<span class="rv-bar' + (v.done ? ' done' : '') + '" style="display:block"><i style="width:' + Math.min(100, v.pct || 0) + '%"></i></span></span></button>';
+      '<span class="rv-bar' + (v.done ? ' done' : '') + '" style="display:block"><i style="width:' + Math.min(100, v.pct || 0) + '%"></i></span>' + stp + '</span></button>';
   }).join('');
+}
+/* ── 영상보충 과제 필기 · 선생님께 질문 (2026-12-17 원장님, 수파베이스 118) ──
+ * 완료 = 75% 시청 + 과제 필기 사진 + 선생님 확인(새 영상, note_req). 사진·대화는 그 학생만 함수로 받는다. */
+function rvStepsHtml(w, n, c){
+  return '<span class="rv-steps"><span class="' + (w ? 'on' : '') + '">시청 ' + (w ? '✓' : '') + '</span><span class="' + (n ? 'on' : '') + '">필기 ' + (n ? '✓' : '') + '</span><span class="' + (c ? 'on' : '') + '">선생님 확인 ' + (c ? '✓' : '') + '</span></span>';
+}
+function rvPush(ids){
+  (ids || []).forEach(function(id){
+    fetch(QQ_REST.replace('/rest/v1', '') + '/functions/v1/hwork-ask', { method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task_id: id }) }).catch(function(){});
+  });
+}
+function rvNoteLoad(){
+  var v = RV.cur; if (!v) return;
+  rvRpc('review_note_list', { video: v.id }).then(function(r){
+    if (RV.cur !== v || !r || !r.ok) return;
+    RV.notes = r; rvNoteRender();
+  }).catch(function(){});
+}
+function rvNoteRender(){
+  var v = RV.cur, r = RV.notes, box = $('rvNoteBox'); if (!v || !r) return;
+  var ph = r.photos || [], chk = r.checked;
+  var h = '<p class="t">과제 필기' + (v.note_req ? '' : ' <span style="font-weight:400;font-size:.8rem;color:var(--ink-soft)">(선택)</span>') + '</p>' +
+    '<p class="d">' + (v.note_req ? '영상을 보며 정리한 필기를 사진으로 올려 주세요(5장까지). <b>75% 시청 + 필기 + 선생님 확인</b>이 되면 완료예요.' : '영상을 보며 정리한 필기가 있으면 사진으로 올려 주세요.') + ' 올린 사진은 나와 선생님만 볼 수 있어요.</p>';
+  if (v.note_req) h += rvStepsHtml(v.watched || v.done, ph.length > 0, chk);
+  h += '<div class="rv-thumbs" style="margin-top:10px">' + ph.map(function(p){
+    return '<span class="rv-th" style="background-image:url(' + p.data + ')" onclick="rvNoteView(' + (+p.id) + ')">' + (chk ? '' : '<button onclick="event.stopPropagation();rvNoteDel(' + (+p.id) + ')" aria-label="사진 지우기">×</button>') + '</span>';
+  }).join('') + (!chk && ph.length < 5 ? '<label class="rv-up" id="rvUp">사진<br>올리기<input type="file" accept="image/*" style="display:none" onchange="rvNotePick(this)"></label>' : '') + '</div>';
+  if (chk) h += '<div class="rv-chk">' + esc(r.checked_by || '선생님') + ' 선생님이 필기를 확인했어요.' + (r.comment ? '<br>' + esc(r.comment) : '') + '</div>';
+  box.innerHTML = h; box.style.display = 'block';
+}
+function rvNoteView(id){
+  var p = ((RV.notes || {}).photos || []).filter(function(x){ return +x.id === id; })[0]; if (!p) return;
+  var w = window.open(''); if (w) w.document.write('<img src="' + p.data + '" style="max-width:100%">');
+}
+function rvNotePick(input){
+  var f = input.files && input.files[0], v = RV.cur; input.value = ''; if (!f || !v) return;
+  var up = $('rvUp'); if (up) up.textContent = '올리는 중…';
+  qqShrink(f).then(function(data){
+    var img = new Image(); img.src = data;
+    return rvRpc('review_note_put', { video: v.id, data: data, w: img.naturalWidth || 0, h: img.naturalHeight || 0 });
+  }).then(function(r){
+    if (!r || !r.ok) throw new Error(r && r.error || 'x');
+    rvPush(r.push); STATE.review = null; rvNoteLoad();
+  }).catch(function(e){
+    var m = String(e && e.message);
+    rvWarn(m === 'many' ? '사진은 5장까지 올릴 수 있어요.' : m === 'checked' ? '선생님이 이미 확인했어요.' : '사진을 올리지 못했어요. 잠시 후 다시 해 보세요.');
+    rvNoteRender();
+  });
+}
+function rvNoteDel(id){
+  var v = RV.cur; if (!v || !confirm('이 사진을 지울까요?')) return;
+  rvRpc('review_note_del', { video: v.id, id: id }).then(function(){ rvNoteLoad(); }).catch(function(){});
+}
+var SQ = { video: null, at: null, title: '', photo: '', from: 'hub', poll: null };
+function sqRefresh(read){
+  return rvRpc('sqa_list', read ? { read: true } : {}).then(function(r){
+    STATE.sqa = (r && r.ok) ? (r.msgs || []) : (STATE.sqa || []);
+    if ($('sqView').style.display === 'block') sqRender();
+    else if ($('hubView').style.display !== 'none') renderHub();
+  }).catch(function(){ STATE.sqa = STATE.sqa || []; });
+}
+function sqOpen(){
+  SQ.from = 'hub'; hide('hubView');
+  $('sqBack').innerHTML = svg(ICON.back) + ' 메뉴';
+  sqShow();
+}
+function sqFromVideo(){
+  var v = RV.cur; if (!v) return;
+  var t = RV.player && RV.player.getCurrentTime ? Math.floor(RV.player.getCurrentTime()) : null;
+  if (RV.player && RV.player.pauseVideo) try{ RV.player.pauseVideo(); }catch(e){}
+  SQ.video = v.id; SQ.at = t; SQ.title = v.title || '복습 영상'; SQ.from = 'video';
+  $('reviewView').style.display = 'none';
+  $('sqBack').innerHTML = svg(ICON.back) + ' 영상으로';
+  sqShow();
+}
+function sqShow(){
+  $('sqView').style.display = 'block'; window.scrollTo(0, 0);
+  sqRefLine(); sqRender(); sqRefresh(true);
+  clearInterval(SQ.poll);
+  SQ.poll = setInterval(function(){ if ($('sqView').style.display === 'block' && !document.hidden) sqRefresh(true); }, 15000);
+}
+function sqClose(){
+  clearInterval(SQ.poll); SQ.poll = null; $('sqView').style.display = 'none';
+  if (SQ.from === 'video'){ $('reviewView').style.display = 'block'; }
+  else { show('hubView'); renderHub(); }
+  SQ.from = 'hub'; window.scrollTo(0, 0);
+}
+function sqMMSS(t){ t = +t || 0; return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); }
+function sqRefLine(){
+  var on = SQ.video != null;
+  $('sqRefBox').style.display = on ? 'block' : 'none';
+  if (on) $('sqRef').textContent = SQ.title + (SQ.at != null ? ' · ' + sqMMSS(SQ.at) + '쯤' : '');
+}
+function sqRefClear(){ SQ.video = null; SQ.at = null; SQ.title = ''; sqRefLine(); }
+function sqRender(){
+  var list = STATE.sqa;
+  if (list === null){ $('sqList').innerHTML = '<div class="rv-empty">불러오는 중…</div>'; return; }
+  if (!list.length){ $('sqList').innerHTML = '<p class="rv-note" style="margin:2px">아직 나눈 대화가 없어요. 아래에 첫 질문을 남겨 보세요.</p>'; return; }
+  $('sqList').innerHTML = list.map(function(m){
+    var me = m.who === '학생', d = new Date(new Date(m.at).getTime() + 9 * 3600 * 1000).toISOString();
+    var when = (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)) + ' ' + d.slice(11, 16);
+    var ref = m.video ? '<span class="sq-ref">' + esc(m.video_title || '복습 영상') + (m.at_sec != null ? ' · ' + sqMMSS(m.at_sec) + '쯤' : '') + '</span><br>' : '';
+    return '<div class="sq-msg ' + (me ? 'me' : 't') + '"><span class="h">' + (me ? '나' : esc(m.name || '선생님') + ' 선생님') + ' · ' + when + '</span>' + ref + esc(m.body || '') + (m.photo ? '<img src="' + m.photo + '" alt="">' : '') + '</div>';
+  }).join('');
+}
+function sqPickPhoto(input){
+  var f = input.files && input.files[0]; input.value = ''; if (!f) return;
+  qqShrink(f).then(function(data){ SQ.photo = data; $('sqPrevImg').src = data; $('sqPrev').style.display = 'block'; }).catch(function(){});
+}
+function sqClearPhoto(){ SQ.photo = ''; $('sqPrev').style.display = 'none'; $('sqPrevImg').removeAttribute('src'); }
+function sqErr(m){ var e = $('sqErr'); e.textContent = m || ''; e.style.display = m ? 'block' : 'none'; }
+function sqSend(){
+  var tx = $('sqText').value.trim(); sqErr('');
+  if (!tx && !SQ.photo){ sqErr('글을 적거나 사진을 붙여 주세요.'); return; }
+  var btn = $('sqSend'); btn.disabled = true; btn.textContent = '보내는 중…';
+  var a = { text: tx }; if (SQ.photo) a.photo = SQ.photo; if (SQ.video != null){ a.video = SQ.video; if (SQ.at != null) a.at = SQ.at; }
+  rvRpc('sqa_post', a).then(function(r){
+    if (!r || !r.ok) throw new Error(r && r.error || 'x');
+    rvPush(r.push); STATE.sqa = r.msgs || STATE.sqa;
+    $('sqText').value = ''; sqClearPhoto(); sqRefClear(); sqRender();
+  }).catch(function(e){
+    var m = String(e && e.message);
+    sqErr(m === 'many' ? '오늘은 더 보낼 수 없어요. 내일 다시 보내 주세요.' : m === 'long' ? '1000자 안으로 줄여 주세요.' : '보내지 못했어요. 잠시 후 다시 해 보세요.');
+  }).then(function(){ btn.disabled = false; btn.textContent = '보내기'; });
 }
 function rvLoadApi(){
   if (window.YT && window.YT.Player) return Promise.resolve();
@@ -5550,8 +5730,8 @@ function rvWarn(msg){ var w = $('rvWarn'); w.textContent = msg || ''; w.classNam
 function rvPaint(){
   var v = RV.cur; if (!v || !RV.st) return;
   var p = RVC.pct(RV.st.bits);
-  var done = v.done || p >= (v.done_pct || 75);
-  $('rvPct').textContent = '본 구간 ' + p + '%' + (done ? ' · 시청 완료 ✓' : ' · ' + (v.done_pct || 75) + '% 넘으면 완료');
+  var done = v.watched || v.done || p >= (v.done_pct || 75);
+  $('rvPct').textContent = '본 구간 ' + p + '%' + (done ? ' · 시청 완료 ✓' : ' · ' + (v.done_pct || 75) + '% 넘으면 시청 완료');
   $('rvBar').style.width = Math.min(100, p) + '%';
   $('rvBarBox').className = 'rv-bar' + (done ? ' done' : '');
   $('rvSec').textContent = '시청 시간 ' + RVC.fmt((v.sec || 0) + RV.st.addSec);
@@ -5561,12 +5741,13 @@ function rvOpen(id){
   $('rvTtl').textContent = '불러오는 중…';
   $('rvListBox').style.display = 'none'; $('rvPlayBox').style.display = 'block';
   $('rvBack').innerHTML = svg(ICON.back) + ' 영상 목록';
-  $('rvStar').className = 'rv-star'; rvWarn(''); $('rvSave').textContent = ''; rvRenderFiles([]);
+  $('rvStar').className = 'rv-star'; rvWarn(''); $('rvSave').textContent = ''; rvRenderFiles([]); RV.notes = null; $('rvNoteBox').style.display = 'none';
   rvRpc('review_open', { video: id }).then(function(r){
     if (!r || !r.ok){ rvWarn('영상을 열 수 없어요. 목록으로 돌아가 다시 눌러 주세요.'); $('rvTtl').textContent = '복습 영상'; return; }
     RV.cur = r;
     $('rvTtl').textContent = r.title || '복습 영상';
     rvRenderFiles(r.files || []);
+    rvNoteLoad();
     RV.st = { lastT: null, bits: RVC.bitsFrom(r.bits, r.duration || 0), pending: [], addSec: 0 };
     rvPaint();
     return rvLoadApi().then(function(){
@@ -5717,7 +5898,7 @@ function rvSave(bg){
   return req.then(function(r){
     if (!r || !r.ok) throw new Error(r && r.error || 'x');
     if (RV.cur !== v) return;
-    if (r.first){ $('rvStar').className = 'rv-star on'; STATE.review = null; }
+    if (r.first){ v.watched = true; $('rvStar').textContent = v.note_req ? '시청 완료! 이제 과제 필기를 올려 주세요.' : '시청 완료! 끝까지 잘 봤어요.'; $('rvStar').className = 'rv-star on'; STATE.review = null; rvNoteRender(); }
     if (r.done) v.done = true;
     $('rvSave').textContent = '저장됨';
     rvPaint();
