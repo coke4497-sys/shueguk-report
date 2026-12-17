@@ -4,6 +4,8 @@
   python3 tools/hwork_qa_draft.py feed [--days 30] > feed.json
       답장을 기다리는 학생 질문(그 문항의 마지막 글이 학생, 그 뒤 [잘 고쳤습니다] 없음, 그 글에 쓴 초안 없음)마다
       문제·지문·정답·해설·학생 답·오답하기 기록·대화 + 원장님 답장 예시를 묶어 낸다. 없으면 {"items": []}.
+      student.call = 부르는 이름(성 떼고 받침에 맞춘 꼴 — '보검아'·'보검이가'). 초안 첫머리나 중간에 한 번 부른다
+      (2026-12-17 원장님 "정답은 3번입니다. 보검이가 처음 선택한 선지부터 함께 볼게요" · "보검아, 이 문제는~").
   python3 tools/hwork_qa_draft.py put drafts.json
       drafts.json = [{"sub_id", "q", "after_id", "kind": "초안"|"확인 필요", "body", "note"}] → 표 hwork_qa_drafts(리포트 092).
       학생에게는 가지 않는다 — 선생님이 채점·질문 확인 화면(H WORK hwork_result.html)에서 고쳐 [답장 보내기]를 눌러야 간다.
@@ -152,6 +154,20 @@ def lazy_of(tries, msgs):
     return out
 
 
+# 학생 부르는 이름(2026-12-17 원장님 — 초안에 학생 이름을 한 번: "보검이가 처음 선택한 선지부터 함께 볼게요", "보검아, 이 문제는~")
+# 성을 떼고(남궁·황보 등 두 글자 성 포함, 두 글자 이름은 그대로), 끝 알파벳(동명이인 표시)·괄호를 뗀 뒤 받침에 맞는 꼴을 붙인다
+TWO_SUR = ('남궁', '황보', '제갈', '선우', '독고', '사공', '서문', '동방', '어금')
+def call_of(name):
+    n = re.sub(r'\([^)]*\)', '', str(name or '')).strip()
+    n = re.sub(r'[A-Za-z]+$', '', n).strip()
+    if not n or not re.fullmatch(r'[\uAC00-\uD7A3]+', n):
+        return {}
+    g = n[2:] if len(n) >= 4 and n[:2] in TWO_SUR else (n[1:] if len(n) >= 3 else n)
+    bat = (ord(g[-1]) - 0xAC00) % 28 != 0
+    return {'이름': g, '부를 때': g + ('아' if bat else '야'), '이/가': g + ('이가' if bat else '가'),
+            '은/는': g + ('이는' if bat else '는'), '을/를': g + ('이를' if bat else '를')}
+
+
 def feed(days=30):
     since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
     qa = get_all('/hwork_qa?select=id,sub_id,q,who,name,body,mine,at&at=gte.%s&order=id' % U.quote(since))
@@ -186,7 +202,7 @@ def feed(days=30):
         rv = (s.get('review') or {}).get(q) or {}
         items.append({
             'sub_id': sid, 'q': q, 'after_id': last['id'],
-            'student': {'name': s['name'], 'school': s['school'], 'grade': s['grade']},
+            'student': {'name': s['name'], 'school': s['school'], 'grade': s['grade'], 'call': call_of(s['name'])},
             'teacher': s['teacher'], 'homework': s['code'],
             'first_answer': {'mine': det.get('mine'), 'ok': det.get('ok'), 'key': det.get('ans')},
             'retry': {'tries': rv.get('tries') or [], 'cleared_at': rv.get('cleared_at'), 'help': rv.get('help')},
@@ -237,7 +253,7 @@ def photos(folder, days=30):
             files.append(f)
         det = (s.get('detail') or {}).get(q) or {}
         items.append({'sub_id': sid, 'q': q, 'after_id': -last['id'], 'photos': files,
-                      'student': {'name': s['name'], 'school': s['school'], 'grade': s['grade']},
+                      'student': {'name': s['name'], 'school': s['school'], 'grade': s['grade'], 'call': call_of(s['name'])},
                       'teacher': s['teacher'], 'homework': s['code'], 'submitted': s.get('ts'),
                       'student_text': '' if det.get('mine') == '(사진 답안)' else det.get('mine') or '',
                       'item': question_of(s, q, cache),
@@ -284,7 +300,7 @@ def typed(days, by, cache):
         if not meta.get('mark') or not meta.get('photo'):
             continue   # 검사 기록이 있는 사진 문항(복습 빈칸·백지 테스트)만
         out.append({'sub_id': s['id'], 'q': q, 'after_id': TYPED, 'photos': [],
-                    'student': {'name': s['name'], 'school': s['school'], 'grade': s['grade']},
+                    'student': {'name': s['name'], 'school': s['school'], 'grade': s['grade'], 'call': call_of(s['name'])},
                     'teacher': s['teacher'], 'homework': s['code'], 'submitted': s.get('ts'),
                     'student_text': mine, 'item': it, 'mark': meta.get('mark') or '', 'of': meta.get('of') or None})
     return out
@@ -316,6 +332,14 @@ def put(path):
     if any('mark' in x for x in out):          # 한 번에 넣는 줄은 열쇠가 같아야 한다(PostgREST)
         for x in out:
             x.setdefault('mark', '')
+    # 질문 초안(after_id 0 이상)은 학생 이름을 한 번 부른다 — 빠졌으면 알려만 준다(2026-12-17 원장님)
+    ids = sorted({x['sub_id'] for x in out if x['after_id'] >= 0})
+    if ids:
+        nm = {s['id']: s['name'] for s in R.rest('GET', '/hwork_submissions?select=id,name&id=in.(%s)' % ','.join(map(str, ids))) or []}
+        for x in out:
+            g = call_of(nm.get(x['sub_id'])).get('이름') if x['after_id'] >= 0 else None
+            if g and g not in x['body']:
+                print('알림: 학생 이름(%s)을 부르지 않은 초안 — %s %s' % (g, x['sub_id'], x['q']))
     if out:
         R.rest('POST', '/hwork_qa_drafts?on_conflict=sub_id,q,after_id', out,
                prefer='resolution=ignore-duplicates,return=minimal')
