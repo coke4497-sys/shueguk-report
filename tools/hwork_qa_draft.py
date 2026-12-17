@@ -314,14 +314,18 @@ LADDER = ['초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3'
 
 
 def grade_key(g, ts):
-    """리포트 111 private.hwork_grade_key_ 와 같은 규칙 — 12/14 전 제출의 학년은 한 칸 올림."""
+    """리포트 115 private.hwork_grade_key_ 와 같은 규칙(질문 업무와 같은 담당) — 연도가 붙은 학년은
+    (2027 − 그 연도)만큼 옮기고('2026 고등 1학년' → 고2), 12/14 전 제출의 학년은 한 칸 올림. 고치면 115 도 함께."""
     x = re.sub(r'\s', '', g or '')
     m = re.search(r'(초|중|고)[등학교]*([0-9])', x)
     if not m:
         return ''
     k = m.group(1) + m.group(2)
     if re.match(r'^[0-9]{4}', x):
-        return k
+        if k not in LADDER:
+            return ''
+        i = LADDER.index(k) + (2027 - int(x[:4]))
+        return LADDER[i] if 0 <= i < len(LADDER) else ''
     if ts and str(ts)[:10] < '2026-12-14':
         i = LADDER.index(k) if k in LADDER else -1
         return LADDER[i + 1] if 0 <= i < len(LADDER) - 1 else ''
