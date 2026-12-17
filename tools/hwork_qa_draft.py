@@ -306,6 +306,65 @@ def typed(days, by, cache):
     return out
 
 
+# 학년 담당 선생님 — 리포트 111 private.hwork_grade_teachers_ · H WORK hw-teacher.js WKLY_GRADE 와 같은 표(고치면 함께)
+GRADE_TEACHERS = {'고3': ['이수경', '배선주', '우현정'], '고2': ['김현지', '김덕기', '이한슬', '남주혜'],
+                  '고1': ['김지원', '이승연', '김사명', '남주혜'], '중3': ['이은지', '박예솔'],
+                  '중2': ['박예솔', '남주혜'], '중1': ['박예솔', '남주혜']}
+LADDER = ['초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3']
+
+
+def grade_key(g, ts):
+    """리포트 111 private.hwork_grade_key_ 와 같은 규칙 — 12/14 전 제출의 학년은 한 칸 올림."""
+    x = re.sub(r'\s', '', g or '')
+    m = re.search(r'(초|중|고)[등학교]*([0-9])', x)
+    if not m:
+        return ''
+    k = m.group(1) + m.group(2)
+    if re.match(r'^[0-9]{4}', x):
+        return k
+    if ts and str(ts)[:10] < '2026-12-14':
+        i = LADDER.index(k) if k in LADDER else -1
+        return LADDER[i + 1] if 0 <= i < len(LADDER) - 1 else ''
+    return k
+
+
+def tell_teachers(rows):
+    """'확인 필요' 초안 — 학년 담당 선생님(없으면 원장님)께 슈톡 알림(2026-12-17 원장님).
+    허브 closhu 엣지 함수 say note(CLOSHU_TOKEN), 열쇠로 한 번만. 실패해도 초안은 그대로."""
+    tok = os.environ.get('CLOSHU_TOKEN', '')
+    if not rows:
+        return
+    if not tok:
+        print('알림: CLOSHU_TOKEN 이 없어 슈톡 알림을 보내지 못했습니다(확인 필요 %d개).' % len(rows))
+        return
+    import urllib.request
+    ids = sorted({x['sub_id'] for x in rows})
+    subs = {s['id']: s for s in R.rest('GET', '/hwork_submissions?select=id,name,school,grade,code,ts&id=in.(%s)'
+                                         % ','.join(map(str, ids))) or []}
+    for x in rows:
+        s = subs.get(x['sub_id']) or {}
+        gk = grade_key(s.get('grade'), s.get('ts'))
+        to = GRADE_TEACHERS.get(gk) or ['이수경']
+        what = '서술형 첨삭' if x['after_id'] < 0 else '질문 답장'
+        nm = re.sub(r'[A-Za-z]$', '', re.sub(r'\(.*?\)', '', s.get('name') or '').strip())
+        text = ('[H WORK 확인 필요] %s(%s %s) · %s · %s번 %s\n%s\n'
+                '정보가 부족하거나 확인이 필요해 답장을 완성하지 못했어요. 채점·질문 확인 화면에서 확인해 주세요.\n'
+                'https://coke4497-sys.github.io/shueguk-h-work/hwork_result.html?sid=%s&q=%s'
+                % (nm, s.get('school') or '', gk or s.get('grade') or '', s.get('code') or '', x['q'], what,
+                   (x.get('note') or '').strip() or '(사유 없음)', x['sub_id'], x['q']))[:1500]
+        body = {'action': 'say', 'kind': 'note', 'text': text, 'to': to,
+                'key': 'hwqa-check:%s:%s:%s' % (x['sub_id'], x['q'], x['after_id'])}
+        req = urllib.request.Request('https://bangdbhqpphqqdwcledg.supabase.co/functions/v1/closhu',
+                                     data=json.dumps(body).encode(), method='POST',
+                                     headers={'Content-Type': 'application/json', 'x-closhu-token': tok})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                r.read()
+            print('슈톡 알림: %s %s번 → %s' % (x['sub_id'], x['q'], '·'.join(to)))
+        except Exception as e:  # noqa: BLE001
+            print('알림: 슈톡 알림 실패 %s %s번 — %s' % (x['sub_id'], x['q'], e))
+
+
 def put(path):
     rows = json.load(open(path, encoding='utf-8'))
     out = []
@@ -351,6 +410,7 @@ def put(path):
         R.rest('POST', '/hwork_qa_drafts?on_conflict=sub_id,q,after_id', out,
                prefer='resolution=ignore-duplicates,return=minimal')
     print('초안 %d개를 올렸습니다.' % len(out))
+    tell_teachers([x for x in out if x['kind'] == '확인 필요'])
 
 
 def lst():
