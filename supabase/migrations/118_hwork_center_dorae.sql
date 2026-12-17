@@ -1,5 +1,6 @@
 -- 118 · H WORK 도래울센터 = 남주혜 (2026-12-17 원장님 "도래울센터 학생만 남주혜선생님에게 뜨도록")
---   112 표에서 남주혜를 빼고, 학교가 도래울(도래울중·도래울고)인 중1~고2 학생만 남주혜 담당으로 더한다.
+--   112 표에서 남주혜를 빼고, 학교가 도래울(도래울중·도래울고)인 중1~고2 학생은 남주혜 담당만 — 다른 학년 담당에게는 가지 않는다
+--   (같은 날 원장님 "저를 제외하고 본인의 센터학생만 관리" — 원장님은 과제 출제자라 할 일이 그대로 간다).
 --   H WORK hw-teacher.js CENTER · tools/hwork_qa_draft.py CENTER_TEACHERS 와 세 벌 — 고치면 함께.
 --   hwork_qa_to_task_ 는 실제 DB 본문(111) 그대로 + 학년 담당 호출에 s.school 만 더했다.
 create or replace function private.hwork_grade_teachers_(g text, ts text) returns text[]
@@ -15,10 +16,10 @@ language sql immutable as $$
 $$;
 create or replace function private.hwork_grade_teachers_(g text, ts text, school text) returns text[]
 language sql immutable as $$
-  select private.hwork_grade_teachers_(g, ts)
-      || case when regexp_replace(coalesce(school, ''), '\s', '', 'g') like '도래울%'
+  select case when regexp_replace(coalesce(school, ''), '\s', '', 'g') like '도래울%'
                and private.hwork_grade_key_(g, ts) in ('중1','중2','중3','고1','고2')
-              then array['남주혜'] else array[]::text[] end
+              then array['남주혜']                          -- 센터 학생은 그 센터 담당만(다른 학년 담당에게는 안 감)
+              else private.hwork_grade_teachers_(g, ts) end
 $$;
 revoke all on function private.hwork_grade_teachers_(text, text) from public, anon, authenticated;
 revoke all on function private.hwork_grade_teachers_(text, text, text) from public, anon, authenticated;

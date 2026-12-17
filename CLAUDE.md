@@ -1481,4 +1481,4 @@ clasp update-deployment -d "설명" <DEPLOYMENT_ID>   # 기존 배포 새 버전
 - **답장 속 선생님 자신을 가리키는 말 = '쌤이'·'내가'·'제가'·'선생님이'를 자연스럽게**(같은 날 원장님): 해요체의 다정한 문장엔 '쌤이'·'내가', 하십시오체의 단정한 문장엔 '제가'·'선생님이' — 한 가지만 되풀이하지도 억지로 넣지도 않는다. 백지 테스트 칸 이름 '4. 선생님의 조언'은 화면이 그 이름으로 칸을 나누므로 그대로. 순찰 두 예약 프롬프트에 있다(도구 검사는 없음).
 
 ## H WORK 도래울센터 = 남주혜 — 118 (2026-12-17 원장님 "도래울센터 학생만 남주혜선생님에게 뜨도록")
-- `private.hwork_grade_teachers_(g, ts)`에서 남주혜를 빼고, 새 `hwork_grade_teachers_(g, ts, school)` = 그 표 + 학교가 도래울(도래울중·도래울고)인 중1~고2 학생이면 남주혜. `hwork_qa_to_task_`(실제 DB 본문 그대로)가 s.school 을 넘긴다 — 슈톡 'H WORK 질문' 할 일이 남주혜에게는 도래울 학생 질문만. **111·112 를 다시 돌리면 118 도.** 화면은 H WORK hw-teacher.js `CENTER`, 클로슈 확인 필요 알림은 `tools/hwork_qa_draft.py CENTER_TEACHERS` — 세 벌.
+- `private.hwork_grade_teachers_(g, ts)`에서 남주혜를 빼고, 새 `hwork_grade_teachers_(g, ts, school)` = 그 표 + 학교가 도래울(도래울중·도래울고)인 중1~고2 학생이면 **남주혜만**(다른 학년 담당에게는 안 감 — 같은 날 원장님 "저를 제외하고 본인의 센터학생만 관리", 원장님은 과제 출제자라 그대로 받음), 그 밖은 2인자 표. `hwork_qa_to_task_`(실제 DB 본문 그대로)가 s.school 을 넘긴다 — 슈톡 'H WORK 질문' 할 일이 남주혜에게는 도래울 학생 질문만. **111·112 를 다시 돌리면 118 도.** 화면은 H WORK hw-teacher.js `CENTER`, 클로슈 확인 필요 알림은 `tools/hwork_qa_draft.py CENTER_TEACHERS` — 세 벌.

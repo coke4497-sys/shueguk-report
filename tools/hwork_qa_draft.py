@@ -350,10 +350,9 @@ def tell_teachers(rows):
     for x in rows:
         s = subs.get(x['sub_id']) or {}
         gk = grade_key(s.get('grade'), s.get('ts'))
-        to = list(GRADE_TEACHERS.get(gk) or [])
         sch = re.sub(r'\s', '', s.get('school') or '')
-        to += [n for n, (pre, gs) in CENTER_TEACHERS.items() if sch.startswith(pre) and gk in gs and n not in to]
-        to = to or ['이수경']
+        cen = [n for n, (pre, gs) in CENTER_TEACHERS.items() if sch.startswith(pre) and gk in gs]
+        to = cen or list(GRADE_TEACHERS.get(gk) or []) or ['이수경']   # 센터 학생은 그 센터 담당만
         what = '서술형 첨삭' if x['after_id'] < 0 else '질문 답장'
         off = (x.get('note') or '').strip().startswith('문제와 관계없는 글')   # 2026-12-17 원장님 — 문제 말고 다른 이야기
         head, why = (('[H WORK 학생 글 확인]', '문제와 관계없는 글이 질문으로 올라왔어요. 학생 글을 직접 확인해 주세요.') if off else
