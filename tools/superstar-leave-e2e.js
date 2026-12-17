@@ -79,6 +79,16 @@ const srv = http.createServer((q, r) => {
   await pg.waitForFunction(() => /재원으로 되돌림 1명/.test(document.getElementById('leaveStatus').textContent), null, { timeout: 8000 });
   ok('재원으로 되돌리기 = enrolled 재원', enrolled === '재원');
   ok('되돌릴 때는 2027 계획을 건드리지 않음', patches.filter(p => /tt_plan_students/.test(p.u)).length === 1);
+  // 슈톡 [퇴원] 정리 글의 [퇴원 처리하기] — ?leave=이름&school=학교#out 으로 열면 아웃 슈스에서 바로 찾는다(2026-12-17)
+  enrolled = '재원';
+  await pg.goto('http://127.0.0.1:' + port + '/superstar.html?leave=' + encodeURIComponent('강구현') + '&school=' + encodeURIComponent('백양고') + '#out', { waitUntil: 'domcontentloaded' });
+  await pg.waitForSelector('#leaveBox', { state: 'visible', timeout: 8000 });
+  await pg.waitForTimeout(200);
+  r = await pg.evaluate(() => ({ nm: document.getElementById('x-name').value, out: getComputedStyle(document.getElementById('tab-out')).display,
+    st: document.getElementById('leaveStatus').textContent, url: location.search + location.hash }));
+  ok('슈톡에서 열면 아웃 슈스 + 이름 채워 바로 찾기', r.nm === '강구현' && r.out !== 'none', JSON.stringify(r));
+  ok('슈톡 안내 — 학교·통통통은 따로', /슈톡에서 넘어왔습니다/.test(r.st) && /백양고 강구현/.test(r.st) && /통통통에서는 따로 처리해야 합니다/.test(r.st), r.st);
+  ok('주소의 leave 는 지움', r.url === '#out', r.url);
   await br.close(); srv.close();
   console.log(pass + ' 통과, ' + fail + ' 실패'); process.exit(fail ? 1 : 0);
 })();
