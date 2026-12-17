@@ -346,12 +346,14 @@ def tell_teachers(rows):
         gk = grade_key(s.get('grade'), s.get('ts'))
         to = GRADE_TEACHERS.get(gk) or ['이수경']
         what = '서술형 첨삭' if x['after_id'] < 0 else '질문 답장'
+        off = (x.get('note') or '').strip().startswith('문제와 관계없는 글')   # 2026-12-17 원장님 — 문제 말고 다른 이야기
+        head, why = (('[H WORK 학생 글 확인]', '문제와 관계없는 글이 질문으로 올라왔어요. 학생 글을 직접 확인해 주세요.') if off else
+                     ('[H WORK 확인 필요]', '정보가 부족하거나 확인이 필요해 답장을 완성하지 못했어요. 채점·질문 확인 화면에서 확인해 주세요.'))
         nm = re.sub(r'[A-Za-z]$', '', re.sub(r'\(.*?\)', '', s.get('name') or '').strip())
-        text = ('[H WORK 확인 필요] %s(%s %s) · %s · %s번 %s\n%s\n'
-                '정보가 부족하거나 확인이 필요해 답장을 완성하지 못했어요. 채점·질문 확인 화면에서 확인해 주세요.\n'
+        text = ('%s %s(%s %s) · %s · %s번 %s\n%s\n%s\n'
                 'https://coke4497-sys.github.io/shueguk-h-work/hwork_result.html?sid=%s&q=%s'
-                % (nm, s.get('school') or '', gk or s.get('grade') or '', s.get('code') or '', x['q'], what,
-                   (x.get('note') or '').strip() or '(사유 없음)', x['sub_id'], x['q']))[:1500]
+                % (head, nm, s.get('school') or '', gk or s.get('grade') or '', s.get('code') or '', x['q'], what,
+                   (x.get('note') or '').strip() or '(사유 없음)', why, x['sub_id'], x['q']))[:1500]
         body = {'action': 'say', 'kind': 'note', 'text': text, 'to': to,
                 'key': 'hwqa-check:%s:%s:%s' % (x['sub_id'], x['q'], x['after_id'])}
         req = urllib.request.Request('https://bangdbhqpphqqdwcledg.supabase.co/functions/v1/closhu',
