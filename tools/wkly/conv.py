@@ -1,5 +1,21 @@
 import json, re, sys, statistics
 src_json, out = sys.argv[1], sys.argv[2]
+IMGDIR = sys.argv[3] if len(sys.argv) > 3 else ''   # 그림 폴더 — 〈보기〉의 [그림: 이름] 자리에 넣는다(2026-12-17 고3 2주차)
+import os, base64
+IMGS = {}
+def bogi_blocks(bs):
+    out_ = []
+    for x in bs:
+        m = re.match(r'^\[그림: ([^\]]+)\](.*)$', x, re.S)
+        if m:
+            fp = os.path.join(IMGDIR, m.group(1))
+            if os.path.exists(fp):
+                IMGS[m.group(1)] = base64.b64encode(open(fp, 'rb').read()).decode(); out_.append({'img': m.group(1)})
+            else: probs.append('그림 없음: ' + m.group(1))
+            x = m.group(2).strip()
+            if not x: continue
+        out_ += [{'p': esc(y)} for y in x.split('\n') if y.strip()]
+    return out_
 d = json.load(open(src_json))
 GRADE = d['grade']; WEEK = int(re.search(r'\d+', d['week']).group())
 TITLE_FIX = {  # 원본 JSON 제목에서 <책 이름>이 지워진 것 — 지문 글로 되살림
@@ -99,7 +115,7 @@ for idx, p in enumerate(d['passages']):
         it = {'kind': 'choice', 'stem': esc(q['stem']), 'opts': [esc(c) for c in q['choices']], 'ans': q['answer'].strip(),
               'expl': esc(q['explanation']), 'src': 'WKLY %s %d주차 %d번' % (GRADE, WEEK, q['no'])}
         if q['bogi']:
-            it['box'] = [{'label': '〈보기〉'}] + [{'p': esc(b)} for b in q['bogi']]
+            it['box'] = [{'label': '〈보기〉'}] + bogi_blocks(q['bogi'])
         items.append({'level': '교과서' if lit else '공통', 'code': '13' if lit else '00',
                       'sec_name': 'WKLY 문항' if lit else '원 기출', 'v': 1, 'ord': i + 1, 'kind': 'choice', 'data': it,
                       'plain': plain(' '.join([it['stem']] + it['opts'] + [b.get('p', '') for b in it.get('box', [])] + [it['ans'], it['expl']]))})
@@ -119,7 +135,7 @@ for idx, p in enumerate(d['passages']):
                 'data': {'passage': {'blocks': blocks}, 'notes': [], 'analysis': [], 'keys': [], 'works': works,
                          'author': ', '.join(w['author'] for w in works if w['author']),
                          'levels': ['교과서' if lit else '공통'], 'wkly': {'grade': GRADE, 'week': WEEK, 'label': p['label'], 'no': p['no']}},
-                'imgs': {}, 'plain': plain(title + ' ' + ' '.join(b.get('p', '') for b in blocks)), 'items': items})
+                'imgs': {k: IMGS[k] for k in IMGS if any(b.get('img') == k for it in items for b in it['data'].get('box', []))}, 'plain': plain(title + ' ' + ' '.join(b.get('p', '') for b in blocks)), 'items': items})
 json.dump(res, open(out, 'w'), ensure_ascii=False)
 for x in res: print(x['id'], '|', x['subject'], x['area'], '|', x['title'][:40], '| 블록', len(x['data']['passage']['blocks']), '문항', len(x['items']))
 print('문제:', probs or '없음')
