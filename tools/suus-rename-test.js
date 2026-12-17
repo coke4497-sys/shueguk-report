@@ -26,7 +26,7 @@ function grabVar(name){
   return m[0];
 }
 
-const NAMES = ['nmBase','nmSfx','ttTokRename','ttRenameOne','renameTT','saveEdit'];
+const NAMES = ['nmBase','nmSfx','ttTokRename','ttRenameOne','renameTT','saveEdit','ttLogPost'];
 const src = [
   grabVar('TT_SEP'),
   "var ENDPOINT = 'https://endpoint.test/exec';",
@@ -58,6 +58,7 @@ const src = [
   "}",
   "function fetch(url, opts){ CALLS.post.push(JSON.parse(opts.body)); return Promise.resolve({ json: function(){ return Promise.resolve(POSTRES.shift() || { result:'success' }); } }); }",
   "var POSTRES = [];",
+  "function giverName(){ return Promise.resolve(''); }",
   "function renderLinks(){ RENDERED++; }",
   "var RENDERED = 0;",
   "function setE(wrap, m, k){ wrap.__msg = m || ''; wrap.__kind = k || ''; }"

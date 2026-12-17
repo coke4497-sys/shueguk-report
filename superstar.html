@@ -2178,7 +2178,7 @@
       chain = chain.then(function(){
         return ttAppend(nm, c, tok).then(function(){
           okL.push(c.name);
-          sbx('POST','/tt_log', { kind:'추가', student:nm, book:c.book, to_class_id:c.class_id, to_class:c.name,
+          ttLogPost({ kind:'추가', student:nm, book:c.book, to_class_id:c.class_id, to_class:c.name,
               reason:reason }, { 'Prefer':'return=minimal' }).catch(function(){});
           fetch(ENDPOINT, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
             body: JSON.stringify({ action:'timetableAdd', pw:SERVER_PW, book:c.book, student:tok, toId:c.class_id, reason:reason }) })
@@ -2795,7 +2795,7 @@
               .then(function(r){
                 if (!r || !r.length){ failN++; return; }
                 okN++;
-                sbx('POST','/tt_log', { kind:'빼기', student: it.name, book: it.book,
+                ttLogPost({ kind:'빼기', student: it.name, book: it.book,
                     from_class_id: it.cid, from_class: it.cls, reason:'아웃 슈스 정리' },
                     { 'Prefer':'return=minimal' }).catch(function(){});
                 // 시트 시간표 탭도 함께 (실패해도 수파베이스가 원본 — 기록만 남긴다)
@@ -3013,7 +3013,7 @@
           var since = new Date(Date.now() + 9*3600e3 - 60*86400e3).toISOString().slice(0,10);
           Object.keys(pairs).forEach(function(k){
             var bk = k.split(TT_SEP)[0], tok = k.split(TT_SEP)[1], nt = ttTokRename(tok, from, to);
-            sbx('POST','/tt_log', { kind:'표기수정', student: tok, book: bk, reason: tok + ' → ' + nt },
+            ttLogPost({ kind:'표기수정', student: tok, book: bk, reason: tok + ' → ' + nt },
                 { 'Prefer':'return=minimal' }).catch(function(){});
             // 최근 60일 출석 기록의 이름도 함께 (student_plain은 시트와 같은 규칙으로 만든 값)
             var pl = String(tok).replace(/\(.*\)$/, '');
@@ -3461,6 +3461,17 @@
   /* 별을 준 선생님 = 허브에 로그인한 이름(teacher-name.js, 2026-10-14 원장님 "별을 준 선생님 이름이 나와야 해요").
    * 학생 페이지에 '○○ 선생님이 별 n개를 선물하셨어요'로 보인다. 로그인 정보가 없으면 빈 값('선생님'으로 표시). */
   var GIVER_P = null;
+  // 시간표 기록(tt_log)에도 처리한 선생님 이름(author — 048)을 남긴다(2026-12-17 원장님 "아웃 슈스 빼기 기록에 처리한 사람 이름").
+  // 열이 없는 DB(PGRST204)면 이름 없이 다시 쓴다.
+  function ttLogPost(row, hdr){
+    return giverName().then(function(n){
+      var r = Object.assign({}, row); if (n) r.author = n;
+      return sbx('POST','/tt_log', r, hdr).catch(function(e){
+        if (n && /PGRST204|author/.test(String(e && e.message) + JSON.stringify((e && e.data) || ''))) return sbx('POST','/tt_log', row, hdr);
+        throw e;
+      });
+    });
+  }
   function giverName(){
     if(!GIVER_P) GIVER_P = (typeof shuegukTeacherName === 'function' ? shuegukTeacherName() : Promise.resolve(''))
       .then(function(n){ return String(n || '').trim(); }, function(){ return ''; });
