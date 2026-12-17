@@ -340,6 +340,10 @@ def put(path):
             g = call_of(nm.get(x['sub_id'])).get('이름') if x['after_id'] >= 0 else None
             if g and g not in x['body']:
                 print('알림: 학생 이름(%s)을 부르지 않은 초안 — %s %s' % (g, x['sub_id'], x['q']))
+    # 첫마디 상투어 — 학생 글의 맥락('아직 이해를 못했어요' 등)과 어긋나기 쉽다(2026-12-17 원장님)
+    for x in out:
+        if x['after_id'] >= 0 and re.match(r'\s*(\S+[아야],\s*)?좋은 질문', x['body']):
+            print('알림: "좋은 질문" 으로 시작하는 초안 — 학생 글이 정말 질문인지 보고 첫마디를 맥락에 맞게 — %s %s' % (x['sub_id'], x['q']))
     if out:
         R.rest('POST', '/hwork_qa_drafts?on_conflict=sub_id,q,after_id', out,
                prefer='resolution=ignore-duplicates,return=minimal')
