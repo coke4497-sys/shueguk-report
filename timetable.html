@@ -12982,6 +12982,28 @@ function classLabelOf(cid, bk){
   var c = mkClassesOf(bk).find(function(x){ return x.id === cid; });
   return c ? (c.cls + ' (' + c.day + c.start + ' ' + c.teacher + 'T)') : cid;
 }
+/* 결석자 관리·오늘 보충 방문에서 퇴원(·졸업) 학생 빼기 (2026-12-18 원장님 "결석자 관리에서 퇴원 친구 리스트 삭제").
+ * 기록은 지우지 않고 목록에서만 뺀다. 이름(앞뒤 괄호·끝 A 뗌)이 퇴원류 학생과만 맞고 같은 이름 재원생이 없을 때만 —
+ * 같은 이름 재원생이 있으면 그대로 보인다(학교로 가릴 수 없어서). 학생정보를 못 읽으면 다 보인다. */
+var mkLeft = null;
+function mkNameKey(nm){ return plainName(nm).trim().replace(/A$/, ''); }
+function mkLeftEnsure(){
+  if (mkLeft) return Promise.resolve(mkLeft);
+  return fetch('https://bangdbhqpphqqdwcledg.supabase.co/rest/v1/students?select=name,enrolled',
+               { headers: { apikey: 'sb_publishable_dE9d1KIbpgYaQkaS2MSrlg_-7SiRJuT' } })
+    .then(function(r){ if (!r.ok) throw new Error('students ' + r.status); return r.json(); })
+    .then(function(rows){
+      var left = {}, live = {};
+      rows.forEach(function(r){
+        var k = mkNameKey(r.name); if (!k) return;
+        if (LEFT_STU_RE.test(String(r.enrolled || '').trim())) left[k] = 1; else live[k] = 1;
+      });
+      Object.keys(live).forEach(function(k){ delete left[k]; });
+      mkLeft = left; return left;
+    }).catch(function(e){ console.warn('퇴원생 조회 실패', e); return {}; });
+}
+var LEFT_STU_RE = /^(퇴원|n|no|off|x|중단|비재원|졸업)$/i;
+function mkNotLeft(left){ return function(m){ return !left[mkNameKey(m.student)]; }; }
 function openMakeup(){
   openModal('<h3>결석자 관리</h3>'+
     '<p class="mdesc">반이동·무단 결석·당일 결석은 처리하면 바로 완료돼요.<br>영상·대면 보충은 일정을 적으면 보충 목록으로 넘어가고, 다녀가면 출석 버튼을 눌러 완료하세요.</p>'+
@@ -12995,7 +13017,8 @@ function openMakeup(){
     mkGet(ENDPOINT + '?action=attendAbsentList&book=' + encodeURIComponent(book) + qs),
     mkGet(ENDPOINT + '?action=attendAbsentList&book=' + encodeURIComponent(other) + qs),
     cacheGet('list:' + other) ? Promise.resolve(null)
-      : mkGet(ENDPOINT + '?action=timetableList&book=' + encodeURIComponent(other) + qs)
+      : mkGet(ENDPOINT + '?action=timetableList&book=' + encodeURIComponent(other) + qs),
+    mkLeftEnsure()
   ]).then(function(rs){
     if (rs[2] && rs[2].result === 'success')
       cacheSet('list:' + other, { classes: rs[2].classes || [], onceMoves: rs[2].onceMoves || [] });
@@ -13005,7 +13028,8 @@ function openMakeup(){
     if (mine === null){ $('mk-list').innerHTML = '<p class="subnote">불러오지 못했어요.</p>'; return; }
     var theirs = (rs[1] && rs[1].result === 'success') ? (rs[1].list || []) : [];
     makeupList = mine.map(function(m){ m.book = book; return m; })
-      .concat(theirs.map(function(m){ m.book = other; return m; }));
+      .concat(theirs.map(function(m){ m.book = other; return m; }))
+      .filter(mkNotLeft(rs[3] || {}));
     renderMakeup();
   }).catch(function(){ $('mk-list').innerHTML = '<p class="subnote">서버 연결에 실패했어요.</p>'; });
 }
@@ -13148,7 +13172,8 @@ function vmEnsure(){
     g(ENDPOINT + '?action=attendAbsentList&book=' + encodeURIComponent(book) + qs2),
     g(ENDPOINT + '?action=attendAbsentList&book=' + encodeURIComponent(other) + qs2),
     cacheGet('list:' + other) ? Promise.resolve(null)
-      : g(ENDPOINT + '?action=timetableList&book=' + encodeURIComponent(other) + qs2)
+      : g(ENDPOINT + '?action=timetableList&book=' + encodeURIComponent(other) + qs2),
+    mkLeftEnsure()
   ]).then(function(rs){
     vmBusy = false;
     if (rs[2] && rs[2].result === 'success')
@@ -13157,7 +13182,8 @@ function vmEnsure(){
     if (rs[0] && rs[0].result === 'success') (rs[0].list || []).forEach(function(m){ m.book = book; all.push(m); });
     if (rs[1] && rs[1].result === 'success') (rs[1].list || []).forEach(function(m){ m.book = other; all.push(m); });
     var md = vmTodayMD();
-    vmList = all.filter(function(m){ return (mkIsVideo(m) || mkIsOffline(m)) && vmPlanMD(m.plan) === md; });
+    var notLeft = mkNotLeft(rs[3] || {});
+    vmList = all.filter(function(m){ return (mkIsVideo(m) || mkIsOffline(m)) && vmPlanMD(m.plan) === md && notLeft(m); });
     vmHadAny = vmList.length > 0;
     vmRenderSide();
   }).catch(function(){ vmBusy = false; });
