@@ -4,7 +4,7 @@
   python3 tools/hwork_qa_draft.py feed [--days 30] > feed.json
       답장을 기다리는 학생 질문(그 문항의 마지막 글이 학생, 그 뒤 [잘 고쳤습니다] 없음, 그 글에 쓴 초안 없음)마다
       문제·지문·정답·해설·학생 답·오답하기 기록·대화 + 원장님 답장 예시를 묶어 낸다. 없으면 {"items": []}.
-      student.call = 부르는 이름(성 떼고 받침에 맞춘 꼴 — '보검아'·'보검이가'). 초안 첫머리나 중간에 한 번 부른다
+      student.call = 부르는 이름(성 떼고 받침에 맞춘 꼴 — '보검아'·'보검이가'). 첫머리가 아니라 문장 속에서 한 번 부른다
       (2026-12-17 원장님 "정답은 3번입니다. 보검이가 처음 선택한 선지부터 함께 볼게요" · "보검아, 이 문제는~").
   python3 tools/hwork_qa_draft.py put drafts.json
       drafts.json = [{"sub_id", "q", "after_id", "kind": "초안"|"확인 필요", "body", "note"}] → 표 hwork_qa_drafts(리포트 092).
@@ -446,6 +446,9 @@ def put(path):
             g = call_of(nm.get(x['sub_id'])).get('이름') if x['after_id'] >= 0 else None
             if g and g not in x['body']:
                 print('알림: 학생 이름(%s)을 부르지 않은 초안 — %s %s' % (g, x['sub_id'], x['q']))
+            # 첫머리에 '보검아,'로 부르는 꼴이 늘 같아 어색하다(2026-12-18 원장님) — 이름은 학생의 답·생각을 가리키는 자리에서
+            elif g and re.match(r'\s*' + re.escape(g) + r'[아야]\s*[,.!]', x['body']):
+                print('알림: 학생 이름으로 첫머리를 시작한 초안 — 이름은 문장 속(학생이 고른 답·생각을 짚는 자리)에서 부르세요 — %s %s' % (x['sub_id'], x['q']))
     # 첫마디 상투어 — 학생 글의 맥락('아직 이해를 못했어요' 등)과 어긋나기 쉽다(2026-12-17 원장님)
     for x in out:
         if x['after_id'] >= 0 and re.match(r'\s*(\S+[아야],\s*)?좋은 질문', x['body']):
