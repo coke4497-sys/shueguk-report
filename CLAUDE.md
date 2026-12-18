@@ -1100,6 +1100,11 @@ s.html '주말 실전 모의고사 · 성적' 화면 맨 위(회차 탭 위)에 
 - 화면: 허브 voca.html 토글 상자가 중등·고등 둘(급마다 켜기/끄기 + 열린 주차, 미러도 급 항목으로) · 어휘 test.html/review.html이 `grade=`(학년 코드)로 조회 · 어휘 Code.gs `vocaStatus_(grade)` 급별 캐시(예비 경로).
 - 검증: `node tools/voca-level-stub-test.js`(14건 — 급 항목 없음→공통, 급별 저장·조회, 공통 저장은 다른 급에 영향 없음) · 실 DB 왕복(임시 급 항목 넣고 고1 10주차 ok/9주차 wrong_week/중2 closed/학년 없음 공통 → 정리) · 브라우저(세션 스크래치패드 voca-level-e2e.js 11건 — 토글 상자 둘·급별 저장·미러 키·학생 페이지 급별 차단). **재배포 필요**: 리포트 백엔드(vocaStatus/setVoca/getStudent)·어휘 Code.gs(예비 경로) — 재배포 전엔 토글 화면이 공통 값을 둘 다에 보이고 저장은 공통 항목에 들어간다(해롭지 않음).
 
+## 어휘 테스트 — 같은 주차는 첫 제출만 기록 (2026-12-18 원장님 개선안 3, 122)
+- `voca_submit` = 116 본문 + 같은 학생(이름 띄어쓰기 무시 + 번호 뒤 4자리)·주차·학년을 최근 120일 안에 냈으면 넣지 않고 `{ok:true, dup:true, first:{score, ts}}`(advisory lock 으로 동시 두 번 막음, 이름이 비면 가리지 않음). 어휘 test.html 이 '이미 제출한 주차예요…'로 알리고 시트 사본도 보내지 않는다. **116 을 다시 돌리면 122 도.** 옛 백엔드 예비 경로(수파베이스 장애)는 종전대로 기록한다.
+- 검증: `PGHOST=/home/pgtest PGPORT=5499 PGUSER=postgres bash tools/voca-first-sql-test.sh`(8건).
+- **적용 상태: 실제 수파베이스 적용 전(원장님 승인 대기).**
+
 ## 어휘 테스트 제출 — 수파베이스가 원본 (2026-08-26)
 - test.html 제출이 `voca_submit` RPC 먼저(021 마이그레이션 — 열린 주차·운영 판정은 report_config 미러), 성공 시 시트 사본을 옛 백엔드로 no-cors 전송, 실패 시 옛 경로 폴백. 거절(wrong_week·closed)을 이제 학생에게 표시. 티쳐스 대시보드는 어긋나도 원본 화면 유지(사본 없는 줄은 삭제 잠금). 일일 점검 --voca는 시트에만 있는 행만 추가. 자세한 것은 `supabase/README.md` '어휘 테스트 제출' 절과 shueguk-voca CLAUDE.md.
 
