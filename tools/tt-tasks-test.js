@@ -113,7 +113,7 @@ function makeStore(){
   ok('① 어제 요청은 "지난 요청" + 못 함 이력', r.carried && /김상우.*못 함: 학생이 전화를 안 받아서/.test(r.hist), r.hist);
   ok('① 허민 칩에 붉은 점 + 설명', r.chipTask && /할 일: 허민 병결 반영/.test(r.chipTitle) && r.other.join() === '이채민,허민', JSON.stringify([r.chipTask, r.chipTitle, r.other]));
   ok('① 줄마다 누가 → 누구(센터 조교님)', r.flows.length === 3 && r.flows.every(f => /^.+→.+ 조교님$/.test(f)), JSON.stringify(r.flows));
-  ok('① 쓰기 줄: 센터 알약(본원 기본)·작성자 이름', r.pills.join() === '본원*,화정센터,민초센터,정리정독,전체' && /작성자 박언호/.test(r.who), JSON.stringify([r.pills, r.who]));
+  ok('① 쓰기 줄: 센터 알약(본원 기본)·작성자 이름', r.pills.join() === '본원*,화정센터,민초센터,정리정독,도래울센터,전체' && /작성자 박언호/.test(r.who), JSON.stringify([r.pills, r.who]));
 
   /* ② 남기기 */
   await page.click('#tk-pills button[data-loc="화정센터"]');

@@ -13261,7 +13261,7 @@ function vmDone(i){
  * 완료 전 요청은 날마다 '지난 요청'으로 이어서 보인다. 학생을 적으면 그 학생 칩에 붉은 점.
  * 자동 완료는 없다(원장님 결정 "완료 버튼으로 확인"). 함수 접두 tk, 스타일 .tk-*. */
 var tkList = null, tkFail = false, tkMissing = false, tkLog = null, tkLogOn = false, tkBusy = false, tkByName = {};
-var TK_LOCS = ['본원', '화정센터', '민트초코', '정리정독', '전체'];
+var TK_LOCS = ['본원', '화정센터', '민트초코', '정리정독', '도래울센터', '전체'];   // 도래울센터 = 2026-12-18 수정 요청 최예나
 function tkLocLabel(l){ return l === '전체' ? '전체' : wkLocLabel(l); }
 // 받는 쪽 표기 — 요청은 센터 단위라 '화정센터 조교님', 전체는 '모든 센터 조교님'
 function tkToLabel(l){ return (l === '전체' || !l ? '모든 센터' : wkLocLabel(l)) + ' 조교님'; }
