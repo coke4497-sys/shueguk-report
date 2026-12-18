@@ -1611,7 +1611,14 @@
           if (rid && rid === sid) warns.push('같은 번호(8자리)의 재원생이 있어요: ' + who + ' — 형제(쌍둥이)라면 그대로 등록하세요.');
         });
         if (same.length) return { result:'dup', dups: same };
-        if (warns.length && String(b.force || '') !== '1') return { result:'warn', warns: warns };
+        // 동명이인이면 다음 비어 있는 알파벳(B·C…, 퇴원생까지 봄) — 2026-12-18 원장님 "그다음 알파벳을 붙여 등록을 진행하는 과정"
+        var suggest = '';
+        if (base === name && rows.some(function(r){ var rn = tr_(r.name); return rn && !LEFT_RE.test(tr_(r.enrolled)) && baseNm_(rn) === base; })){
+          var taken = {};
+          rows.forEach(function(r){ var rn = tr_(r.name); if (rn && baseNm_(rn) === base) taken[(rn.slice(base.length) || 'A').toUpperCase()] = 1; });
+          for (var ci = 1; ci < 26 && !suggest; ci++){ var L = String.fromCharCode(65 + ci); if (!taken[L]) suggest = base + L; }
+        }
+        if (warns.length && String(b.force || '') !== '1') return { result:'warn', warns: warns, suggest: suggest };
         var token = '';
         do { token = randTok(); } while (used[token]);
         return sb('POST', '/students', {
@@ -2235,7 +2242,9 @@
       if(d && d.result==='warn'){
         setReg('');
         $('warnList').innerHTML = (d.warns||[]).map(function(w){ return '<li>'+esc(w)+'</li>'; }).join('');
-        $('wbDup').innerHTML = ''; $('wbForce').style.display = '';
+        $('wbDup').innerHTML = d.suggest ? '<button type="button" class="wb-edit" id="wbSuggest" style="margin-top:8px">'+esc(d.suggest)+'(으)로 이름을 바꿔 등록</button>' : '';
+        if (d.suggest) $('wbSuggest').onclick = function(){ $('f-name').value = d.suggest; hideWarn(); submitStudent(false); };
+        $('wbForce').style.display = '';
         $('warnBox').style.display='block';
         $('warnBox').scrollIntoView({behavior:'smooth', block:'center'});
         return;
