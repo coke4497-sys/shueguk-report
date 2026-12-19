@@ -272,7 +272,16 @@
   #planView{display:none;}
   #scView{display:none;}
   .sc-note{white-space:pre-line;font-size:.92rem;line-height:1.7;}
-  .sc-meta{font-size:.82rem;color:var(--ink-soft);margin:2px 0 8px;}
+  .sc-hd{display:flex;gap:11px;align-items:center;}
+  .sc-hd .pl-h{margin:0;}
+  .sc-hdt{min-width:0;}
+  .sc-area{display:block;font-size:.74rem;font-weight:700;color:var(--ink-soft);margin-bottom:1px;}
+  .sc-ico{flex:none;width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;}
+  .sc-ico svg{width:21px;height:21px;}
+  .sc-ico.mo{background:#E9EDF8;color:#64749E;} .sc-ico.ns{background:#F9EFD0;color:#9B8046;}
+  .sc-ico.gr{background:#EDE4F4;color:#8D83A8;} .sc-ico.li{background:#F7E2DE;color:#B0736A;}
+  .sc-ico.rd{background:#E3EDE7;color:#4C6E66;} .sc-ico.hw{background:#E4F0EC;color:#3D675D;} .sc-ico.et{background:#F1F3F2;color:#6A716C;}
+  .sc-meta{font-size:.82rem;color:var(--ink-soft);margin:8px 0 8px;}
   .sc-memo{font-size:.84rem;color:var(--ink);background:#F7F4FA;border-radius:10px;padding:8px 11px;margin:6px 0 4px;white-space:pre-line;}
   .sc-clash{color:#B0525D}
   .sc-mine{font-size:.88rem;font-weight:700;color:#5A4A6A;margin:8px 0 2px;}
@@ -4948,6 +4957,20 @@ function scClashOf(c, k){ // 내가 신청한 다른 특강 반과 겹치면 그
   var hit = ''; (STATE.sc || []).forEach(function(o){ if (hit || o.id === c.id || !o.mine) return;
     var m = (o.classes || []).filter(function(x){ return x.id === o.mine; })[0]; if (scHit(k, c, m, o)) hit = o.title + ' ' + m.label; });
   return hit; }
+/* 특강 영역 아이콘 (2026-12-19 원장님 "강좌마다 항목을 표시하는 아이콘 심플한걸로" → 영역) — 특강 이름의 낱말로 고른다. 위에서부터 먼저 맞는 것 */
+var SC_AREAS = [
+  { k:'mo', n:'모의고사', re:/모의고사|모고|실전/, d:'<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>' },
+  { k:'ns', n:'논술', re:/논술|약술/, d:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>' },
+  { k:'gr', n:'문법', re:/문법|형태소|품사|음운|맞춤법|국어사/, d:'<rect x="3.5" y="12.5" width="7.5" height="7" rx="1.3"/><rect x="13" y="12.5" width="7.5" height="7" rx="1.3"/><rect x="8.2" y="4.5" width="7.5" height="7" rx="1.3"/>' },
+  { k:'li', n:'문학', re:/문학|고전시가|시가|소설|현대시|서정|서사|극|수필|작품/, d:'<path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z"/><path d="M12 6.5v13"/>' },
+  { k:'rd', n:'독서', re:/독서|비문학|지문/, d:'<circle cx="10.5" cy="10.5" r="5.5"/><path d="M15 15l5 5"/>' },
+  { k:'hw', n:'화법·작문', re:/화법|작문|화작|언매/, d:'<path d="M5 5h14v10H10l-5 4z"/>' },
+  { k:'et', n:'특강', re:/./, d:'<path d="M12 4l2.3 4.8 5.2.7-3.8 3.6.9 5.2L12 15.9 7.4 18.3l.9-5.2-3.8-3.6 5.2-.7z"/>' }
+];
+function scArea(title){
+  var t = String(title || ''), a = SC_AREAS.filter(function(x){ return x.re.test(t); })[0];
+  return { k: a.k, n: a.n, svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + a.d + '</svg>' };
+}
 function scRender(){
   var list = STATE.sc, box = $('scBody');
   if (list === undefined){ box.innerHTML = '<div class="rv-empty">불러오는 중…</div>'; return; }
@@ -4956,7 +4979,9 @@ function scRender(){
     '<p class="pl-state open">특강마다 반 하나를 고릅니다. 선착순이라 정원이 차면 마감돼요. 신청 기간에는 다른 반으로 옮기거나 취소할 수 있습니다.</p>' +
     list.map(function(c){
       var mineK = (c.classes || []).filter(function(k){ return k.id === c.mine; })[0];
-      var h = '<div class="pl-box"><p class="pl-h">' + esc(c.title) + '</p>' +
+      var ar = scArea(c.title);
+      var h = '<div class="pl-box"><div class="sc-hd"><span class="sc-ico ' + ar.k + '" title="' + esc(ar.n) + '">' + ar.svg + '</span>' +
+        '<div class="sc-hdt"><span class="sc-area">' + esc(ar.n) + '</span><p class="pl-h">' + esc(c.title) + '</p></div></div>' +
         '<p class="sc-meta">' + esc(scMd(c.starts) + ' ~ ' + scMd(c.ends)) + (c.season ? ' · ' + esc(c.season) : '') + '</p>' +
         (c.memo ? '<div class="sc-memo">' + esc(c.memo) + '</div>' : '') +
         '<p class="sc-mine">' + (mineK ? '신청한 반 · ' + esc(mineK.label + ' ' + scWhen(mineK)) : '아직 신청하지 않았어요') + '</p>';
