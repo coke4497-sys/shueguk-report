@@ -68,7 +68,7 @@ function course8(mine){ return { id: 8, season:'2027 겨울', title:'고전시�
     ok(/신청하기/.test(nt) && /2/.test(await pg.$eval('#noticeList .sc-ndot', e => e.innerText)), '안 한 특강 수 표시');
     if (SHOT) await pg.screenshot({ path: SHOT + '/sc-notice.png', fullPage: true });
     await nl.click(); await pg.waitForTimeout(400);
-    ok(await pg.$eval('#scView', e => e.style.display === 'block') && /알려드립니다/.test(await pg.innerText('#scBackBtn')), '줄을 누르면 특강 신청 화면 · 돌아가기 = 알려드립니다');
+    ok(await pg.$eval('#scView', e => e.style.display === 'block') && await pg.$eval('#noticeView', e => getComputedStyle(e).display === 'none') && /알려드립니다/.test(await pg.innerText('#scBackBtn')), '줄을 누르면 특강 신청 화면 · 돌아가기 = 알려드립니다');
     await pg.click('#scBackBtn'); await pg.waitForTimeout(300);
     ok(await pg.$eval('#noticeView', e => e.style.display === 'block'), '돌아가면 알려드립니다로');
     await ctx.close();
