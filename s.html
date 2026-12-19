@@ -118,6 +118,11 @@
 
   /* 알려드립니다 뷰 */
   #noticeView{display:none;}
+  .notice-item.sc-nline{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:#F7F4FA;border-color:#E3D7EE;}
+  .notice-item.sc-nline .ntag{background:#EDE4F4;color:#5A4A6A;}
+  .sc-nline .ndate{color:#5A4A6A;font-weight:700;}
+  .sc-nline .sc-ndot{display:inline-block;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#B4544A;color:#fff;font-size:.7rem;line-height:18px;text-align:center;vertical-align:2px;}
+  .sc-nline .sc-nsub{margin:8px 0 0;font-size:.84rem;color:var(--ink-soft);}
   #hwcheckView{display:none;}
   /* 같은 단원으로 나뉜 H WORK — 단원 카드를 누르면 세부 문제지 (2026-11-21) */
   .hw-grp .hw-gh{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;padding:0;text-align:left;cursor:pointer;font:inherit;color:inherit;}
@@ -2685,7 +2690,7 @@ function renderHub(){
     var scOpen = sc0.filter(function(c){ return c.open; }), scMine = sc0.filter(function(c){ return c.mine; });
     var scTodo = scOpen.filter(function(c){ return !c.mine; }).length;
     var scDesc = scMine.length ? ('신청 ' + scMine.length + '개 · ' + (scOpen.length ? '마감 전까지 바꿀 수 있어요' : '신청이 마감됐어요')) : '반을 골라 신청해 주세요 · 선착순';
-    html += '<button class="card t-lav" onclick="openSc()">' +
+    html += '<button class="card t-lav" onclick="SC.from=\'\';openSc()">' +
               '<span class="icon">'+svg(ICON.cal)+(scTodo?'<span class="new-dot">'+scTodo+'</span>':'')+'</span>' +
               '<h3>특강 신청</h3><p class="desc">'+esc(scDesc)+'</p>' +
               '<span class="go">'+(scTodo?'신청 ':'열기 ')+svg(ICON.arrow)+'</span></button>';
@@ -3648,6 +3653,24 @@ function toggleTop30(btn){
     })
     .catch(function(){ box.innerHTML = '<p class="t30-note">순위를 불러오지 못했어요. 잠시 후 다시 열어주세요.</p>'; });
 }
+/* 알려드립니다 안 특강 신청 줄 (2026-12-19 원장님) — 신청을 연 특강(내 학년)이나 내가 신청한 특강이 있을 때만.
+ * 누르면 [특강 신청] 화면(openSc). 홈의 특강 신청 카드와 같은 STATE.sc 를 쓴다. */
+function scNoticeHtml(){
+  if(STATE.sc === undefined && !SC.loading) scRefresh(true);
+  var L = STATE.sc || [];
+  if(!L.length) return '';
+  var open = L.filter(function(c){ return c.open; }), mine = L.filter(function(c){ return c.mine; });
+  var todo = open.filter(function(c){ return !c.mine; }).length;
+  var names = open.map(function(c){ return c.title; }).slice(0, 3);
+  var sub = mine.length ? ('신청한 특강 ' + mine.length + '개' + (open.length ? ' · 마감 전까지 반을 바꿀 수 있어요' : ' · 신청이 마감됐어요'))
+          : '반을 골라 신청해 주세요 · 선착순으로 마감됩니다';
+  return '<button type="button" class="notice-item sc-nline" onclick="SC.from=\'notice\';openSc()">' +
+    '<span class="ntag">특강 신청</span>' +
+    '<div class="nh"><span class="ntitle">방학 특강 신청' + (todo ? ' <b class="sc-ndot">' + todo + '</b>' : '') + '</span>' +
+    '<span class="ndate">' + (todo ? '신청하기' : '열기') + ' ›</span></div>' +
+    (names.length ? '<div class="nbody">' + names.map(esc).join('\n') + (open.length > 3 ? '\n외 ' + (open.length - 3) + '개' : '') + '</div>' : '') +
+    '<p class="sc-nsub">' + esc(sub) + '</p></button>';
+}
 function renderNotices(){
   var ns = STATE.notices || [];
   var as = STATE.analyses || [];
@@ -3655,6 +3678,7 @@ function renderNotices(){
   var done = as.filter(function(a){ return a.done; });
   var parts = [];
   parts.push(starTop30Html());                                       // 슈퍼스타 TOP 30 (열람 전용, 별 적립 없음)
+  var scLine = scNoticeHtml(); if(scLine) parts.push(scLine);        // 특강 신청 (2026-12-19 원장님 "알려드립니다에 특강 신청")
   todo.forEach(function(a){ parts.push(analysisNoticeHtml(a)); });   // 미입력 복기 먼저
   ns.forEach(function(n){ parts.push(noticeItemHtml(n)); });         // 일반 공지
   done.forEach(function(a){ parts.push(analysisNoticeHtml(a)); });   // 입력 완료는 아래
@@ -4900,15 +4924,16 @@ function scRefresh(quiet){
     STATE.sc = (r && r.ok) ? (r.items || []) : [];
     STATE.scNotes = (r && r.ok) ? (r.notes || []) : [];
     if ($('scView').style.display === 'block') scRender();
+    else if ($('noticeView').style.display === 'block') renderNotices();
     else if (quiet && $('hubView').style.display !== 'none') renderHub();
   }).catch(function(){ SC.loading = false; if (STATE.sc === undefined) STATE.sc = []; if ($('scView').style.display === 'block') scRender(); });
 }
 function openSc(){
   hide('hubView'); $('scView').style.display = 'block'; window.scrollTo(0, 0);
-  $('scBackBtn').innerHTML = svg(ICON.back) + ' 메뉴';
+  $('scBackBtn').innerHTML = svg(ICON.back) + (SC.from === 'notice' ? ' 알려드립니다' : ' 메뉴');
   scMsg('', ''); scRender(); scRefresh();
 }
-function scBack(){ $('scView').style.display = 'none'; show('hubView'); renderHub(); window.scrollTo(0, 0); }
+function scBack(){ $('scView').style.display = 'none'; if (SC.from === 'notice') { SC.from = ''; renderNotices(); return; } show('hubView'); renderHub(); window.scrollTo(0, 0); }
 function scMsg(t, k){ var e = $('scMsg'); e.textContent = t; e.className = 'pl-msg' + (t ? ' on ' + k : ''); }
 function scMd(d){ var x = new Date(String(d) + 'T00:00:00'); return isNaN(x) ? '' : (x.getMonth() + 1) + '/' + x.getDate() + '(' + '일월화수목금토'.charAt(x.getDay()) + ')'; }
 function scWhen(k){ return k.day + ' ' + k.start + '~' + k.end; }

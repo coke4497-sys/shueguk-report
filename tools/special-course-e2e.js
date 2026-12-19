@@ -58,6 +58,18 @@ function course8(mine){ return { id: 8, season:'2027 겨울', title:'고전시�
     ok(await pg.$eval('#scView [data-sc="31"]', b => !b.disabled), '수 12:00 고전 A반은 열림');
     await pg.click('#scView [data-scx="7"]'); await pg.waitForTimeout(400);
     ok(picks[1] && picks[1].class_id === '' , '신청 취소 = class_id 빈 값');
+    // ①-2 알려드립니다 안 특강 신청 줄 (2026-12-19)
+    await pg.evaluate(() => scBack()); await pg.waitForTimeout(200);
+    await pg.evaluate(() => openNotices()); await pg.waitForTimeout(300);
+    const nl = await pg.$('#noticeList .sc-nline');
+    const nt = nl ? await nl.innerText() : '';
+    ok(!!nl && /방학 특강 신청/.test(nt) && /문법\(형태소/.test(nt) && /고전시가의 흐름/.test(nt), '알려드립니다에 특강 신청 줄: ' + nt.replace(/\n/g, ' '));
+    ok(/신청하기/.test(nt) && /2/.test(await pg.$eval('#noticeList .sc-ndot', e => e.innerText)), '안 한 특강 수 표시');
+    if (SHOT) await pg.screenshot({ path: SHOT + '/sc-notice.png', fullPage: true });
+    await nl.click(); await pg.waitForTimeout(400);
+    ok(await pg.$eval('#scView', e => e.style.display === 'block') && /알려드립니다/.test(await pg.innerText('#scBackBtn')), '줄을 누르면 특강 신청 화면 · 돌아가기 = 알려드립니다');
+    await pg.click('#scBackBtn'); await pg.waitForTimeout(300);
+    ok(await pg.$eval('#noticeView', e => e.style.display === 'block'), '돌아가면 알려드립니다로');
     await ctx.close();
   }
   // ② 외부 공개 신청
