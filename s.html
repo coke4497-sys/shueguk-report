@@ -120,7 +120,8 @@
   #noticeView{display:none;}
   .notice-item.sc-nline{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:#F7F4FA;border-color:#E3D7EE;}
   .notice-item.sc-nline .ntag{background:#EDE4F4;color:#5A4A6A;}
-  .sc-nline .ndate{color:#5A4A6A;font-weight:700;}
+  .sc-nline .sc-ncta{display:block;margin-top:12px;padding:13px 10px;border-radius:12px;background:#5A4A6A;color:#fff;font-weight:700;font-size:1rem;text-align:center;}
+  .notice-item.sc-nline:active .sc-ncta{background:#4A3C58;}
   .sc-nline .sc-ndot{display:inline-block;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#B4544A;color:#fff;font-size:.7rem;line-height:18px;text-align:center;vertical-align:2px;}
   .sc-nline .sc-nsub{margin:8px 0 0;font-size:.84rem;color:var(--ink-soft);}
   #hwcheckView{display:none;}
@@ -3675,10 +3676,10 @@ function scNoticeHtml(){
           : '반을 골라 신청해 주세요 · 선착순으로 마감됩니다';
   return '<button type="button" class="notice-item sc-nline" onclick="SC.from=\'notice\';openSc()">' +
     '<span class="ntag">특강 신청</span>' +
-    '<div class="nh"><span class="ntitle">방학 특강 신청' + (todo ? ' <b class="sc-ndot">' + todo + '</b>' : '') + '</span>' +
-    '<span class="ndate">' + (todo ? '신청하기' : '열기') + ' ›</span></div>' +
+    '<div class="nh"><span class="ntitle">방학 특강 신청' + (todo ? ' <b class="sc-ndot">' + todo + '</b>' : '') + '</span></div>' +
     (names.length ? '<div class="nbody">' + names.map(esc).join('\n') + (open.length > 3 ? '\n외 ' + (open.length - 3) + '개' : '') + '</div>' : '') +
-    '<p class="sc-nsub">' + esc(sub) + '</p></button>';
+    '<p class="sc-nsub">' + esc(sub) + '</p>' +
+    '<span class="sc-ncta">' + (todo ? '특강 신청하러 가기' : '내 특강 신청 보기') + ' ›</span></button>';
 }
 function renderNotices(){
   var ns = STATE.notices || [];
