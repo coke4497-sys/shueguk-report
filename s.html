@@ -4950,7 +4950,8 @@ function scRender(){
   var list = STATE.sc, box = $('scBody');
   if (list === undefined){ box.innerHTML = '<div class="rv-empty">불러오는 중…</div>'; return; }
   if (!list.length){ box.innerHTML = '<div class="rv-empty">지금 신청할 수 있는 특강이 없어요.</div>'; return; }
-  box.innerHTML = (STATE.scNotes || []).map(function(n){ return '<div class="pl-box sc-note">' + esc(n.body) + '</div>'; }).join('') +
+  var seenN = {};
+  box.innerHTML = (STATE.scNotes || []).filter(function(n){ var k = String(n.body||'').trim(); if (!k || seenN[k]) return false; seenN[k] = 1; return true; }).map(function(n){ return '<div class="pl-box sc-note">' + esc(n.body) + '</div>'; }).join('') +
     '<p class="pl-state open">특강마다 반 하나를 고릅니다. 선착순이라 정원이 차면 마감돼요. 신청 기간에는 다른 반으로 옮기거나 취소할 수 있습니다.</p>' +
     list.map(function(c){
       var mineK = (c.classes || []).filter(function(k){ return k.id === c.mine; })[0];
