@@ -1520,3 +1520,7 @@ clasp update-deployment -d "설명" <DEPLOYMENT_ID>   # 기존 배포 새 버전
 - **선생님 화면 = 허브 `special.html`**(슈국 운영 [특강 신청]) — 허브 CLAUDE.md 같은 절.
 - **121 — 다른 특강과 시간이 겹치면 신청 못 함**(2026-12-17 원장님 "네 막아요" — 고1 목 2:00 문법 B반과 고전시가 B반): `sc_clash_`가 같은 학생(외부는 이름+학부모님 번호)이 신청한 다른 특강 반 중 기간·요일·시간이 겹치는 반을 찾아 `sc_pick`·`sc_apply`가 `{error:'clash', with:'특강명 반'}`로 거절(시간 해석 `sc_min_` = timetable `mins`와 같은 규칙, 끝이 시작보다 앞서면 +12시간, 맞닿는 시간은 겹침 아님). **외부 신청은 한 반이라도 막히면(마감·겹침·닫힘) 그 신청 전체를 되돌린다.** 선생님 `sc_signup_add`는 막지 않음. 화면도 같은 규칙으로 겹치는 반을 잠근다 — s.html `scHit`/`scClashOf`('신청한 … B반과 시간이 겹쳐요')·special_apply.html `clashOf`(고른 반과 겹치면 잠김). 규칙 세 벌 — 고치면 함께. **2026-12-17 실제 적용 완료**(두 번, 한 거래 안에서 실제 고1 학생으로 문법 B반 → 고전 B반 clash·고전 A반 성공을 돌리고 되돌림).
 - 검증: `LC_ALL=C.UTF-8 NODE_PATH=$(npm root -g) node tools/special-course-e2e.js [캡처 폴더]`(18건) + 허브 `tools/special-e2e-test.js`(10건). SQL 은 로컬 PostgreSQL 에 최소 스텁(students·tt_classes·tt_log·student_waitlist·teacher_accounts·review_me_)을 깔고 돌렸다.
+
+## H WORK 같은 과제 두 번 내기 막기 — 123 (2026-12-19 원장님 "조윤호B 혈액형 판정 백지 테스트 했는데 또 리스트에 남아있어 — 제출이 안 되도록")
+- `hwork_submit` = 117 본문 + 같은 강사·과제·이름·학교·학년 제출이 있으면 넣지 않고 `{ok:false, error:'already', already:true, id, message}`(pg_advisory_xact_lock 으로 동시 두 번도 한쪽만). 다시 풀려면 선생님 [제출 초기화](학생은 [다시 입력하기]로 요청). **117 을 다시 돌리면 123 도.** 화면은 H WORK CLAUDE.md 같은 절.
+- **적용 상태: 2026-12-19 실제 수파베이스 적용 완료**(적용 전 함수가 117 본문임을 확인, 조윤호B 과제로 already 확인, anon 실행 권한 그대로). 같은 날 조윤호B 두 번째 제출(1700, 20:15)을 지웠다(초안·사진 줄 cascade). 12/16 이후 같은 과제를 두 번 낸 나머지 4명(김시우A·강현서·우성현·김지인)은 그대로 — 원장님 결정 대기.
