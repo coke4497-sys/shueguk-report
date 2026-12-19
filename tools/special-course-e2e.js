@@ -46,6 +46,7 @@ function course8(mine){ return { id: 8, season:'2027 겨울', title:'고전시�
     await pg.evaluate(() => openSc()); await pg.waitForTimeout(400);
     const body = await pg.innerText('#scBody');
     ok(/수경쌤입니다/.test(body), '안내 글이 맨 위에');
+    ok(await pg.$$eval('#scBody .sc-ico', e => e.map(x => x.className + '|' + x.title).join()) === 'sc-ico gr|문법,sc-ico li|문학', '특강 영역 아이콘: 문법·문학');
     ok(/A반 · 수 2:00~4:00/.test(body) && /마감/.test(body), 'A반 정원 참 = 마감');
     ok(await pg.$eval('#scView [data-sc="21"]', b => b.disabled), '마감 반은 못 누름');
     ok(/남은 자리 9/.test(body), 'B반 남은 자리 9');
