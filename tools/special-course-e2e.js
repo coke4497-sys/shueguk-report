@@ -65,7 +65,9 @@ function course8(mine){ return { id: 8, season:'2027 겨울', title:'고전시�
     const nl = await pg.$('#noticeList .sc-nline');
     const nt = nl ? await nl.innerText() : '';
     ok(!!nl && /방학 특강 신청/.test(nt) && /문법\(형태소/.test(nt) && /고전시가의 흐름/.test(nt), '알려드립니다에 특강 신청 줄: ' + nt.replace(/\n/g, ' '));
-    ok(/신청하기/.test(nt) && /2/.test(await pg.$eval('#noticeList .sc-ndot', e => e.innerText)), '안 한 특강 수 표시');
+    ok(/2/.test(await pg.$eval('#noticeList .sc-ndot', e => e.innerText)), '안 한 특강 수 표시');
+    const cta = await pg.$eval('#noticeList .sc-nline .sc-ncta', e => { const r = e.getBoundingClientRect(); return { t: e.innerText, h: r.height, w: r.width, pw: e.parentElement.getBoundingClientRect().width }; });
+    ok(/특강 신청하러 가기/.test(cta.t) && cta.h >= 40 && cta.w >= cta.pw * 0.8, '큰 신청 버튼: ' + JSON.stringify(cta));
     if (SHOT) await pg.screenshot({ path: SHOT + '/sc-notice.png', fullPage: true });
     await nl.click(); await pg.waitForTimeout(400);
     ok(await pg.$eval('#scView', e => e.style.display === 'block') && await pg.$eval('#noticeView', e => getComputedStyle(e).display === 'none') && /알려드립니다/.test(await pg.innerText('#scBackBtn')), '줄을 누르면 특강 신청 화면 · 돌아가기 = 알려드립니다');
