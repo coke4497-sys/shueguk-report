@@ -179,6 +179,11 @@
   .hwc-week .wk-memo{margin:8px 0 0;background:#F4F8F5;border-radius:10px;padding:8px 12px;font-size:.88rem;}
   .notice-item{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);padding:16px 18px;margin-bottom:12px;}
   .notice-item .ntag{display:inline-block;font-size:.7rem;color:var(--accent);background:#DCE6E0;border-radius:20px;padding:2px 11px;margin-bottom:9px;}
+  /* 제출 완료 카드는 옅은 세이지 바탕 + 초록 꼬리표로 남은 과제와 구분 (2026-12-19 원장님 "제출완료된 과제 컬러 구분") */
+  .notice-item.hw-grp.done,a.notice-item.hw-card.done{background:#DCEFE3;border-color:#B5D6C1;}
+  .notice-item.hw-grp.done .ntag,a.notice-item.hw-card.done .ntag{background:#4F7A66;color:#fff;}
+  .notice-item.hw-grp.done .ntag::before,a.notice-item.hw-card.done .ntag::before{content:'✓ ';}
+  .notice-item.hw-grp.done .hw-gcnt{color:#3E6B57;}
   .notice-item .nh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px;}
   .notice-item .ntitle{font-family:var(--serif);font-weight:700;font-size:1.04rem;color:var(--ink);line-height:1.4;}
   .notice-item .ndate{font-size:.76rem;color:var(--ink-soft);white-space:nowrap;}
@@ -3917,7 +3922,7 @@ function renderHomework(keepScroll){
       var gday = hwDayOf(unit + ' · '), gname = gday ? unit.replace(/ · DAY\s*\d+$/i, '') : unit;
       var gw = 0; hs2.forEach(function(h){ var n = hwWeekOf(h.date, h.code); if(n && (!gw || n < gw)) gw = n; });
       var open = HW_GOPEN[k] ? ' open' : '';
-      return '<div class="notice-item hw-grp'+open+'" data-hwg="'+esc(k)+'">' +
+      return '<div class="notice-item hw-grp'+open+(left?'':' done')+'" data-hwg="'+esc(k)+'">' +
         '<span class="ntag">'+(left?'배정 과제 · 단원':'제출 완료 · 단원')+'</span>' +
         '<button type="button" class="hw-gh" onclick="hwGroupToggle(this)"><span class="ntitle">'+hwWeekPill(gw)+(gday ? '<span class="hwd hwday">'+esc(gday)+'</span> ' : '')+hwKwTitle(gname, unit)+'</span>' +
         '<span class="hw-gcnt">문제지 '+hs2.length+'개 · '+(left?'<b>남은 '+left+'개</b>':'모두 제출')+'</span>' +
