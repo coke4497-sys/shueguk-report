@@ -4,7 +4,7 @@
   python3 tools/hwork_qa_draft.py feed [--days 30] > feed.json
       답장을 기다리는 학생 질문(그 문항의 마지막 글이 학생, 그 뒤 [잘 고쳤습니다] 없음, 그 글에 쓴 초안 없음)마다
       문제·지문·정답·해설·학생 답·오답하기 기록·대화 + 원장님 답장 예시를 묶어 낸다. 없으면 {"items": []}.
-      student.call = 부르는 이름(성 떼고 받침에 맞춘 꼴 — '보검아'·'보검이가'). 첫머리가 아니라 문장 속에서 한 번 부른다
+      student.call = 부르는 이름(성 떼고 받침에 맞춘 꼴 — '보검아'·'보검이가'). 한 번 부르고, 첫머리 '보검아,'는 20% 정도만(나머지는 문장 속)
       (2026-12-17 원장님 "정답은 3번입니다. 보검이가 처음 선택한 선지부터 함께 볼게요" · "보검아, 이 문제는~").
   python3 tools/hwork_qa_draft.py put drafts.json
       drafts.json = [{"sub_id", "q", "after_id", "kind": "초안"|"확인 필요", "body", "note"}] → 표 hwork_qa_drafts(리포트 092).
@@ -409,6 +409,10 @@ def tell_teachers(rows):
             print('알림: 슈톡 알림 실패 %s %s번 — %s' % (x['sub_id'], x['q'], e))
 
 
+NAME_HEAD_RATE = 0.2   # 첫머리 '○○아,' 비율(2026-12-19 원장님)
+NAME_HEAD_FROM = '2026-12-19T03:00:00'   # 이 규칙 전(전부 '보검아,'로 쓰던 때) 초안은 세지 않는다
+
+
 def put(path):
     rows = json.load(open(path, encoding='utf-8'))
     out = []
@@ -446,16 +450,40 @@ def put(path):
             g = call_of(nm.get(x['sub_id'])).get('이름') if x['after_id'] >= 0 else None
             if g and g not in x['body']:
                 print('알림: 학생 이름(%s)을 부르지 않은 초안 — %s %s' % (g, x['sub_id'], x['q']))
-            # 첫머리에 '보검아,'로 부르는 꼴이 늘 같아 어색하다(2026-12-18 원장님) — 이름은 학생의 답·생각을 가리키는 자리에서
-            elif g and re.match(r'\s*' + re.escape(g) + r'[아야]\s*[,.!]', x['body']):
-                print('알림: 학생 이름으로 첫머리를 시작한 초안 — 이름은 문장 속(학생이 고른 답·생각을 짚는 자리)에서 부르세요 — %s %s' % (x['sub_id'], x['q']))
+        # 첫머리 '보검아,'는 섞어 쓰되 20% 정도만(2026-12-19 원장님 "적절하게 섞어서 사용해야 합니다. 20% 정도로")
+        # — 이번 묶음 + 최근 3일 질문 초안을 합쳐 넘치면 올리지 않는다(예전 지침의 세션이 전부 '보검아,'로 덮어쓴 일 뒤)
+        def head(body, g):
+            return bool(g) and bool(re.match(r'\s*' + re.escape(g) + r'[아야]\s*[,.!]', body))
+        mine = [x for x in out if x['after_id'] >= 0]
+        hit = [x for x in mine if head(x['body'], call_of(nm.get(x['sub_id'])).get('이름'))]
+        since = max((datetime.now(timezone.utc) - timedelta(days=3)).strftime('%Y-%m-%dT%H:%M:%S'), NAME_HEAD_FROM)
+        keys = {(x['sub_id'], x['q'], x['after_id']) for x in mine}
+        old = [r for r in (R.rest('GET', '/hwork_qa_drafts?select=sub_id,q,after_id,body&made_by=eq.%s&after_id=gte.0&created_at=gte.%s'
+                                  % (U.quote('클로슈'), since)) or []) if (r['sub_id'], r['q'], r['after_id']) not in keys]
+        if old:
+            nm2 = {s['id']: s['name'] for s in R.rest('GET', '/hwork_submissions?select=id,name&id=in.(%s)'
+                                                    % ','.join(map(str, sorted({r['sub_id'] for r in old})))) or []}
+            old_hit = sum(1 for r in old if head(r['body'], call_of(nm2.get(r['sub_id'])).get('이름')))
+        else:
+            old_hit = 0
+        total = len(mine) + len(old)
+        allowed = int(total * NAME_HEAD_RATE + 0.5) - old_hit
+        if len(hit) > max(allowed, 0):
+            raise SystemExit('학생 이름으로 첫머리를 시작한 초안이 너무 많습니다(%d개 — 이번에 쓸 수 있는 것 %d개, 전체의 20%% 정도). '
+                             '나머지는 이름을 문장 속(학생이 고른 답·생각을 짚는 자리)으로 옮기세요: %s'
+                             % (len(hit), max(allowed, 0), ', '.join('%s %s' % (x['sub_id'], x['q']) for x in hit)))
     # 첫마디 상투어 — 학생 글의 맥락('아직 이해를 못했어요' 등)과 어긋나기 쉽다(2026-12-17 원장님)
     for x in out:
         if x['after_id'] >= 0 and re.match(r'\s*(\S+[아야],\s*)?좋은 질문', x['body']):
             print('알림: "좋은 질문" 으로 시작하는 초안 — 학생 글이 정말 질문인지 보고 첫마디를 맥락에 맞게 — %s %s' % (x['sub_id'], x['q']))
     if out:
-        R.rest('POST', '/hwork_qa_drafts?on_conflict=sub_id,q,after_id', out,
-               prefer='resolution=ignore-duplicates,return=minimal')
+        got = R.rest('POST', '/hwork_qa_drafts?on_conflict=sub_id,q,after_id', out,
+                     prefer='resolution=ignore-duplicates,return=representation') or []
+        if len(got) < len(out):   # 같은 질문에 이미 초안이 있으면 덮어쓰지 않는다
+            put_keys = {(g['sub_id'], g['q'], g['after_id']) for g in got}
+            print('이미 초안이 있어 건너뜀 %d개: %s' % (len(out) - len(got), ', '.join(
+                '%s %s' % (x['sub_id'], x['q']) for x in out if (x['sub_id'], x['q'], x['after_id']) not in put_keys)))
+        out = [x for x in out if (x['sub_id'], x['q'], x['after_id']) in {(g['sub_id'], g['q'], g['after_id']) for g in got}]
     print('초안 %d개를 올렸습니다.' % len(out))
     tell_teachers([x for x in out if x['kind'] == '확인 필요'])
 
