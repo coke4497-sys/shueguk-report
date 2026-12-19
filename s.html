@@ -71,6 +71,7 @@
   .p27-ctr{display:block;font-size:.7rem;color:var(--ink-soft);margin-top:2px;}
   .p27-note{font-size:.72rem;color:var(--ink-soft);margin:8px 0 0;}
   .sched-grid.p27-old{opacity:.7;}
+  .sc-info{margin-top:14px;}
   .sched-h{font-family:var(--serif);font-weight:700;font-size:.9rem;color:var(--ink);margin:0 0 9px;}
   .sched-tb{width:100%;border-collapse:collapse;font-size:.84rem;}
   .sched-tb th{font-weight:400;font-size:.7rem;color:var(--ink-soft);text-align:left;padding:0 0 7px;border-bottom:1px solid var(--line-soft);}
@@ -2392,6 +2393,20 @@ function p27Html(){
   return '<div class="p27"><p class="p27-h">2027 시간표 <span>12/14(월)부터</span></p><div class="sched-grid">' + reg + nae + '</div>' +
     '<p class="p27-note">반이 바뀔 수 있어요. 다른 점이 있으면 선생님께 말씀해 주세요.</p></div>';
 }
+function scInfoHtml(){
+  var L = (STATE.sc || []).filter(function(c){ return c.mine; });
+  if(!L.length) return '';
+  return '<div class="sched sc-info"><p class="sched-h">신청한 특강</p>' +
+    '<table class="sched-tb"><tr><th>특강</th><th>반 · 시간</th></tr>' +
+    L.map(function(c){
+      var k = (c.classes || []).filter(function(x){ return x.id === c.mine; })[0] || {};
+      var where = [k.teacher ? k.teacher + 'T' : '', k.location].filter(Boolean).join(' · ');
+      return '<tr><td>' + esc(c.title) + '<span class="p27-ctr">' + esc(scMd(c.starts) + ' ~ ' + scMd(c.ends)) + '</span></td>' +
+        '<td><span class="time">' + esc((k.label ? k.label + ' · ' : '') + (k.day ? scWhen(k) : '')) + '</span>' +
+        (where ? '<span class="p27-ctr">' + esc(where) + '</span>' : '') + '</td></tr>';
+    }).join('') +
+    '</table><p class="p27-note">신청 기간에는 [특강 신청]에서 반을 옮기거나 취소할 수 있어요.</p></div>';
+}
 function schedTable(title, rows){
   var trs = rows.filter(function(r){ return r[1] && String(r[1]).trim()!==''; });
   if(!trs.length) return '';
@@ -2593,8 +2608,11 @@ function renderHub(){
     reg = reg.replace('정규 기간 시간표', '지금 정규 시간표 · 12/13까지');
     nae = nae.replace('내신 기간 시간표', '지금 내신 시간표 · 12/13까지');
   }
-  if(teacherRow || reg || nae || p27){
-    $('infoCard').innerHTML = teacherRow + p27 + ((reg||nae) ? '<div class="sched-grid'+(p27?' p27-old':'')+'">'+reg+nae+'</div>' : '');
+  // 신청한 특강 (2026-12-19 원장님 "신청 내역이 내 수업 정보에 남아 확인할 수 있어야") — sc_mine 의 mine 반
+  if(STATE.sc === undefined && !SC.loading) scRefresh(true);
+  var scInfo = scInfoHtml();
+  if(teacherRow || reg || nae || p27 || scInfo){
+    $('infoCard').innerHTML = teacherRow + p27 + ((reg||nae) ? '<div class="sched-grid'+(p27?' p27-old':'')+'">'+reg+nae+'</div>' : '') + scInfo;
     $('infoCard').style.display='block'; $('infoSecH').style.display='block';
   }
 

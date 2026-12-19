@@ -63,6 +63,11 @@ function course8(mine){ return { id: 8, season:'2027 겨울', title:'고전시�
     // ①-2 알려드립니다에는 특강 신청 줄을 두지 않는다 (2026-12-19 원장님 — 메인 카드에서만)
     await pg.evaluate(() => scBack()); await pg.waitForTimeout(200);
     ok(await pg.$eval('#hubView', e => getComputedStyle(e).display !== 'none'), '돌아가면 메인 메뉴');
+    // 내 수업 정보에 신청한 특강 (2026-12-19)
+    await pg.evaluate(() => { const c = STATE.sc.find(x => x.id === 7); c.mine = 22; renderHub(); }); await pg.waitForTimeout(200);
+    const inf = await pg.innerText('#infoCard');
+    ok(/신청한 특강/.test(inf) && /B반/.test(inf) && /목/.test(inf), '내 수업 정보에 신청한 특강: ' + inf.replace(/\n/g, ' ').slice(-120));
+    if (SHOT) await pg.screenshot({ path: SHOT + '/sc-info.png', fullPage: true });
     await pg.evaluate(() => openNotices()); await pg.waitForTimeout(300);
     ok(!(await pg.$('#noticeList .sc-nline')) && !/방학 특강 신청/.test(await pg.innerText('#noticeList')), '알려드립니다에 특강 신청 줄 없음');
     await ctx.close();
