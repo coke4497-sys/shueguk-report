@@ -470,16 +470,19 @@ def put(path):
             old_hit = 0
         total = len(mine) + len(old)
         allowed = int(total * NAME_HEAD_RATE + 0.5) - old_hit
+        # 한 묶음 안에서도 20% — 최근 3일 평균에 여유가 있어도 한 번에 다 이름으로 시작하지 않게
+        # (2026-12-20 [전체 답변 생성하기] 처리 세션이 8개를 모두 '호형아,'로 올려 평균 검사를 통과한 일 뒤)
+        allowed = min(allowed, int(len(mine) * NAME_HEAD_RATE + 0.5))
         if len(hit) > max(allowed, 0):
             raise SystemExit('학생 이름으로 첫머리를 시작한 초안이 너무 많습니다(%d개 — 이번에 쓸 수 있는 것 %d개, 전체의 20%% 정도). '
-                             '나머지는 이름을 문장 속(학생이 고른 답·생각을 짚는 자리)으로 옮기세요: %s'
+                             '나머지는 이름을 문장 속(학생이 고른 답·생각을 다루는 자리)으로 옮기세요: %s'
                              % (len(hit), max(allowed, 0), ', '.join('%s %s' % (x['sub_id'], x['q']) for x in hit)))
     # 첫마디 상투어 — 학생 글의 맥락('아직 이해를 못했어요' 등)과 어긋나기 쉽다(2026-12-17 원장님)
     for x in out:
         # 원장님이 바꾸라고 한 낱말 (2026-12-20 — '가르면 됩니다'→'구분하면 됩니다', '짚은 것처럼'→'생각한 것처럼')
         bad = re.findall(r'가르면|가릅니다|가립니다|가려 보|가려집|짚은|짚어|짚었', x['body'])
-        if bad:
-            print('알림: 쓰지 않기로 한 낱말(%s) — 가르다·가리다는 \'구분하다\', 짚다는 \'생각하다·살펴보다\'로 — %s %s' % (', '.join(sorted(set(bad))), x['sub_id'], x['q']))
+        if bad:   # 알림만 내면 그냥 올라가므로(2026-12-20) 올리지 않는다
+            raise SystemExit('쓰지 않기로 한 낱말(%s) — 가르다·가리다는 \'구분하다\', 짚다는 \'생각하다·살펴보다\'로 고쳐 다시 올리세요: %s %s' % (', '.join(sorted(set(bad))), x['sub_id'], x['q']))
         if x['after_id'] >= 0 and re.match(r'\s*(\S+[아야],\s*)?좋은 질문', x['body']):
             print('알림: "좋은 질문" 으로 시작하는 초안 — 학생 글이 정말 질문인지 보고 첫마디를 맥락에 맞게 — %s %s' % (x['sub_id'], x['q']))
     if out:
