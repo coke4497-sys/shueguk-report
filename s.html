@@ -207,6 +207,8 @@
     font-family:var(--sans);font-size:.84rem;font-weight:700;padding:8px 13px;cursor:pointer;white-space:nowrap;}
   .nf-dl svg{width:15px;height:15px;} .nf-dl:disabled{opacity:.6;cursor:default;}
   .nf-warn{font-size:.8rem;color:#B0736A;margin-top:6px;}
+  .nfimg{margin-top:10px;} .nfimg img{display:block;width:100%;max-width:420px;border-radius:12px;background:#F2F5F3;}
+  .nfimg img:not([src]){display:none;} .nfimg .ld{font-size:.82rem;color:var(--ink-soft);}
   /* 슈퍼스타 TOP 30 — 시상대 + 순위 막대 (2026-10-03 원장님 시안) */
   #top30Card .nh{align-items:center;}
   #top30Card .ntitle{font-size:1.3rem;}
@@ -5985,10 +5987,36 @@ function nfFilesHtml(key){
   var fs = (STATE.noticeFiles || {})[key] || [];
   if (!fs.length) return '';
   var dl = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>';
+  setTimeout(nfLoadImgs, 0);
   return '<div class="nfiles">' + fs.map(function(f){
+    if (nfIsImg(f.name)) return '<div class="nfimg" data-nfimg="' + (+f.id) + '"><img alt="' + esc(f.name || '첨부 그림') + '"' +
+      (NF_IMG[f.id] ? ' src="' + NF_IMG[f.id] + '"' : '') + '><span class="ld"' + (NF_IMG[f.id] ? ' style="display:none"' : '') + '>그림을 불러오는 중…</span></div>';
     return '<div class="nfile"><span class="nm">' + esc(f.name || '첨부 파일') + '</span><span class="sz">' + rvSize(f.size) + '</span>' +
       '<button type="button" class="nf-dl" id="nfDl' + (+f.id) + '" onclick="nfDownload(' + (+f.id) + ')">' + dl + '내려받기</button></div>';
-  }).join('') + '<div class="nf-warn" id="nfWarn" style="display:none"></div>' + rvIosGuide() + '</div>';
+  }).join('') + (fs.some(function(f){ return !nfIsImg(f.name); }) ? '<div class="nf-warn" id="nfWarn" style="display:none"></div>' + rvIosGuide() : '') + '</div>';
+}
+/* 그림 첨부는 내려받기 없이 공지 카드 안에 그림으로 (2026-12-20 원장님 "표지 사진이 보이게" · "내려받기 불필요") */
+var NF_IMG = {}, NF_IMG_BUSY = {};
+function nfIsImg(n){ return /\.(webp|jpe?g|png|gif)$/i.test(String(n || '')); }
+function nfLoadImgs(){
+  document.querySelectorAll('[data-nfimg]').forEach(function(el){
+    var id = +el.getAttribute('data-nfimg'), img = el.querySelector('img'), ld = el.querySelector('.ld');
+    if (NF_IMG[id]){ if (!img.src) img.src = NF_IMG[id]; if (ld) ld.style.display = 'none'; return; }
+    if (NF_IMG_BUSY[id]) return; NF_IMG_BUSY[id] = 1;
+    rvRpc('notice_file_url', { file: id }).then(function(r){
+      if (!r || !r.ok) throw new Error('x');
+      return fetch(QQ_REST.replace('/rest/v1', '') + '/storage/v1/object/authenticated/' + r.bucket + '/' + r.path.split('/').map(encodeURIComponent).join('/'), {
+        headers: { 'apikey': QQ_KEY, 'Authorization': 'Bearer ' + QQ_KEY }
+      }).then(function(res){ if (!res.ok) throw new Error('x'); return res.blob(); });
+    }).then(function(b){
+      NF_IMG[id] = URL.createObjectURL(b);
+      document.querySelectorAll('[data-nfimg="' + id + '"]').forEach(function(e){
+        e.querySelector('img').src = NF_IMG[id]; var l = e.querySelector('.ld'); if (l) l.style.display = 'none';
+      });
+    }).catch(function(){
+      document.querySelectorAll('[data-nfimg="' + id + '"] .ld').forEach(function(l){ l.textContent = '그림을 불러오지 못했어요. 화면을 새로 열어 주세요.'; });
+    }).then(function(){ NF_IMG_BUSY[id] = 0; });
+  });
 }
 function nfDownload(id){
   var btn = $('nfDl' + id), label = btn ? btn.innerHTML : '';

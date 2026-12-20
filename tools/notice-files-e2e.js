@@ -40,7 +40,7 @@ async function route(page){
       if (m === 'POST') { const b = JSON.parse(r.request().postData()); b.id = rows.length + 1; rows.push(b); return r.fulfill({ status: 201, body: '' }); }
       if (m === 'DELETE') { const id = +(/id=eq\.(\d+)/.exec(u) || [])[1]; dels.push('row:' + id); const i = rows.findIndex(x => x.id === id); if (i >= 0) rows.splice(i, 1); return r.fulfill({ status: 204, body: '' }); }
     }
-    if (u.startsWith(SB + '/rest/v1/rpc/notice_files_mine')) { rpcs.push(['mine', JSON.parse(r.request().postData()).p]); return j({ ok: true, files: [{ id: 7, key: '2026-10-18|OX 정답과 해설', name: 'OX 정답과 해설.pdf', size: 1063000 }] }); }
+    if (u.startsWith(SB + '/rest/v1/rpc/notice_files_mine')) { rpcs.push(['mine', JSON.parse(r.request().postData()).p]); return j({ ok: true, files: [{ id: 7, key: '2026-10-18|OX 정답과 해설', name: 'OX 정답과 해설.pdf', size: 1063000 }, { id: 8, key: '2026-10-18|OX 정답과 해설', name: 'WKLY 고3 Week01 표지.webp', size: 100000 }] }); }
     if (u.startsWith(SB + '/rest/v1/rpc/notice_file_url')) { rpcs.push(['url', JSON.parse(r.request().postData()).p]); return j({ ok: true, bucket: 'notice-files', path: 'n/abc.pdf', name: 'OX 정답과 해설.pdf', size: 9 }); }
     if (u.startsWith(SB + '/rest/v1/rpc/')) return j({ error: 'nope' }, 500);
     if (u.startsWith(SB + '/rest/v1/teacher_accounts')) return j([{ display_name: '김현지 선생님', login_id: 'hj' }]);
@@ -109,8 +109,11 @@ async function route(page){
   ok(/OX 정답과 해설\.pdf/.test(await page.$eval('#noticeList .nfile', e => e.textContent)) && /1\.0MB/.test(await page.$eval('#noticeList .nfile', e => e.textContent)), '공지 카드에 파일 이름·크기');
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.click('#noticeList .nf-dl')]);
   ok(dl.suggestedFilename() === 'OX 정답과 해설.pdf', '원래 이름으로 저장');
-  const u = rpcs.find(x => x[0] === 'url');
+  const u = rpcs.find(x => x[0] === 'url' && x[1].file === 7);
   ok(u && u[1].key === 'tok-kim' && u[1].file === 7, 'notice_file_url 에 파일 번호');
+  await page.waitForFunction(() => { const i = document.querySelector('#noticeList [data-nfimg="8"] img'); return i && /^blob:/.test(i.src); }, { timeout: 8000 });
+  ok(await page.$$eval('#noticeList .nfile', a => a.length) === 1 && !(await page.$('#nfDl8')), '그림 첨부는 내려받기 버튼 없이');
+  ok(rpcs.some(x => x[0] === 'url' && x[1].file === 8), '그림은 열 때 notice_file_url 로 받아 공지 카드에 그림으로');
 
   await browser.close(); srv.close();
   console.log(bad ? `\n실패 ${bad} / ${n}` : `\n통과 ${n}건`);
