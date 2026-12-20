@@ -1536,3 +1536,7 @@ clasp update-deployment -d "설명" <DEPLOYMENT_ID>   # 기존 배포 새 버전
 
 ## 학생 H WORK 목록 — 제출 완료 카드 색 (2026-12-19 원장님 "제출완료된 과제 컬러 구분")
 - s.html H WORK 목록에서 모두 낸 단원 카드(`.hw-grp.done`)와 낸 낱개 카드(`a.hw-card.done`)는 연민트 바탕(#DCEFE3·테두리 #B5D6C1) + 진한 초록 꼬리표 '✓ 제출 완료'(#4F7A66 흰 글자). 남은 과제는 흰 카드 그대로. 검증 hwork-retest-list-e2e(21).
+
+## H WORK 과제 댓글 학생 사진 — 124 (2026-12-20 원장님 "과제댓글에서 학생은 이렇게 사진을 첨부할 수 없나요?" → "네")
+- `hwork_photo_put` = 100 본문 + q '0'(과제 댓글)은 서술형 확인 없이 5장까지. **2026-12-20 실제 적용.** 100 을 다시 돌리면 124 도. 화면은 H WORK CLAUDE.md 같은 날 절.
+- `tools/hwork_qa_draft.py photos`는 q '0' 사진을 뺀다(채점 대상 아님).

@@ -223,6 +223,8 @@ def photos(folder, days=30):
         raise SystemExit('hwork_answer_photos 표가 없습니다(리포트 마이그레이션 100 적용 전): %s' % e)
     by = {}
     for x in ph:
+        if str(x['q']) == '0':  # 과제 댓글 사진(리포트 124) — 채점·첨삭 대상이 아니다
+            continue
         by.setdefault((x['sub_id'], str(x['q'])), []).append(x)
     sids = sorted({k[0] for k in by})
     subs, done = {}, set()
