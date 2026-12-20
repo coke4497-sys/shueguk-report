@@ -942,6 +942,48 @@ const STUDENTS = [
     await ctx.close();
   }
 
+  // ⑦-0w 주간지 제출 검사(2026-12-20 원장님) — 고1~고3 과제 검사 목록 맨 위, 노력 필요·잘함·매우 잘함, 안 누르면 미제출
+  {
+    ({ ctx, page, st } = await ctxOf({ book: '정규', rows: [row('r001', '고2 가', '지원', '박보검 김하늘'), row('r090', '중2 가', '은지', '최다은')],
+      att: [{ class_id: 'r001', student: '박보검', status: '출석' }, { class_id: 'r001', student: '김하늘', status: '출석' }],
+      prev: [{ class_id: 'r001', ymd: LASTWK, homework: '관동별곡 학습지' }], hw: [] }));
+    await page.evaluate(() => { window.__crWkFrom = '2000-01-01'; });
+    await openCard(page, '고2 가');
+    const names = () => page.evaluate(() => [...document.querySelectorAll('.cr-card')].map(c => [...c.querySelectorAll('.cr-tname')].map(x => x.textContent.trim())));
+    r = await names();
+    ok('고2: 과제 검사 맨 위에 주간지 제출', r.length === 2 && r.every(t => /^주간지 제출/.test(t[0]) && /관동별곡/.test(t[1] || '')), JSON.stringify(r));
+    r = await page.evaluate(() => { const c = document.querySelector('.cr-card[data-i="0"]'); return { lv: [...c.querySelectorAll('.cr-task')[0].querySelectorAll('.cr-lvp')].map(b => b.textContent),
+      miss: !!c.querySelectorAll('.cr-task')[0].querySelector('.cr-tmiss'), note: (c.querySelector('.wkmiss') || {}).textContent || '' }; });
+    ok('주간지 제출 = 노력 필요·잘함·매우 잘함 버튼, [미제출] 버튼 없이 안내', r.lv.join('|') === '노력 필요|잘함|매우 잘함' && !r.miss && /미제출/.test(r.note), JSON.stringify(r));
+    const iP = await page.evaluate(() => CR.names.map(x => x.p).indexOf('박보검'));
+    await page.evaluate(i => document.querySelector('.cr-card[data-i="' + i + '"]').querySelectorAll('.cr-task')[0].querySelectorAll('.cr-lvp')[1].click(), iP);
+    await page.waitForTimeout(1200);
+    let w = st.writes.filter(x => /hwcheck_records/.test(x.u) && x.body[0].token === 'k-park').pop();
+    ok('잘함 → 주간지 제출 (주간지 검사) = 1 저장, 미제출 아님', w && w.body[0].scores['주간지 제출 (주간지 검사)'] === 1 && !(w.body[0].missing_items || []).includes('주간지 제출') && w.body[0].max === 2 + 11, JSON.stringify(w && w.body[0]));
+    await page.click('#cr-save');
+    await page.waitForTimeout(1500);
+    w = st.writes.filter(x => /hwcheck_records/.test(x.u) && x.body[0].token === 'k-kim').pop();
+    ok('안 누른 김하늘은 [저장] 때 주간지 미제출로 저장(다른 과제는 미검사 그대로)', w && JSON.stringify(w.body[0].missing_items) === '["주간지 제출"]' && Object.keys(w.body[0].scores).length === 0 && w.body[0].missing === false, JSON.stringify(w && w.body[0]));
+    r = await page.evaluate(() => { CR_PV.i = CR.names.map(x => x.p).indexOf('박보검'); return rcHwTable({ items: [{ name: '주간지 제출 (주간지 검사)', score: 2, max: 2 }, { name: 'A (학습량)', score: 5, max: 5 }], missing_items: [] }, rcHwTasks({ items: [{ name: '주간지 제출 (주간지 검사)', score: 2, max: 2 }, { name: 'A (학습량)', score: 5, max: 5 }], missing_items: [] }), {}); });
+    ok('리포트 카드 표 — 주간지 제출 줄이 맨 위 · 매우 잘함', /rc-tr perf wk[^]*매우 잘함[^]*A/.test(r), r);
+    r = await page.evaluate(() => rcHwTable({ items: [], missing_items: ['주간지 제출'] }, rcHwTasks({ items: [], missing_items: ['주간지 제출'] }), {}));
+    ok('리포트 카드 표 — 안 누른 주간지는 미제출 한 줄', /주간지 제출[^]*미제출/.test(r) && !/학습량/.test(r), r);
+    await ctx.close();
+    ({ ctx, page, st } = await ctxOf({ book: '정규', rows: [row('r090', '중2 가', '은지', '최다은')], att: [{ class_id: 'r090', student: '최다은', status: '출석' }],
+      prev: [{ class_id: 'r090', ymd: LASTWK, homework: '문법 학습지' }], hw: [] }));
+    await page.evaluate(() => { window.__crWkFrom = '2000-01-01'; });
+    await openCard(page, '중2 가');
+    r = await names();
+    ok('중2는 주간지 제출 없음', r.length === 1 && r[0].join('|') === '문법 학습지', JSON.stringify(r));
+    await ctx.close();
+    ({ ctx, page, st } = await ctxOf({ book: '정규', rows: [row('r001', '고2 가', '지원', '박보검')], att: [{ class_id: 'r001', student: '박보검', status: '출석' }],
+      prev: [{ class_id: 'r001', ymd: LASTWK, homework: '관동별곡 학습지' }], hw: [] }));
+    await openCard(page, '고2 가');
+    r = await names();
+    ok('12/23 전 수업에는 주간지 제출 없음', r[0].join('|') === '관동별곡 학습지', JSON.stringify(r));
+    await ctx.close();
+  }
+
   // ⑦ 수업 태도 3단계 알약(2026-10-01) — 누르면 comments.__태도 로 저장, 다시 누르면 지움
   ({ ctx, page, st } = await ctxOf({ book: '정규', rows: [row('r001', '고2 가', '지원', '박보검 김하늘')], att: [{ class_id: 'r001', student: '박보검', status: '출석' }] }));
   await openCard(page, '고2 가');

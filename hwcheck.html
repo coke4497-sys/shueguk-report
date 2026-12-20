@@ -1015,10 +1015,10 @@ function recItems(r){
   var keys = Object.keys(r.scores || {});
   return items.filter(function(it){ return keys.indexOf(it) >= 0; }).concat(keys.filter(function(k){ return items.indexOf(k) < 0; }));
 }
-function hwItemMax(name){ var m = String(name || '').match(/\((학습량|깊이|채점|학습 분석|오답 분석|수행 평가)\)$/); return !m ? 6 : (m[1] === '학습량' || m[1] === '깊이') ? 5 : m[1] === '수행 평가' ? 3 : 2; }   // 과제별 검사: 학습량·옛 깊이 별 5개, 채점·학습 분석·오답 분석 3단계(0~2, 2026-10-01), 옛 항목 6개
-var HW_LV = ['안함', '일부함', '완벽'], HW_DIM_RE = / \((학습량|깊이|채점|학습 분석|오답 분석|수행 평가)\)$/;
+function hwItemMax(name){ var m = String(name || '').match(/\((학습량|깊이|채점|학습 분석|오답 분석|수행 평가|주간지 검사)\)$/); return !m ? 6 : (m[1] === '학습량' || m[1] === '깊이') ? 5 : m[1] === '수행 평가' ? 3 : 2; }   // 과제별 검사: 학습량·옛 깊이 별 5개, 채점·학습 분석·오답 분석 3단계(0~2, 2026-10-01), 옛 항목 6개
+var HW_LV = ['안함', '일부함', '완벽'], HW_DIM_RE = / \((학습량|깊이|채점|학습 분석|오답 분석|수행 평가|주간지 검사)\)$/;
 function hwIsPerf(name){ return / \(수행 평가\)$/.test(String(name)); }
-function hwLvLabel(name, sc){ return (hwIsPerf(name) ? ['부족', '진행 중', '잘함', '매우 잘함'] : HW_LV)[sc]; }   // 내신 기간 수행 평가(2026-11-08)
+function hwLvLabel(name, sc){ if (/ \(주간지 검사\)$/.test(String(name))) return ['노력 필요', '잘함', '매우 잘함'][sc]; return (hwIsPerf(name) ? ['부족', '진행 중', '잘함', '매우 잘함'] : HW_LV)[sc]; }   // 내신 기간 수행 평가(2026-11-08)
 function recHtml(r){
   var pct = Number(r.pct) || 0;
   var pctHtml = r.missing ? '<span class="miss-lb">미제출</span>'

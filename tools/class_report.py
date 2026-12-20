@@ -202,9 +202,10 @@ def cmd_data(book, cid, ymd):
     }, ensure_ascii=False, indent=1))
 
 
-DIM_RE = re.compile(r' \((학습량|깊이|채점|학습 분석|오답 분석|수행 평가)\)$')
+DIM_RE = re.compile(r' \((학습량|깊이|채점|학습 분석|오답 분석|수행 평가|주간지 검사)\)$')
 LV = ('안함', '일부함', '완벽')
 PERF_LV = ('부족', '진행 중', '잘함', '매우 잘함')   # 내신 기간 과제 검사 '수행 평가'(2026-11-08 원장님)
+WK_LV = ('노력 필요', '잘함', '매우 잘함')   # 주간지 제출 검사 '주간지 제출 (주간지 검사)'(2026-12-20 원장님) — 안 누르면 missing_items
 
 
 def item_max(name):
@@ -223,8 +224,12 @@ def checks_of(h):
             by[t] = {'task': t, 'missing': t in mi or (bool(h.get('missing')) and not mi)}
             out.append(by[t])
         mx, v = item_max(k), max(0, min(item_max(k), int(v or 0)))
-        lv = PERF_LV if (m and m.group(1) == '수행 평가') else LV
+        lv = PERF_LV if (m and m.group(1) == '수행 평가') else WK_LV if (m and m.group(1) == '주간지 검사') else LV
         by[t][m.group(1) if m else '점수'] = lv[v] if (mx == 2 or lv is PERF_LV) else '%d/%d' % (v, mx)
+    for t in mi:   # 점수 없이 미제출로만 남은 과제(주간지 제출을 안 누름 등)
+        if t not in by:
+            by[t] = {'task': t, 'missing': True}
+            out.append(by[t])
     for c in out:
         if any(d in c for d in ('채점', '학습 분석', '오답 분석', '학습량')):
             for d in ('채점', '학습 분석', '오답 분석'):
