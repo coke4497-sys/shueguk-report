@@ -71,6 +71,7 @@
   .p27-ctr{display:block;font-size:.7rem;color:var(--ink-soft);margin-top:2px;}
   .p27-note{font-size:.72rem;color:var(--ink-soft);margin:8px 0 0;}
   .sched-grid.p27-old{opacity:.7;}
+  .sc-info{margin-top:14px;}
   .sched-h{font-family:var(--serif);font-weight:700;font-size:.9rem;color:var(--ink);margin:0 0 9px;}
   .sched-tb{width:100%;border-collapse:collapse;font-size:.84rem;}
   .sched-tb th{font-weight:400;font-size:.7rem;color:var(--ink-soft);text-align:left;padding:0 0 7px;border-bottom:1px solid var(--line-soft);}
@@ -178,6 +179,11 @@
   .hwc-week .wk-memo{margin:8px 0 0;background:#F4F8F5;border-radius:10px;padding:8px 12px;font-size:.88rem;}
   .notice-item{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);padding:16px 18px;margin-bottom:12px;}
   .notice-item .ntag{display:inline-block;font-size:.7rem;color:var(--accent);background:#DCE6E0;border-radius:20px;padding:2px 11px;margin-bottom:9px;}
+  /* 제출 완료 카드는 옅은 세이지 바탕 + 초록 꼬리표로 남은 과제와 구분 (2026-12-19 원장님 "제출완료된 과제 컬러 구분") */
+  .notice-item.hw-grp.done,a.notice-item.hw-card.done{background:#DCEFE3;border-color:#B5D6C1;}
+  .notice-item.hw-grp.done .ntag,a.notice-item.hw-card.done .ntag{background:#4F7A66;color:#fff;}
+  .notice-item.hw-grp.done .ntag::before,a.notice-item.hw-card.done .ntag::before{content:'✓ ';}
+  .notice-item.hw-grp.done .hw-gcnt{color:#3E6B57;}
   .notice-item .nh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px;}
   .notice-item .ntitle{font-family:var(--serif);font-weight:700;font-size:1.04rem;color:var(--ink);line-height:1.4;}
   .notice-item .ndate{font-size:.76rem;color:var(--ink-soft);white-space:nowrap;}
@@ -201,6 +207,8 @@
     font-family:var(--sans);font-size:.84rem;font-weight:700;padding:8px 13px;cursor:pointer;white-space:nowrap;}
   .nf-dl svg{width:15px;height:15px;} .nf-dl:disabled{opacity:.6;cursor:default;}
   .nf-warn{font-size:.8rem;color:#B0736A;margin-top:6px;}
+  .nfimg{margin-top:10px;} .nfimg img{display:block;width:100%;max-width:420px;border-radius:12px;background:#F2F5F3;}
+  .nfimg img:not([src]){display:none;} .nfimg .ld{font-size:.82rem;color:var(--ink-soft);}
   /* 슈퍼스타 TOP 30 — 시상대 + 순위 막대 (2026-10-03 원장님 시안) */
   #top30Card .nh{align-items:center;}
   #top30Card .ntitle{font-size:1.3rem;}
@@ -267,7 +275,16 @@
   #planView{display:none;}
   #scView{display:none;}
   .sc-note{white-space:pre-line;font-size:.92rem;line-height:1.7;}
-  .sc-meta{font-size:.82rem;color:var(--ink-soft);margin:2px 0 8px;}
+  .sc-hd{display:flex;gap:11px;align-items:center;}
+  .sc-hd .pl-h{margin:0;}
+  .sc-hdt{min-width:0;}
+  .sc-area{display:block;font-size:.74rem;font-weight:700;color:var(--ink-soft);margin-bottom:1px;}
+  .sc-ico{flex:none;width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;}
+  .sc-ico svg{width:21px;height:21px;}
+  .sc-ico.mo{background:#E9EDF8;color:#64749E;} .sc-ico.ns{background:#F9EFD0;color:#9B8046;}
+  .sc-ico.gr{background:#EDE4F4;color:#8D83A8;} .sc-ico.li{background:#F7E2DE;color:#B0736A;}
+  .sc-ico.rd{background:#E3EDE7;color:#4C6E66;} .sc-ico.hw{background:#E4F0EC;color:#3D675D;} .sc-ico.et{background:#F1F3F2;color:#6A716C;}
+  .sc-meta{font-size:.82rem;color:var(--ink-soft);margin:8px 0 8px;}
   .sc-memo{font-size:.84rem;color:var(--ink);background:#F7F4FA;border-radius:10px;padding:8px 11px;margin:6px 0 4px;white-space:pre-line;}
   .sc-clash{color:#B0525D}
   .sc-mine{font-size:.88rem;font-weight:700;color:#5A4A6A;margin:8px 0 2px;}
@@ -2383,6 +2400,20 @@ function p27Html(){
   return '<div class="p27"><p class="p27-h">2027 시간표 <span>12/14(월)부터</span></p><div class="sched-grid">' + reg + nae + '</div>' +
     '<p class="p27-note">반이 바뀔 수 있어요. 다른 점이 있으면 선생님께 말씀해 주세요.</p></div>';
 }
+function scInfoHtml(){
+  var L = (STATE.sc || []).filter(function(c){ return c.mine; });
+  if(!L.length) return '';
+  return '<div class="sched sc-info"><p class="sched-h">신청한 특강</p>' +
+    '<table class="sched-tb"><tr><th>특강</th><th>반 · 시간</th></tr>' +
+    L.map(function(c){
+      var k = (c.classes || []).filter(function(x){ return x.id === c.mine; })[0] || {};
+      var where = [k.teacher ? k.teacher + 'T' : '', k.location].filter(Boolean).join(' · ');
+      return '<tr><td>' + esc(c.title) + '<span class="p27-ctr">' + esc(scMd(c.starts) + ' ~ ' + scMd(c.ends)) + '</span></td>' +
+        '<td><span class="time">' + esc((k.label ? k.label + ' · ' : '') + (k.day ? scWhen(k) : '')) + '</span>' +
+        (where ? '<span class="p27-ctr">' + esc(where) + '</span>' : '') + '</td></tr>';
+    }).join('') +
+    '</table><p class="p27-note">신청 기간에는 [특강 신청]에서 반을 옮기거나 취소할 수 있어요.</p></div>';
+}
 function schedTable(title, rows){
   var trs = rows.filter(function(r){ return r[1] && String(r[1]).trim()!==''; });
   if(!trs.length) return '';
@@ -2584,8 +2615,11 @@ function renderHub(){
     reg = reg.replace('정규 기간 시간표', '지금 정규 시간표 · 12/13까지');
     nae = nae.replace('내신 기간 시간표', '지금 내신 시간표 · 12/13까지');
   }
-  if(teacherRow || reg || nae || p27){
-    $('infoCard').innerHTML = teacherRow + p27 + ((reg||nae) ? '<div class="sched-grid'+(p27?' p27-old':'')+'">'+reg+nae+'</div>' : '');
+  // 신청한 특강 (2026-12-19 원장님 "신청 내역이 내 수업 정보에 남아 확인할 수 있어야") — sc_mine 의 mine 반
+  if(STATE.sc === undefined && !SC.loading) scRefresh(true);
+  var scInfo = scInfoHtml();
+  if(teacherRow || reg || nae || p27 || scInfo){
+    $('infoCard').innerHTML = teacherRow + p27 + ((reg||nae) ? '<div class="sched-grid'+(p27?' p27-old':'')+'">'+reg+nae+'</div>' : '') + scInfo;
     $('infoCard').style.display='block'; $('infoSecH').style.display='block';
   }
 
@@ -3901,7 +3935,7 @@ function renderHomework(keepScroll){
       var gday = hwDayOf(unit + ' · '), gname = gday ? unit.replace(/ · DAY\s*\d+$/i, '') : unit;
       var gw = 0; hs2.forEach(function(h){ var n = hwWeekOf(h.date, h.code); if(n && (!gw || n < gw)) gw = n; });
       var open = HW_GOPEN[k] ? ' open' : '';
-      return '<div class="notice-item hw-grp'+open+'" data-hwg="'+esc(k)+'">' +
+      return '<div class="notice-item hw-grp'+open+(left?'':' done')+'" data-hwg="'+esc(k)+'">' +
         '<span class="ntag">'+(left?'배정 과제 · 단원':'제출 완료 · 단원')+'</span>' +
         '<button type="button" class="hw-gh" onclick="hwGroupToggle(this)"><span class="ntitle">'+hwWeekPill(gw)+(gday ? '<span class="hwd hwday">'+esc(gday)+'</span> ' : '')+hwKwTitle(gname, unit)+'</span>' +
         '<span class="hw-gcnt">문제지 '+hs2.length+'개 · '+(left?'<b>남은 '+left+'개</b>':'모두 제출')+'</span>' +
@@ -4903,7 +4937,7 @@ var RVC = (function(){
 /* ── 방학 특강 수강신청 (2026-12-17 원장님, 120) ─────────────────
  * 선생님이 티쳐스 [특강 신청]에서 특강·반·정원을 만들고 신청을 열면 대상 학년 학생에게 카드가 보인다.
  * 특강마다 반 하나만 — 다른 반을 누르면 옮긴다. 정원·마감·학년은 서버(sc_pick)가 잠금 안에서 확인한다. */
-var SC = { loading: false, busy: false };
+var SC = { loading: false, busy: false };   // 알려드립니다 안 특강 신청 줄은 2026-12-19 원장님 지시로 뺐다(메인 카드에서만)
 function scRefresh(quiet){
   SC.loading = true;
   return rvRpc('sc_mine').then(function(r){
@@ -4934,15 +4968,32 @@ function scClashOf(c, k){ // 내가 신청한 다른 특강 반과 겹치면 그
   var hit = ''; (STATE.sc || []).forEach(function(o){ if (hit || o.id === c.id || !o.mine) return;
     var m = (o.classes || []).filter(function(x){ return x.id === o.mine; })[0]; if (scHit(k, c, m, o)) hit = o.title + ' ' + m.label; });
   return hit; }
+/* 특강 영역 아이콘 (2026-12-19 원장님 "강좌마다 항목을 표시하는 아이콘 심플한걸로" → 영역) — 특강 이름의 낱말로 고른다. 위에서부터 먼저 맞는 것 */
+var SC_AREAS = [
+  { k:'mo', n:'모의고사', re:/모의고사|모고|실전/, d:'<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>' },
+  { k:'ns', n:'논술', re:/논술|약술/, d:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>' },
+  { k:'gr', n:'문법', re:/문법|형태소|품사|음운|맞춤법|국어사/, d:'<rect x="3.5" y="12.5" width="7.5" height="7" rx="1.3"/><rect x="13" y="12.5" width="7.5" height="7" rx="1.3"/><rect x="8.2" y="4.5" width="7.5" height="7" rx="1.3"/>' },
+  { k:'li', n:'문학', re:/문학|고전시가|시가|소설|현대시|서정|서사|극|수필|작품/, d:'<path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z"/><path d="M12 6.5v13"/>' },
+  { k:'rd', n:'독서', re:/독서|비문학|지문/, d:'<circle cx="10.5" cy="10.5" r="5.5"/><path d="M15 15l5 5"/>' },
+  { k:'hw', n:'화법·작문', re:/화법|작문|화작|언매/, d:'<path d="M5 5h14v10H10l-5 4z"/>' },
+  { k:'et', n:'특강', re:/./, d:'<path d="M12 4l2.3 4.8 5.2.7-3.8 3.6.9 5.2L12 15.9 7.4 18.3l.9-5.2-3.8-3.6 5.2-.7z"/>' }
+];
+function scArea(title){
+  var t = String(title || ''), a = SC_AREAS.filter(function(x){ return x.re.test(t); })[0];
+  return { k: a.k, n: a.n, svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + a.d + '</svg>' };
+}
 function scRender(){
   var list = STATE.sc, box = $('scBody');
   if (list === undefined){ box.innerHTML = '<div class="rv-empty">불러오는 중…</div>'; return; }
   if (!list.length){ box.innerHTML = '<div class="rv-empty">지금 신청할 수 있는 특강이 없어요.</div>'; return; }
-  box.innerHTML = (STATE.scNotes || []).map(function(n){ return '<div class="pl-box sc-note">' + esc(n.body) + '</div>'; }).join('') +
+  var seenN = {};
+  box.innerHTML = (STATE.scNotes || []).filter(function(n){ var k = String(n.body||'').trim(); if (!k || seenN[k]) return false; seenN[k] = 1; return true; }).map(function(n){ return '<div class="pl-box sc-note">' + esc(n.body) + '</div>'; }).join('') +
     '<p class="pl-state open">특강마다 반 하나를 고릅니다. 선착순이라 정원이 차면 마감돼요. 신청 기간에는 다른 반으로 옮기거나 취소할 수 있습니다.</p>' +
     list.map(function(c){
       var mineK = (c.classes || []).filter(function(k){ return k.id === c.mine; })[0];
-      var h = '<div class="pl-box"><p class="pl-h">' + esc(c.title) + '</p>' +
+      var ar = scArea(c.title);
+      var h = '<div class="pl-box"><div class="sc-hd"><span class="sc-ico ' + ar.k + '" title="' + esc(ar.n) + '">' + ar.svg + '</span>' +
+        '<div class="sc-hdt"><span class="sc-area">' + esc(ar.n) + '</span><p class="pl-h">' + esc(c.title) + '</p></div></div>' +
         '<p class="sc-meta">' + esc(scMd(c.starts) + ' ~ ' + scMd(c.ends)) + (c.season ? ' · ' + esc(c.season) : '') + '</p>' +
         (c.memo ? '<div class="sc-memo">' + esc(c.memo) + '</div>' : '') +
         '<p class="sc-mine">' + (mineK ? '신청한 반 · ' + esc(mineK.label + ' ' + scWhen(mineK)) : '아직 신청하지 않았어요') + '</p>';
@@ -5947,10 +5998,36 @@ function nfFilesHtml(key){
   var fs = (STATE.noticeFiles || {})[key] || [];
   if (!fs.length) return '';
   var dl = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>';
+  setTimeout(nfLoadImgs, 0);
   return '<div class="nfiles">' + fs.map(function(f){
+    if (nfIsImg(f.name)) return '<div class="nfimg" data-nfimg="' + (+f.id) + '"><img alt="' + esc(f.name || '첨부 그림') + '"' +
+      (NF_IMG[f.id] ? ' src="' + NF_IMG[f.id] + '"' : '') + '><span class="ld"' + (NF_IMG[f.id] ? ' style="display:none"' : '') + '>그림을 불러오는 중…</span></div>';
     return '<div class="nfile"><span class="nm">' + esc(f.name || '첨부 파일') + '</span><span class="sz">' + rvSize(f.size) + '</span>' +
       '<button type="button" class="nf-dl" id="nfDl' + (+f.id) + '" onclick="nfDownload(' + (+f.id) + ')">' + dl + '내려받기</button></div>';
-  }).join('') + '<div class="nf-warn" id="nfWarn" style="display:none"></div>' + rvIosGuide() + '</div>';
+  }).join('') + (fs.some(function(f){ return !nfIsImg(f.name); }) ? '<div class="nf-warn" id="nfWarn" style="display:none"></div>' + rvIosGuide() : '') + '</div>';
+}
+/* 그림 첨부는 내려받기 없이 공지 카드 안에 그림으로 (2026-12-20 원장님 "표지 사진이 보이게" · "내려받기 불필요") */
+var NF_IMG = {}, NF_IMG_BUSY = {};
+function nfIsImg(n){ return /\.(webp|jpe?g|png|gif)$/i.test(String(n || '')); }
+function nfLoadImgs(){
+  document.querySelectorAll('[data-nfimg]').forEach(function(el){
+    var id = +el.getAttribute('data-nfimg'), img = el.querySelector('img'), ld = el.querySelector('.ld');
+    if (NF_IMG[id]){ if (!img.src) img.src = NF_IMG[id]; if (ld) ld.style.display = 'none'; return; }
+    if (NF_IMG_BUSY[id]) return; NF_IMG_BUSY[id] = 1;
+    rvRpc('notice_file_url', { file: id }).then(function(r){
+      if (!r || !r.ok) throw new Error('x');
+      return fetch(QQ_REST.replace('/rest/v1', '') + '/storage/v1/object/authenticated/' + r.bucket + '/' + r.path.split('/').map(encodeURIComponent).join('/'), {
+        headers: { 'apikey': QQ_KEY, 'Authorization': 'Bearer ' + QQ_KEY }
+      }).then(function(res){ if (!res.ok) throw new Error('x'); return res.blob(); });
+    }).then(function(b){
+      NF_IMG[id] = URL.createObjectURL(b);
+      document.querySelectorAll('[data-nfimg="' + id + '"]').forEach(function(e){
+        e.querySelector('img').src = NF_IMG[id]; var l = e.querySelector('.ld'); if (l) l.style.display = 'none';
+      });
+    }).catch(function(){
+      document.querySelectorAll('[data-nfimg="' + id + '"] .ld').forEach(function(l){ l.textContent = '그림을 불러오지 못했어요. 화면을 새로 열어 주세요.'; });
+    }).then(function(){ NF_IMG_BUSY[id] = 0; });
+  });
 }
 function nfDownload(id){
   var btn = $('nfDl' + id), label = btn ? btn.innerHTML : '';

@@ -43,9 +43,11 @@ function course8(mine){ return { id: 8, season:'2027 겨울', title:'고전시�
     await pg.goto(base + '/s.html?key=tok-park'); await pg.waitForTimeout(1500);
     const card = await pg.evaluate(() => [...document.querySelectorAll('#hubView .card')].map(c => c.innerText).filter(t => /특강 신청/.test(t))[0] || '');
     ok(/특강 신청/.test(card) && /선착순/.test(card), '허브에 [특강 신청] 카드: ' + card.replace(/\n/g, ' '));
-    await pg.evaluate(() => openSc()); await pg.waitForTimeout(400);
+    await pg.evaluate(() => [...document.querySelectorAll('#hubView .card')].find(c => /특강 신청/.test(c.innerText)).click()); await pg.waitForTimeout(400);
+    ok(await pg.$eval('#scView', e => e.style.display === 'block') && /메뉴/.test(await pg.innerText('#scBackBtn')), '메인 카드를 누르면 특강 신청 화면');
     const body = await pg.innerText('#scBody');
     ok(/수경쌤입니다/.test(body), '안내 글이 맨 위에');
+    ok(await pg.$$eval('#scBody .sc-ico', e => e.map(x => x.className + '|' + x.title).join()) === 'sc-ico gr|문법,sc-ico li|문학', '특강 영역 아이콘: 문법·문학');
     ok(/A반 · 수 2:00~4:00/.test(body) && /마감/.test(body), 'A반 정원 참 = 마감');
     ok(await pg.$eval('#scView [data-sc="21"]', b => b.disabled), '마감 반은 못 누름');
     ok(/남은 자리 9/.test(body), 'B반 남은 자리 9');
@@ -58,6 +60,16 @@ function course8(mine){ return { id: 8, season:'2027 겨울', title:'고전시�
     ok(await pg.$eval('#scView [data-sc="31"]', b => !b.disabled), '수 12:00 고전 A반은 열림');
     await pg.click('#scView [data-scx="7"]'); await pg.waitForTimeout(400);
     ok(picks[1] && picks[1].class_id === '' , '신청 취소 = class_id 빈 값');
+    // ①-2 알려드립니다에는 특강 신청 줄을 두지 않는다 (2026-12-19 원장님 — 메인 카드에서만)
+    await pg.evaluate(() => scBack()); await pg.waitForTimeout(200);
+    ok(await pg.$eval('#hubView', e => getComputedStyle(e).display !== 'none'), '돌아가면 메인 메뉴');
+    // 내 수업 정보에 신청한 특강 (2026-12-19)
+    await pg.evaluate(() => { const c = STATE.sc.find(x => x.id === 7); c.mine = 22; renderHub(); }); await pg.waitForTimeout(200);
+    const inf = await pg.innerText('#infoCard');
+    ok(/신청한 특강/.test(inf) && /B반/.test(inf) && /목/.test(inf), '내 수업 정보에 신청한 특강: ' + inf.replace(/\n/g, ' ').slice(-120));
+    if (SHOT) await pg.screenshot({ path: SHOT + '/sc-info.png', fullPage: true });
+    await pg.evaluate(() => openNotices()); await pg.waitForTimeout(300);
+    ok(!(await pg.$('#noticeList .sc-nline')) && !/방학 특강 신청/.test(await pg.innerText('#noticeList')), '알려드립니다에 특강 신청 줄 없음');
     await ctx.close();
   }
   // ② 외부 공개 신청
