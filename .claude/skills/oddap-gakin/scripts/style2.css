@@ -1,0 +1,8 @@
+.side{grid-template-columns:1.25fr 1.25fr .8fr}
+.side:has(.sd.p) {}
+.sd .pk{margin:2px 0;line-height:1.5}.sd .pk b{display:inline;font-size:10.3px;margin:0 3px 0 0}.sd .pk i{display:block;font-style:normal;color:#9a4a5a;font-size:9.6px}
+.sd .nt{margin:2px 0;line-height:1.5}.sd .nt b{display:inline;font-size:10.3px;margin:0 3px 0 0}
+td.o{color:#3E6B57}
+.lowb{display:grid;grid-template-columns:120px 1fr;gap:10px;border:1.6px solid #E5A9B3;background:#FBEDEA;border-radius:12px;padding:9px 12px;margin:4px 0 2px}
+.lowb .lv{text-align:center;border-right:1px dashed #E5A9B3}.lowb .lv span{display:block;font-size:10px;color:#7E2B3D}.lowb .lv b{font-family:"Do Hyeon";font-weight:400;font-size:34px;color:#B0525D;line-height:1.1}.lowb .lv small{display:block;font-size:9.5px;color:#7E2B3D}
+.lowb .lt{font-size:10.3px;line-height:1.6;color:#5a2b35}.lowb .lt>b{display:block;font-size:11.5px;color:#7E2B3D}.lowb .ln{margin-top:3px;color:#3e4a45}

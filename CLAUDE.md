@@ -1540,3 +1540,6 @@ clasp update-deployment -d "설명" <DEPLOYMENT_ID>   # 기존 배포 새 버전
 ## H WORK 과제 댓글 학생 사진 — 124 (2026-12-20 원장님 "과제댓글에서 학생은 이렇게 사진을 첨부할 수 없나요?" → "네")
 - `hwork_photo_put` = 100 본문 + q '0'(과제 댓글)은 서술형 확인 없이 5장까지. **2026-12-20 실제 적용.** 100 을 다시 돌리면 124 도. 화면은 H WORK CLAUDE.md 같은 날 절.
 - `tools/hwork_qa_draft.py photos`는 q '0' 사진을 뺀다(채점 대상 아님).
+
+## 오답 각인 RE:PORT — 스킬 oddap-gakin (2026-12-23 원장님 "오답 각인 리포트 제작 스킬로 저장")
+- 고3 주간지 H WORK 제출로 학생별 리포트(첫 장 학습 분석 + 다시 읽기·OX·리테스트 40분 × 3세트 + 정답) PDF를 만드는 절차·스크립트는 `.claude/skills/oddap-gakin/`(SKILL.md·scripts·bank_spec.md). 지문 은행(다시 읽기 발췌·OX)은 학원 자료라 저장소에 두지 않고 Drive 「클로슈」 폴더 `오답각인_지문은행_고3_1호.zip`에 둔다. 결과 PDF는 Drive 「2027오답각인(고3)」 폴더. 원장님 결정(대상 8개 이상 제출, OX는 지문을 보며, 수행률 낮은 학생은 첫 장에 수행률·같은 양, 주말반은 금요일에 다시)은 SKILL.md에.
