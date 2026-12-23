@@ -9827,7 +9827,10 @@ var CR_NS_DIMS = ['수행 평가'], CR_NS_LV = ['부족', '진행 중', '잘함'
 var CR_WK_TASK = '주간지 제출', CR_WK_DIM = '주간지 검사', CR_WK_LV = ['노력 필요', '잘함', '매우 잘함'], CR_WK_FROM = '2026-12-23';
 function crWkOn(){ return !!(CR && CR.c && CR.ymd >= (window.__crWkFrom || CR_WK_FROM) && /^고[123]$/.test(classGradeOf(CR.c))); }   // __crWkFrom = 검사용
 function crIsWk(it){ return / \(주간지 검사\)$/.test(String(it)); }
-function crDims(t){ return t === CR_WK_TASK ? [CR_WK_DIM] : CR.nsHw ? CR_NS_DIMS : CR_HW_DIMS; }
+/* 고1~고3 수업(주간지 검사 기간)은 과제마다 학습량·채점·학습 분석·오답 분석을 매기지 않는다 — [미제출]과 H WORK 제출 표시만
+ * (2026-12-23 원장님 "각 항목에 학습량, 채점, 오답분석등의 검사는 불필요. 제출과 h work 연동 검사 내역만"). 과제 검사 % = (주간지 점수 + 낸 과제 수) ÷ (2 + 과제 수). */
+function crSimple(){ return crWkOn(); }
+function crDims(t){ return t === CR_WK_TASK ? [CR_WK_DIM] : crSimple() ? [] : CR.nsHw ? CR_NS_DIMS : CR_HW_DIMS; }
 function crIsPerf(it){ return / \(수행 평가\)$/.test(String(it)); }
 function crLvLabels(it){ return crIsWk(it) ? CR_WK_LV : crIsPerf(it) ? CR_NS_LV : CR_HW_LV; }
 function crLvCls(it, k){ return crIsWk(it) ? 'p' + [0, 2, 3][k] : (crIsPerf(it) ? 'p' : 'l') + k; }   // 수행 평가 4단계는 p0~p3 색
@@ -10063,7 +10066,7 @@ function crSaveCarried(){
  * '완료' 표시·'완료 a / n'·다 한 과제 숨기기만 이 기준이고, 과제 검사 %·별 +1 은 그대로 만점(매우 잘함) 기준. */
 var CR_PERF_DONE = 2;
 function crTaskFull(h, t){
-  return !!h && !crTaskMissed(h, t) && crDims(t).every(function(d){ var k = t + ' (' + d + ')'; return crHwSc(h.scores, k) >= (d === '수행 평가' ? CR_PERF_DONE : hwItemMax(k)); });
+  return !!h && !crTaskMissed(h, t) && crDims(t).length > 0 && crDims(t).every(function(d){ var k = t + ' (' + d + ')'; return crHwSc(h.scores, k) >= (d === '수행 평가' ? CR_PERF_DONE : hwItemMax(k)); });
 }
 /* 수업 기록 창에서 숨기는 과제(2026-11-18 원장님 "다 한 과제는 숨기기, 완료한 과제 보기 누르면 확인") — 다 한 과제 중
  * 이 창에서 선생님이 아직 손대지 않은 것. 지금 막 별을 채운 과제는 바로 사라지지 않게 남긴다(crCarryTouch 가 false 로 표시). */
@@ -10237,7 +10240,7 @@ function crSfPending(x){
   src.tasks.forEach(function(t){
     var f = crSfOf(x, t); if (!f || !f.sub) return;
     if (h && crTaskMissed(h, t)) return;
-    var rated = crDims(t).some(function(d){ var k = t + ' (' + d + ')'; return crIsLv(k) ? Object.prototype.hasOwnProperty.call(sc, k) && sc[k] !== '' && sc[k] != null : +sc[k] > 0; });
+    var rated = !crDims(t).length || crDims(t).some(function(d){ var k = t + ' (' + d + ')'; return crIsLv(k) ? Object.prototype.hasOwnProperty.call(sc, k) && sc[k] !== '' && sc[k] != null : +sc[k] > 0; });
     if (!rated) n++;
   });
   return n;
@@ -10415,9 +10418,10 @@ function crSetMissed(h, tasks, list){
   h.missing = tasks.length > 0 && h.miss.length === tasks.length;
 }
 function crHwTouched(h){ return !!h && (h.missing || (h.miss || []).length > 0 || Object.keys(h.scores).some(function(k){ return +h.scores[k] > 0 || crIsLv(k); }) || !!String(h.plan || '').trim() || !!String(h.priv || '').trim() || !!String(h.pub || '').trim()); }
-function crHwPct(h, its){
-  if (!h || h.missing || !its || !its.length) return 0;
-  var sum = 0, full = 0; its.forEach(function(it){ sum += crHwSc(h.scores, it); full += hwItemMax(it); });
+function crHwPct(h, its, tasks){
+  if (!h || h.missing) return 0;
+  var sum = 0, full = 0; (its || []).forEach(function(it){ sum += crHwSc(h.scores, it); full += hwItemMax(it); });
+  (tasks || []).forEach(function(t){ if (t === CR_WK_TASK || crDims(t).length) return; full += 1; if ((h.miss || []).indexOf(t) < 0) sum += 1; });   // 검사 항목 없는 과제 = 내면 1점
   return full ? Math.round(sum / full * 100) : 0;
 }
 function crXOfCode(code){ return CR.names.filter(function(x){ return x.stu && x.stu.code === code; })[0]; }
@@ -10425,7 +10429,7 @@ function crHwLabel(code){
   var h = code ? CR.hw[code] : null;
   if (h && h.missing) return '<span class="cr-pct miss">미제출</span>';
   if (!crHwTouched(h)) return '<span class="cr-pct">미검사</span>';
-  var x = crXOfCode(code), src = x ? crSrcOf(x) : null, p = crHwPct(h, x ? crItemsOf(x) : []);
+  var x = crXOfCode(code), src = x ? crSrcOf(x) : null, p = crHwPct(h, x ? crItemsOf(x) : [], src ? src.tasks : null);
   var nm = src ? crMissedOf(h, src.tasks).length : 0;
   var cum = src && src.cum ? ' <span class="cr-pct cum" title="내신 기간에 받은 과제 중 끝낸 과제">완료 ' + src.tasks.filter(function(t){ return crTaskFull(h, t); }).length + ' / ' + src.tasks.length + '</span>' : '';
   return '<span class="cr-pct' + (p >= 100 ? ' full' : '') + '">' + p + '%' + (p >= 100 ? ' 🏆' : '') + '</span>' + cum +
@@ -10459,8 +10463,8 @@ function crStarsHtml(i, code){
       }
       for (var k = 1; k <= CR_HW_MAX; k++) b += '<button type="button" class="' + (k <= sc ? 'on' : '') + '" data-star="' + i + '|' + idx + '|' + k + '" aria-label="' + esc(t) + ' ' + d + ' ' + k + '점">★</button>';
       return '<div class="cr-item"><span>' + d + '</span><span class="cr-stars">' + b + '</span></div>';
-    }).join('') + (function(){ var cp = crCopyOf(x.p).indexOf(t) >= 0;
-      return '<div class="cr-cp"><button type="button" class="cr-cpb' + (cp ? ' on' : '') + '" data-cp="' + i + '|' + ti + '" aria-pressed="' + cp + '" aria-label="' + esc(t) + ' 베낌 의심">베낌 의심</button><small>비공개 · 학생·리포트에 안 나가요</small></div>'; })() + '</div>';
+    }).join('') + (crSimple() ? '' : (function(){ var cp = crCopyOf(x.p).indexOf(t) >= 0;
+      return '<div class="cr-cp"><button type="button" class="cr-cpb' + (cp ? ' on' : '') + '" data-cp="' + i + '|' + ti + '" aria-pressed="' + cp + '" aria-label="' + esc(t) + ' 베낌 의심">베낌 의심</button><small>비공개 · 학생·리포트에 안 나가요</small></div>'; })()) + '</div>';
   }).join('') + hidBtn;
 }
 /* 학생마다 기록이 다 됐는지 — 출석·수업 태도·과제 검사(2026-10-02 원장님 "완료된 친구와 아직 기록이 부족한 친구가 구분되도록").
@@ -10928,7 +10932,7 @@ function crKeepInputs(){
   cm[CR_IH_KEY] = ih;
 }
 /* 과제 검사가 100%에 처음 닿는 순간 — 그 학생 % 자리에서 금색 별이 퍼지고 '★ +1'이 떠오른다 */
-function crPctNow(i){ var x = CR.names[i]; return x && x.stu ? crHwPct(CR.hw[x.stu.code], crItemsOf(x)) : 0; }
+function crPctNow(i){ var x = CR.names[i], src = x && x.stu ? crSrcOf(x) : null; return x && x.stu ? crHwPct(CR.hw[x.stu.code], crItemsOf(x), src ? src.tasks : null) : 0; }
 function crStarUp(i, before){
   if (before >= 100 || crPctNow(i) < 100) return;
   var chip = $('cr-star1-' + i);
@@ -11020,14 +11024,14 @@ function crHwSave(i, wkOnly){   // wkOnly = 손대지 않은 학생의 주간지
   if (!h.saved && !crHwTouched(h) && !wkOnly) return Promise.resolve();
   var its = crItemsOf(x);
   if (wkOnly) its = its.filter(crIsWk);
-  if (!its.length) return Promise.resolve();
+  if (!its.length && !(crSimple() && !wkOnly && crSrcOf(x))) return Promise.resolve();
   its.forEach(function(it){ if (!crIsLv(it) || Object.prototype.hasOwnProperty.call(h.scores, it)) scores[it] = crHwSc(h.scores, it); });   // 3단계는 고른 것만
   var src = crSrcOf(x), missed = src ? crMissedOf(h, src.tasks) : [];
   if (wkOnly){ src = { tasks: [CR_WK_TASK] }; missed = missed.filter(function(t){ return t === CR_WK_TASK; }); }
   missed.forEach(function(t){ if (t !== CR_WK_TASK) crDims(t).forEach(function(d){ scores[t + ' (' + d + ')'] = 0; }); });   // 주간지 미제출은 단계 키 없이 missing_items 로만
   var maxes = {}, full = 0; its.forEach(function(it){ maxes[it] = hwItemMax(it); full += maxes[it]; });
   var allMiss = !!src && !wkOnly && missed.length === src.tasks.length;
-  var pct = allMiss ? 0 : crHwPct({ scores: scores }, its);
+  var pct = allMiss ? 0 : crHwPct({ scores: scores, miss: missed }, its, src ? src.tasks : null);
   var row = { week: week, token: s.code, name: s.name, school: s.school, grade: s.grade, scores: scores,
               max: full, pct: pct, pub: h.pub || '', priv: h.priv || '',
               missing: allMiss, plan: h.plan || '', at: new Date().toISOString(),
@@ -11211,7 +11215,7 @@ function crPvItem(i){
     missed.forEach(function(t){ if (t !== CR_WK_TASK) crDims(t).forEach(function(d){ sc[t + ' (' + d + ')'] = 0; }); });
     var all = missed.length === src.tasks.length;
     hw = { items: its.filter(function(it){ return sc.hasOwnProperty(it); }).map(function(it){ return { name: it, score: sc[it], max: hwItemMax(it) }; }), missing: all, miss: missed,
-           pct: all ? 0 : crHwPct({ scores: sc }, its), text: h.pub || '' };
+           pct: all ? 0 : crHwPct({ scores: sc, miss: missed }, its, src.tasks), text: h.pub || '' };
   }
   if (CR.part === '진도' && (!hw || rcNsNone({ part: '진도' }, hw))) hw = { none: true };   // 내신 진도 수업은 과제 검사를 하지 않는다 — 기록이 없거나 미제출·0점이면 리포트의 안내(RC_NS_HW_NOTE)를 미리보기에도(정해 둔 미제출 코멘트도 안 붙음)
   return { nm: x.p, stu: x.stu, part: CR.part, cls: CR.c.cls, teacher: CR.c.teacher, ymd: CR.ymd,
