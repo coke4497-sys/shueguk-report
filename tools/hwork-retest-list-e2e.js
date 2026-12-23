@@ -116,6 +116,20 @@ const RT = [{ id: 5, teacher: '이현지', code: '[테스트] 문장 1회', n: 2
   const wk = await pg.evaluate(() => [...document.querySelectorAll('#homeworkList > .notice-item')].map(e => { const w = e.querySelector('.hwwk'); return w ? w.textContent : ''; }));
   ok('주차 표시 — 11/10·11/20·11/25 (11/1은 1주차 전이라 없음)', JSON.stringify(wk) === JSON.stringify(['2주차', '3주차', '3주차', '4주차', '', '2주차']), JSON.stringify(wk));
   ok('안 낸 과제는 오래된 배정부터 · 같은 날은 먼저 배정한 것 · 낸 과제도 아래에 오래된 배정부터', JSON.stringify(ord) === JSON.stringify(['오래된 과제 A', '같은 날 과제 B1', '같은 날 과제 B2', '새 과제 C', '낸 과제 Z', '낸 과제 Y']), JSON.stringify(ord));
+  // 정규 짝수 주차는 연보라 톤 (2026-12-23 원장님 "2주차 과제는 1주차 리스트와 컬러가 구분되도록 연보라 톤")
+  const tone = await pg.evaluate(() => { STATE.homework = [
+      { teacher: '이수경', code: 'wkly shueguk 고1 1호 · DAY01 · 01 문학 복습 빈칸 채우기', date: '2026-12-10', done: false },
+      { teacher: '이수경', code: 'wkly shueguk 고1 1호 · DAY01 · 02 백지 테스트', date: '2026-12-10', done: false },
+      { teacher: '이수경', code: 'wkly shueguk 고1 2호 · DAY01 · 01 문학 복습 빈칸 채우기', date: '2026-12-23', done: false },
+      { teacher: '이수경', code: 'wkly shueguk 고1 2호 · DAY01 · 02 백지 테스트', date: '2026-12-23', done: false },
+      { teacher: '이수경', code: 'wkly shueguk 고1 2호 · DAY03 · 01 향수', date: '2026-12-23', done: false },
+      { teacher: '이수경', code: 'wkly shueguk 고1 3호 · DAY03 · 01 시', date: '2026-12-30', done: false },
+      { teacher: '이수경', code: 'wkly shueguk 고1 2호 · DAY04 · 01 해', date: '2026-12-23', done: true }]; renderHomework();
+    return [...document.querySelectorAll('#homeworkList > .notice-item')].map(e => [e.querySelector('.hwwk').textContent, e.classList.contains('wk2'), getComputedStyle(e).backgroundColor]); });
+  ok('2주차 카드·단원 카드만 연보라(wk2), 1·3주차는 그대로', tone.filter(t => t[1]).every(t => t[0] === '정규 2주차') && tone.filter(t => t[0] === '정규 2주차').every(t => t[1]) && tone.some(t => t[0] === '정규 1주차' && !t[1]) && tone.some(t => t[0] === '정규 3주차' && !t[1]), JSON.stringify(tone));
+  ok('안 낸 2주차 카드 바탕 연보라 #F6F1FA', tone.some(t => t[0] === '정규 2주차' && t[2] === 'rgb(246, 241, 250)'), JSON.stringify(tone));
+  ok('낸 2주차 카드는 제출 완료 초록 그대로', tone.some(t => t[0] === '정규 2주차' && t[2] === 'rgb(220, 239, 227)'), JSON.stringify(tone));
+  if (process.env.SHOT) await pg.locator('#homeworkList').screenshot({ path: process.env.SHOT + '/hw-week-tone.png' });
   if (process.env.SHOT) {   // 날짜 연보라 알약 보기 (2026-12-09)
     await pg.evaluate(() => { STATE.homework = [{ teacher: '이수경', code: 'wkly shueguk 고1 1호 · DAY01 · 01 문학 복습 빈칸 채우기', date: '2026-12-10', due: '2026-12-16', done: false },
       { teacher: '이수경', code: 'wkly shueguk 고1 1호 · DAY01 · 02 백지 테스트 · 화자의 세 모습', date: '2026-12-10', due: '2026-12-16', done: false },

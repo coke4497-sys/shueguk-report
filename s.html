@@ -180,6 +180,11 @@
   .notice-item{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);padding:16px 18px;margin-bottom:12px;}
   .notice-item .ntag{display:inline-block;font-size:.7rem;color:var(--accent);background:#DCE6E0;border-radius:20px;padding:2px 11px;margin-bottom:9px;}
   /* 제출 완료 카드는 옅은 세이지 바탕 + 초록 꼬리표로 남은 과제와 구분 (2026-12-19 원장님 "제출완료된 과제 컬러 구분") */
+  .notice-item.hw-grp.wk2,a.notice-item.hw-card.wk2{background:#F6F1FA;border-color:#DCCFEA;}
+  .notice-item.hw-grp.wk2 .ntag,a.notice-item.hw-card.wk2 .ntag{background:#EDE4F4;color:#5A4A6A;}
+  .notice-item.hw-grp.wk2 .hw-parts{border-top-color:#E6DCF0;}
+  .notice-item.wk2 .hwd.hwday{background:#E2D5EE;}
+  .hwwk.wk2{background:#E2D5EE;color:#5A4A6A;}
   .notice-item.hw-grp.done,a.notice-item.hw-card.done{background:#DCEFE3;border-color:#B5D6C1;}
   .notice-item.hw-grp.done .ntag,a.notice-item.hw-card.done .ntag{background:#4F7A66;color:#fff;}
   .notice-item.hw-grp.done .ntag::before,a.notice-item.hw-card.done .ntag::before{content:'✓ ';}
@@ -3872,7 +3877,9 @@ function hwDayOf(code){ var m = String(code||'').match(/^wkly shueguk .*? · (DA
 /* 단원 = 과제 이름의 마지막 ' · ' 앞 — 주간 과제는 'DAYnn' 까지(뒤 단원 이름에 ' · '가 또 있어도 한 DAY 로) */
 function hwUnitSplit(code){ var c = String(code||''), m = c.match(/^(wkly shueguk .*? · DAY\s*\d+) · (.+)$/i);
   if(m) return [m[1], m[2]]; var i = c.lastIndexOf(' · '); return i > 0 ? [c.slice(0, i), c.slice(i + 3)] : ['', c]; }
-function hwWeekPill(n){ return n ? '<span class="hwwk">'+hwWeekName(n)+'</span>' : ''; }
+/* 정규 짝수 주차(2·4·6…)는 연보라 톤 — 바로 앞 주차 목록과 색으로 구분 (2026-12-23 원장님 "2주차 과제는 1주차 리스트와 컬러가 구분되도록 연보라 톤") */
+function hwWeekTone(n){ return (n >= HW_REG_FROM && (n - HW_REG_FROM) % 2 === 1) ? ' wk2' : ''; }
+function hwWeekPill(n){ return n ? '<span class="hwwk'+hwWeekTone(n)+'">'+hwWeekName(n)+'</span>' : ''; }
 function hwDateNum(s){
   var m = String(s||'').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})(?:\D+(\d{1,2}):(\d{2}))?/);
   return m ? ((+m[1])*1e8 + (+m[2])*1e6 + (+m[3])*1e4 + (+(m[4]||0))*100 + (+(m[5]||0))) : Infinity;
@@ -3935,7 +3942,7 @@ function renderHomework(keepScroll){
       var gday = hwDayOf(unit + ' · '), gname = gday ? unit.replace(/ · DAY\s*\d+$/i, '') : unit;
       var gw = 0; hs2.forEach(function(h){ var n = hwWeekOf(h.date, h.code); if(n && (!gw || n < gw)) gw = n; });
       var open = HW_GOPEN[k] ? ' open' : '';
-      return '<div class="notice-item hw-grp'+open+(left?'':' done')+'" data-hwg="'+esc(k)+'">' +
+      return '<div class="notice-item hw-grp'+open+(left?'':' done')+hwWeekTone(gw)+'" data-hwg="'+esc(k)+'">' +
         '<span class="ntag">'+(left?'배정 과제 · 단원':'제출 완료 · 단원')+'</span>' +
         '<button type="button" class="hw-gh" onclick="hwGroupToggle(this)"><span class="ntitle">'+hwWeekPill(gw)+(gday ? '<span class="hwd hwday">'+esc(gday)+'</span> ' : '')+hwKwTitle(gname, unit)+'</span>' +
         '<span class="hw-gcnt">문제지 '+hs2.length+'개 · '+(left?'<b>남은 '+left+'개</b>':'모두 제출')+'</span>' +
@@ -3955,7 +3962,7 @@ function renderHomework(keepScroll){
           hwRedoHtml(hwDoneHref(href)) +
           '<span class="hw-go hw-re">오답하기 이어 하기 '+svg(ICON.arrow)+'</span>'
         : '<span class="hw-go">풀러 가기 '+svg(ICON.arrow)+'</span>';
-      return '<a class="notice-item hw-card'+(h.done?' done':'')+'" href="'+esc(h.done ? hwDoneHref(href) : href)+'" target="_blank" rel="noopener">' +
+      return '<a class="notice-item hw-card'+(h.done?' done':'')+hwWeekTone(hwWeekOf(h.date, h.code))+'" href="'+esc(h.done ? hwDoneHref(href) : href)+'" target="_blank" rel="noopener">' +
         '<span class="ntag">'+(h.done?'제출 완료':'배정 과제')+'</span>' +
         '<div class="nh"><span class="ntitle">'+hwWeekPill(hwWeekOf(h.date, h.code))+hwKwTitle(title, h.code)+'</span>' +
         (hwDayOf(h.code) ? '<span class="ndate hwd hwday">'+esc(hwDayOf(h.code))+'</span>' : h.date ? '<span class="ndate hwd">'+esc(h.date)+'</span>' : '') + '</div>' +
