@@ -1962,6 +1962,10 @@
                    students: String(r.roster || '').trim().split(/\s+/).filter(String) };
         });
       })
+      .then(function(rows){   // 특강 반 ID 기억 — 시트 사본 백엔드가 학생정보 정규가/나에 넣지 않게 함께 보낸다(legacyBg spIds)
+        rows.forEach(function(r){ if (r.kind === '특강') SP_IDS[r.id] = true; else delete SP_IDS[r.id]; });
+        return rows;
+      })
       .then(function(rows){   // 정원(099, 2026-12-04 원장님 "실제 시간표에 정원칸 도입") — 열이 없는 DB면 정원 없이
         if (!capCol) return rows;
         return sbGet('/tt_classes?book=eq.' + q(book) + '&select=class_id,cap').then(function(cs){
@@ -2329,7 +2333,11 @@
   };
 
   /* ── 쓰기 보조 ── */
+  var SP_IDS = {};   // 반 종류가 '특강'인 반ID (fetchClasses 가 채움)
+  function spIdList(){ return Object.keys(SP_IDS); }
   function legacyBg(body){
+    // 특강 반(kind 특강)은 이름에 '특강'이 없어도 시트 학생정보 정규가/나에 넣지 않게 — 백엔드 ttKind_(cls, id)
+    if (body && /^timetable/.test(String(body.action || '')) && !body.spIds) body.spIds = spIdList();
     // 시트 이중 기록 (백그라운드, 1회 재시도) — 숙제 검사 배지·시트 열람용
     function go(){
       return rawFetch(ENDPOINT, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(body) });

@@ -1974,7 +1974,7 @@
   var TTC = null;
   function ttLoadClasses(){
     if (TTC) return Promise.resolve(TTC);
-    return sbx('GET','/tt_classes?class_id=not.like.w*&select=book,class_id,name,day,start_time,teacher,location')
+    return sbx('GET','/tt_classes?class_id=not.like.w*&select=book,class_id,name,day,start_time,teacher,location,kind')
       .then(function(rows){
         TTC = (rows||[]).sort(function(a,b){
           return String(a.name).localeCompare(String(b.name),'ko') || String(a.start_time).localeCompare(String(b.start_time));
@@ -2189,7 +2189,7 @@
           ttLogPost({ kind:'추가', student:nm, book:c.book, to_class_id:c.class_id, to_class:c.name,
               reason:reason }, { 'Prefer':'return=minimal' }).catch(function(){});
           fetch(ENDPOINT, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
-            body: JSON.stringify({ action:'timetableAdd', pw:SERVER_PW, book:c.book, student:tok, toId:c.class_id, reason:reason }) })
+            body: JSON.stringify({ action:'timetableAdd', pw:SERVER_PW, book:c.book, student:tok, toId:c.class_id, reason:reason, spIds:(c.kind === '특강' ? [c.class_id] : []) }) })
             .catch(function(){});
           var tw = ttTwinCls(c);
           return tw ? ttAppend(nm, tw, tok).then(function(){}, function(){}) : null;
