@@ -555,7 +555,9 @@
   .cr-done{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:.7rem;}
   .cr-dtag{padding:1px 8px;border-radius:6px;background:#F7EED9;color:#7A6230;}
   .cr-dtag.ok{background:#DCE8E5;color:#3F6159;} .cr-dtag.na{background:#EEF1EF;color:#65726B;}
-  .cr-dtag.wk{background:#EDE4F4;color:#5A4A6A;} .cr-dtag.wk.ok{background:#DCE8E5;color:#3F6159;} .cr-dtag.wk.miss{background:#F7E2DE;color:#9A5A52;}
+  .cr-rwk{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 5px;margin:6px 0 2px;}
+  .cr-rwkl{font-size:.72rem;color:#5A4A6A;margin-right:2px;}
+  .cr-rwk .cr-lvp{padding:4px 10px;}
   .cr-dtag.hwr{background:#F2EEF7;color:#5A4A6A;} .cr-dtag.hwr.ok{background:#DCE8E5;color:#3F6159;}
   .cr-nb{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;box-sizing:border-box;border-radius:999px;background:#D9485F;color:#fff;font-size:.72rem;font-weight:700;line-height:1;margin-left:-2px;}
   .cr-dall{margin-left:auto;padding:1px 9px;border-radius:999px;background:#3F6159;color:#fff;}
@@ -10523,7 +10525,7 @@ function crRowHtml(i, x, a, ch, off, dn, code){
     '<span class="cr-rmain"><b title="' + esc(x.nm) + '">' + esc(x.p) + '</b>' + crSfDot(x) +
       '<span class="cr-chip ' + ch + '">' + (a ? esc(a.status) : '출석 미체크') + '</span>' +
       (off ? '<span class="cr-offtag">' + esc(off) + '</span>' : '') +
-      (code && CR.hwOk ? crHwLabel(code) : '') + '</span>' +
+      (code && CR.hwOk ? crHwLabel(code) : '') + '</span>' + crWkRowBtns(i, x, code) +
     '<span class="cr-rtags">' + tags + crWkRowTags(x, code) + (dn.done ? '<span class="cr-dall">기록 완료</span>' : '') + '</span>' +
     crSpgLink(code) + '<em class="cr-rgo" aria-hidden="true">›</em></div>';
 }
@@ -10537,20 +10539,23 @@ function crWkDone(sub){
 }
 function crWkRowTags(x, code){
   if (!crWkOn() || !x || !x.stu) return '';
-  var out = '', src = crSrcOf(x);
-  if (src && src.tasks.indexOf(CR_WK_TASK) >= 0){
-    var h = code && CR.hw ? CR.hw[code] : null, k = CR_WK_TASK + ' (' + CR_WK_DIM + ')';
-    var has = !!h && Object.prototype.hasOwnProperty.call(h.scores || {}, k), v = has ? parseInt(h.scores[k], 10) || 0 : -1;
-    var miss = !has && !!h && (h.miss || []).indexOf(CR_WK_TASK) >= 0;
-    out += has ? '<span class="cr-dtag wk' + (v >= 1 ? ' ok' : '') + '">주간지 ' + CR_WK_LV[v] + '</span>'
-      : '<span class="cr-dtag wk' + (miss ? ' miss' : '') + '">' + (miss ? '주간지 미제출' : '주간지 미체크') + '</span>';
-  }
+  var out = '';
   var l = (CR.sf && CR.sf[x.stu.code]) || [];
   if (l.length){
     var dn = l.filter(function(o){ return crWkDone(o.sub); }).length, sb = l.filter(function(o){ return o.sub; }).length, pct = Math.round(dn * 100 / l.length);
     out += '<span class="cr-dtag hwr' + (pct >= 91 ? ' ok' : '') + '" title="주간지 H WORK ' + l.length + '개 중 제출 ' + sb + '개 · 오답하기까지 끝낸 과제 ' + dn + '개">H WORK 수행 ' + dn + '/' + l.length + ' (' + pct + '%)</span>';
   }
   return out;
+}
+/* 학생 목록 줄 이름 아래 — 주간지 현장 검사 버튼(2026-12-23 원장님 "학생 이름 아래에 주간지 현장 검사 매우잘함 등을 선택할 수 있게").
+ * 세부 화면의 주간지 칸과 같은 저장(crLv) — 누르면 바로 저장, 같은 버튼을 다시 누르면 지움(안 누르면 미제출). */
+function crWkRowBtns(i, x, code){
+  if (!crWkOn() || !x || !x.stu || !code || !CR.hwOk) return '';
+  var its = crItemsOf(x), k = CR_WK_TASK + ' (' + CR_WK_DIM + ')', idx = its.indexOf(k); if (idx < 0) return '';
+  var h = CR.hw[code], has = !!h && Object.prototype.hasOwnProperty.call(h.scores || {}, k), v = has ? parseInt(h.scores[k], 10) || 0 : -1;
+  return '<span class="cr-rwk"><span class="cr-rwkl">주간지 현장 검사</span>' + CR_WK_LV.map(function(lv, n){ var on = v === n;
+    return '<button type="button" class="cr-lvp ' + crLvCls(k, n) + (on ? ' on' : '') + '" data-hlv="' + i + '|' + idx + '|' + n + '" aria-pressed="' + on + '" aria-label="' + esc(x.p) + ' 주간지 ' + lv + '">' + lv + '</button>'; }).join('') +
+    (has ? '' : '<small class="cr-tst wkmiss">안 누르면 미제출</small>') + '</span>';
 }
 /* 학생 페이지 바로 가기 (2026-11-19 원장님 "이 리스트에서 바로 학생페이지로") — 접근코드가 있을 때만 */
 function crSpgLink(code){
@@ -11003,7 +11008,9 @@ function crLv(i, ii, k){
     var src = crSrcOf(x), t = crTaskOfItem(it);
     if (src) crSetMissed(h, src.tasks, crMissedOf(h, src.tasks).filter(function(m){ return m !== t; }));
   }
-  crKeepInputs(); crRender(); crHwQueue(i); crStarUp(i, before);
+  var bd = $('cr-body'), st = bd ? bd.scrollTop : 0;
+  crKeepInputs(); crRender(); if (bd && CR.sel == null) bd.scrollTop = st;   // 학생 목록에서 눌러도 자리 그대로
+  crHwQueue(i); crStarUp(i, before);
 }
 /* 베낌 의심(비공개) — class_notes.comments['__베낌'] = {학생이름: [과제…]}. 수업 태도처럼 0.7초 모아 수업 기록과 함께 저장. */
 var CR_CP_KEY = '__베낌', crCpTimer = null;

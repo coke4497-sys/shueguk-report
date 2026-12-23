@@ -968,9 +968,11 @@ const STUDENTS = [
     ok('잘함 → 주간지 제출 (주간지 검사) = 1 저장, 미제출 아님', w && w.body[0].scores['주간지 제출 (주간지 검사)'] === 1 && !(w.body[0].missing_items || []).includes('주간지 제출') && w.body[0].max === 2 && w.body[0].pct === 67, JSON.stringify(w && w.body[0]));
     r = await page.evaluate(() => { const xs = CR.names, P = xs.find(x => x.p === '박보검'), K = xs.find(x => x.p === '김하늘');
       CR.sf = CR.sf || {}; CR.sf[P.stu.code] = [{ code: 'wkly a', sub: { review_at: '2026-12-20 10:00' } }, { code: 'wkly b', sub: { got: 3, total: 5 } }, { code: 'wkly c', sub: null }];
-      const t = crWkRowTags(P, P.stu.code), k = crWkRowTags(K, K.stu.code), dn = crDoneOf(K, { status: '출석' });
-      delete CR.sf[P.stu.code]; return { t, k, hwOk: dn.hwOk }; });
-    ok('학생 목록 줄 — 주간지 잘함·H WORK 수행 1/3 (33%), 안 누른 학생은 주간지 미체크·과제 검사 미완', /주간지 잘함/.test(r.t) && /H WORK 수행 1\/3 \(33%\)/.test(r.t) && /주간지 미체크/.test(r.k) && !r.hwOk, JSON.stringify(r));
+      const t = crWkRowTags(P, P.stu.code), dn = crDoneOf(K, { status: '출석' });
+      const d = document.createElement('div'); d.innerHTML = crWkRowBtns(xs.indexOf(P), P, P.stu.code) + '|' + crWkRowBtns(xs.indexOf(K), K, K.stu.code);
+      const bp = [...d.querySelectorAll('.cr-rwk')].map(w => [...w.querySelectorAll('.cr-lvp')].map(b => b.textContent + (b.classList.contains('on') ? '*' : '')).join(',') + (w.querySelector('.wkmiss') ? '/미' : ''));
+      delete CR.sf[P.stu.code]; return { t, bp, hwOk: dn.hwOk }; });
+    ok('학생 목록 줄 — 이름 아래 주간지 버튼(박보검 잘함 켜짐, 김하늘 안 누름)·H WORK 수행 1/3 (33%)·안 누르면 과제 검사 미완', /H WORK 수행 1\/3 \(33%\)/.test(r.t) && r.bp[0] === '노력 필요,잘함*,매우 잘함' && r.bp[1] === '노력 필요,잘함,매우 잘함/미' && !r.hwOk, JSON.stringify(r));
     // ⑦-0s 고1~고3 = 과제마다 [미제출]·H WORK 표시만(2026-12-23 원장님 "학습량, 채점, 오답분석등의 검사는 불필요")
     r = await page.evaluate(i => { const t = document.querySelector('.cr-card[data-i="' + i + '"]').querySelectorAll('.cr-task')[1];
       return { name: t.querySelector('.cr-tname').textContent, stars: t.querySelectorAll('[data-star]').length, lv: t.querySelectorAll('.cr-lvp').length, items: t.querySelectorAll('.cr-item').length,
@@ -1499,6 +1501,28 @@ const STUDENTS = [
     await p5.setViewportSize({ width: 390, height: 800 });
     ok('⑦-5 휴대폰에서 목록 가로 넘침 없음', await p5.evaluate(() => { const b = document.getElementById('cr-body'); return b.scrollWidth <= b.clientWidth + 1; }));
     await c5.ctx.close();
+  }
+  // ⑦-6 학생 목록 줄 이름 아래 주간지 현장 검사 버튼(2026-12-23 원장님)
+  {
+    const c6 = await ctxOf({ book: '정규', list: true, rows: [row('r001', '고2 가', '지원', '박보검 김하늘')],
+      att: [{ class_id: 'r001', student: '박보검', status: '출석' }, { class_id: 'r001', student: '김하늘', status: '출석' }],
+      prev: [{ class_id: 'r001', ymd: LASTWK, homework: '관동별곡 학습지' }], hw: [] });
+    const p6 = c6.page;
+    await p6.evaluate(() => { window.__crWkFrom = '2000-01-01'; });
+    await p6.waitForFunction(() => [...document.querySelectorAll('.blk')].some(x => /고2 가/.test(x.textContent) && x.querySelector('.crbtn')), null, { timeout: 15000 });
+    await p6.evaluate(() => [...document.querySelectorAll('.blk')].find(x => /고2 가/.test(x.textContent)).querySelector('.crbtn').click());
+    await p6.waitForSelector('#crpanel:not([hidden]) .cr-row .cr-rwk', { timeout: 8000 });
+    r = await p6.evaluate(() => [...document.querySelectorAll('.cr-row')].map(e => [...e.querySelectorAll('.cr-rwk .cr-lvp')].map(b => b.textContent).join(',')));
+    ok('⑦-6 목록 줄마다 주간지 노력 필요·잘함·매우 잘함', r.length === 2 && r.every(t => t === '노력 필요,잘함,매우 잘함'), JSON.stringify(r));
+    await p6.evaluate(() => { const row = [...document.querySelectorAll('.cr-row')].find(e => e.querySelector('b').textContent === '박보검'); row.querySelectorAll('.cr-rwk .cr-lvp')[2].click(); });
+    await p6.waitForTimeout(1300);
+    const w6 = c6.st.writes.filter(x => /hwcheck_records/.test(x.u) && x.body[0].token === 'k-park').pop();
+    r = await p6.evaluate(() => ({ sel: CR.sel, on: [...document.querySelectorAll('.cr-row')].find(e => e.querySelector('b').textContent === '박보검').querySelector('.cr-rwk .cr-lvp.on').textContent }));
+    ok('⑦-6 목록에서 [매우 잘함] → 저장(2)·목록 그대로·버튼 켜짐', w6 && w6.body[0].scores['주간지 제출 (주간지 검사)'] === 2 && r.sel === null && r.on === '매우 잘함', JSON.stringify([r, w6 && w6.body[0].scores]));
+    await p6.setViewportSize({ width: 390, height: 800 });
+    ok('⑦-6 휴대폰에서 목록 가로 넘침 없음', await p6.evaluate(() => { const b = document.getElementById('cr-body'); return b.scrollWidth <= b.clientWidth + 1; }));
+    if (process.env.SHOT) await p6.screenshot({ path: process.env.SHOT + '/cr-wk-row.png' });
+    await c6.ctx.close();
   }
 
   ok('페이지 오류 없음', perr === 0);
