@@ -555,6 +555,8 @@
   .cr-done{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:.7rem;}
   .cr-dtag{padding:1px 8px;border-radius:6px;background:#F7EED9;color:#7A6230;}
   .cr-dtag.ok{background:#DCE8E5;color:#3F6159;} .cr-dtag.na{background:#EEF1EF;color:#65726B;}
+  .cr-dtag.wk{background:#EDE4F4;color:#5A4A6A;} .cr-dtag.wk.ok{background:#DCE8E5;color:#3F6159;} .cr-dtag.wk.miss{background:#F7E2DE;color:#9A5A52;}
+  .cr-dtag.hwr{background:#F2EEF7;color:#5A4A6A;} .cr-dtag.hwr.ok{background:#DCE8E5;color:#3F6159;}
   .cr-nb{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;box-sizing:border-box;border-radius:999px;background:#D9485F;color:#fff;font-size:.72rem;font-weight:700;line-height:1;margin-left:-2px;}
   .cr-dall{margin-left:auto;padding:1px 9px;border-radius:999px;background:#3F6159;color:#fff;}
   .cr-prog-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.8rem;color:var(--ink-soft);margin:2px 0 6px;}
@@ -624,6 +626,8 @@
   .cr-xt-rm .cr-unit{background:#F0F2F1;color:#65726B;text-decoration:line-through;} .cr-xt-rm .cr-unit button{text-decoration:none;font-size:.72rem;padding:0 6px;color:#5A4A6A;}
   .cr-xrm-me{margin:2px 0 6px;}
   .cr-task.miss .cr-item,.cr-task.miss .cr-cp{opacity:.4;}
+  .cr-task.wk.miss .cr-item{opacity:1;}   /* 주간지 제출은 안 누르면 미제출로 세지만 버튼은 흐리지 않는다(2026-12-23 원장님 "활성화되지 않았어요") */
+  .cr-twk.wkw{background:#EDE4F4;color:#5A4A6A;}
   /* 채점·학습 분석·오답 분석 3단계(2026-10-01) — 연보라 알약, 고른 단계만 채움 */
   .cr-lv{display:flex;gap:4px;flex-wrap:wrap;}
   .cr-lvp{font:inherit;font-size:.72rem;border:0;border-radius:999px;padding:2px 9px;background:#fff;color:#65726B;cursor:pointer;}
@@ -10206,10 +10210,19 @@ function crWeekOf(ymd){
   var n = 4 + Math.floor((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(2026, 10, 24)) / (7 * 864e5));
   return n >= 1 ? n : 0;
 }
+function crWeekName(n){ return n >= 7 ? '정규 ' + (n - 6) + '주차' : n + '주차'; }   // 12/16 주부터 '정규 n주차'(H WORK hw-alim.js weekName 과 같은 규칙)
+function crWkCheckedWed(ymd){   // 이 수업에서 검사하는 주간지 = 수업 주차(수요일 시작, 월·화는 다가오는 수요일 주)의 바로 앞 주
+  var w = crPrevWed(ymd), p = ymd.split('-'), dow = new Date(+p[0], +p[1] - 1, +p[2]).getDay();
+  return (dow === 1 || dow === 2) ? w : crPrevWedShift(w, -7);
+}
 function crTaskWeekHtml(src, t){
+  if (t === CR_WK_TASK && CR.ymd){   // 주간지 제출 — 몇 주차 주간지인지(2026-12-23 원장님 "1주차, 2주차 표시")
+    var ww = crWkCheckedWed(CR.ymd), wn = crWeekOf(ww);
+    return wn ? '<span class="cr-twk wkw" title="' + esc(mdOfYmdStr(ww) + ' 주에 나간 주간지') + '">' + crWeekName(wn) + ' 주간지</span>' : '';
+  }
   var y = src && src.ymds && src.ymds[t]; if (!y) return '';
   var n = crWeekOf(y), md = mdOfYmdStr(y);
-  return '<span class="cr-twk" title="' + esc(md + '에 받은 과제') + '">' + (n ? n + '주차 · ' : '') + esc(md) + ' 부여</span>';
+  return '<span class="cr-twk" title="' + esc(md + '에 받은 과제') + '">' + (n ? crWeekName(n) + ' · ' : '') + esc(md) + ' 부여</span>';
 }
 /* 이번 주에 받은 주간지 H WORK — 다음 수업에서 검사(2026-12-16 원장님 "과제는 다음주에 검사하는 것입니다. 다음주에 해야하는 과제 리스트가 떠야") */
 function crSfNextHtml(){
@@ -10449,7 +10462,7 @@ function crStarsHtml(i, code){
     if (!showHid && crTaskHide(h, t)){ ii += crDims(t).length; return ''; }   // 다 한 과제는 숨김(2026-11-18 원장님) — 별 번호(ii)는 그대로 센다
     var tm = crTaskMissed(h, t);
     var tfull = crTaskFull(h, t), tcar = !tfull && !!h && !!h.carried && crDims(t).some(function(d){ return h.carried[t + ' (' + d + ')']; });
-    return '<div class="cr-task' + (tm ? ' miss' : '') + (tfull ? ' tfull' : '') + '"><div class="cr-thead"><div class="cr-tnw">' + crTaskWeekHtml(src, t) + '<div class="cr-tname">' + esc(t) + crSfBadge(x, t) +
+    return '<div class="cr-task' + (t === CR_WK_TASK ? ' wk' : '') + (tm ? ' miss' : '') + (tfull ? ' tfull' : '') + '"><div class="cr-thead"><div class="cr-tnw">' + crTaskWeekHtml(src, t) + '<div class="cr-tname">' + esc(t) + crSfBadge(x, t) +
       (tfull ? ' <small class="cr-tst done">완료</small>' : tcar ? ' <small class="cr-tst">지난 검사 이어받음</small>' : '') + '</div></div>' +
       '<div class="cr-tacts">' + (t === CR_WK_TASK ? (tm ? '<small class="cr-tst wkmiss">안 누르면 미제출</small>' : '') : '<button type="button" class="cr-mini cr-tmiss' + (tm ? ' on' : '') + '" data-tmiss="' + i + '|' + ti + '" aria-pressed="' + tm + '" aria-label="' + esc(t) + ' 미제출">미제출</button>') +
       '<button type="button" class="cr-mini cr-trm" data-trmme="' + i + '|' + ti + '" title="이 학생의 검사 목록에서만 빼기" aria-label="' + esc(t) + ' 이 학생만 빼기">이 학생만 빼기</button>' +
@@ -10477,6 +10490,7 @@ function crDoneOf(x, a){
     var h = CR.hw[code] || { scores: {} };
     r.hwNa = false; r.hwT = src.tasks.length;
     src.tasks.forEach(function(t){
+      if (t === CR_WK_TASK && !Object.prototype.hasOwnProperty.call(h.scores || {}, t + ' (' + CR_WK_DIM + ')') && !(h.saved && (h.miss || []).indexOf(t) >= 0)) return;   // 주간지 = 누르거나 미제출로 저장해야 검사한 것(2026-12-23 — 안 눌러도 '과제 검사 ✓'로 보였다)
       if (crTaskMissed(h, t)){ r.hwN++; return; }
       var ok = crDims(t).every(function(d){ var k = t + ' (' + d + ')';
         return crIsLv(k) ? Object.prototype.hasOwnProperty.call(h.scores, k) : (parseInt(h.scores[k], 10) || 0) > 0; });
@@ -10510,8 +10524,33 @@ function crRowHtml(i, x, a, ch, off, dn, code){
       '<span class="cr-chip ' + ch + '">' + (a ? esc(a.status) : '출석 미체크') + '</span>' +
       (off ? '<span class="cr-offtag">' + esc(off) + '</span>' : '') +
       (code && CR.hwOk ? crHwLabel(code) : '') + '</span>' +
-    '<span class="cr-rtags">' + tags + (dn.done ? '<span class="cr-dall">기록 완료</span>' : '') + '</span>' +
+    '<span class="cr-rtags">' + tags + crWkRowTags(x, code) + (dn.done ? '<span class="cr-dall">기록 완료</span>' : '') + '</span>' +
     crSpgLink(code) + '<em class="cr-rgo" aria-hidden="true">›</em></div>';
+}
+/* 학생 목록 줄 — 주간지 제출 체크와 H WORK 주간지 수행률(2026-12-23 원장님 "이 화면에서 주간지 제출체크와 수행률을 알 수 있게")
+ * 수행률 = 이 수업에서 검사하는 주간지 H WORK 과제 중 오답하기까지 끝낸 과제 비율(학생 페이지 별 조각 wkly-star.js rvOf 와 같은 기준). */
+function crWkDone(sub){
+  if (!sub) return false;
+  if (String(sub.review_at || '').trim()) return true;
+  var got = Number(sub.got) || 0, tot = Number(sub.total) || 0;
+  return tot > 0 && got >= tot;
+}
+function crWkRowTags(x, code){
+  if (!crWkOn() || !x || !x.stu) return '';
+  var out = '', src = crSrcOf(x);
+  if (src && src.tasks.indexOf(CR_WK_TASK) >= 0){
+    var h = code && CR.hw ? CR.hw[code] : null, k = CR_WK_TASK + ' (' + CR_WK_DIM + ')';
+    var has = !!h && Object.prototype.hasOwnProperty.call(h.scores || {}, k), v = has ? parseInt(h.scores[k], 10) || 0 : -1;
+    var miss = !has && !!h && (h.miss || []).indexOf(CR_WK_TASK) >= 0;
+    out += has ? '<span class="cr-dtag wk' + (v >= 1 ? ' ok' : '') + '">주간지 ' + CR_WK_LV[v] + '</span>'
+      : '<span class="cr-dtag wk' + (miss ? ' miss' : '') + '">' + (miss ? '주간지 미제출' : '주간지 미체크') + '</span>';
+  }
+  var l = (CR.sf && CR.sf[x.stu.code]) || [];
+  if (l.length){
+    var dn = l.filter(function(o){ return crWkDone(o.sub); }).length, sb = l.filter(function(o){ return o.sub; }).length, pct = Math.round(dn * 100 / l.length);
+    out += '<span class="cr-dtag hwr' + (pct >= 91 ? ' ok' : '') + '" title="주간지 H WORK ' + l.length + '개 중 제출 ' + sb + '개 · 오답하기까지 끝낸 과제 ' + dn + '개">H WORK 수행 ' + dn + '/' + l.length + ' (' + pct + '%)</span>';
+  }
+  return out;
 }
 /* 학생 페이지 바로 가기 (2026-11-19 원장님 "이 리스트에서 바로 학생페이지로") — 접근코드가 있을 때만 */
 function crSpgLink(code){

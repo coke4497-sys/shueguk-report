@@ -956,11 +956,21 @@ const STUDENTS = [
     r = await page.evaluate(() => { const c = document.querySelector('.cr-card[data-i="0"]'); return { lv: [...c.querySelectorAll('.cr-task')[0].querySelectorAll('.cr-lvp')].map(b => b.textContent),
       miss: !!c.querySelectorAll('.cr-task')[0].querySelector('.cr-tmiss'), note: (c.querySelector('.wkmiss') || {}).textContent || '' }; });
     ok('주간지 제출 = 노력 필요·잘함·매우 잘함 버튼, [미제출] 버튼 없이 안내', r.lv.join('|') === '노력 필요|잘함|매우 잘함' && !r.miss && /미제출/.test(r.note), JSON.stringify(r));
+    r = await page.evaluate(() => { const t = document.querySelector('.cr-card[data-i="0"]').querySelectorAll('.cr-task')[0];
+      return { op: getComputedStyle(t.querySelector('.cr-item')).opacity, wk: (t.querySelector('.cr-twk.wkw') || {}).textContent || '', exp: crWeekName(crWeekOf(crWkCheckedWed(CR.ymd))) + ' 주간지' }; });
+    ok('주간지 버튼은 흐리지 않음 + 몇 주차 주간지인지 표시', r.op === '1' && r.wk && r.wk === r.exp, JSON.stringify(r));
+    r = await page.evaluate(() => [crWkCheckedWed('2026-12-23'), crWkCheckedWed('2026-12-27'), crWkCheckedWed('2026-12-28'), crWeekName(crWeekOf('2026-12-16')), crWeekName(crWeekOf('2026-12-23')), crWeekName(crWeekOf('2026-11-24'))]);
+    ok('수 12/23·일 12/27 = 12/16 주(정규 1주차), 월 12/28 = 12/23 주(정규 2주차)', r.join('|') === '2026-12-16|2026-12-16|2026-12-23|정규 1주차|정규 2주차|4주차', JSON.stringify(r));
     const iP = await page.evaluate(() => CR.names.map(x => x.p).indexOf('박보검'));
     await page.evaluate(i => document.querySelector('.cr-card[data-i="' + i + '"]').querySelectorAll('.cr-task')[0].querySelectorAll('.cr-lvp')[1].click(), iP);
     await page.waitForTimeout(1200);
     let w = st.writes.filter(x => /hwcheck_records/.test(x.u) && x.body[0].token === 'k-park').pop();
     ok('잘함 → 주간지 제출 (주간지 검사) = 1 저장, 미제출 아님', w && w.body[0].scores['주간지 제출 (주간지 검사)'] === 1 && !(w.body[0].missing_items || []).includes('주간지 제출') && w.body[0].max === 2 && w.body[0].pct === 67, JSON.stringify(w && w.body[0]));
+    r = await page.evaluate(() => { const xs = CR.names, P = xs.find(x => x.p === '박보검'), K = xs.find(x => x.p === '김하늘');
+      CR.sf = CR.sf || {}; CR.sf[P.stu.code] = [{ code: 'wkly a', sub: { review_at: '2026-12-20 10:00' } }, { code: 'wkly b', sub: { got: 3, total: 5 } }, { code: 'wkly c', sub: null }];
+      const t = crWkRowTags(P, P.stu.code), k = crWkRowTags(K, K.stu.code), dn = crDoneOf(K, { status: '출석' });
+      delete CR.sf[P.stu.code]; return { t, k, hwOk: dn.hwOk }; });
+    ok('학생 목록 줄 — 주간지 잘함·H WORK 수행 1/3 (33%), 안 누른 학생은 주간지 미체크·과제 검사 미완', /주간지 잘함/.test(r.t) && /H WORK 수행 1\/3 \(33%\)/.test(r.t) && /주간지 미체크/.test(r.k) && !r.hwOk, JSON.stringify(r));
     // ⑦-0s 고1~고3 = 과제마다 [미제출]·H WORK 표시만(2026-12-23 원장님 "학습량, 채점, 오답분석등의 검사는 불필요")
     r = await page.evaluate(i => { const t = document.querySelector('.cr-card[data-i="' + i + '"]').querySelectorAll('.cr-task')[1];
       return { name: t.querySelector('.cr-tname').textContent, stars: t.querySelectorAll('[data-star]').length, lv: t.querySelectorAll('.cr-lvp').length, items: t.querySelectorAll('.cr-item').length,
