@@ -101,6 +101,7 @@ const STUDENTS = [
     const page = await ctx.newPage();
     page.on('pageerror', e => { perr++; console.log('  ✗ pageerror', e.message); });
     page.on('dialog', d => d.accept());
+    await page.addInitScript(() => { window.__crWkFrom = '2999-12-31'; });   // 주간지·간단 검사는 ⑦-0w·⑦-0s 에서만 켠다(실제 날짜가 12/23 을 넘은 뒤에도 다른 절이 옛 검사 화면을 보게)
     await page.addInitScript(o => { sessionStorage.setItem('tt_mode', o.mode || 'today'); sessionStorage.setItem('tt_book', o.bk); localStorage.clear(); localStorage.setItem('shueguk_teacher_session_v2', JSON.stringify({ access_token: 'T', refresh_token: 'R', expires_at: Math.floor(Date.now() / 1000) + 3600 })); }, { bk: opt.book, mode: opt.mode });
     await page.goto('http://127.0.0.1:' + port + '/timetable.html' + (opt.qs || ''));
     // 고1·고2 예외 기간(CR_NS_SPLIT — 2026-10-12~11-03, 내신 시간표로 정규 수업)은 날짜에 묶여 있어 검사에서는 기본으로 끈다(②-2b 가 따로 켠다)
@@ -959,7 +960,18 @@ const STUDENTS = [
     await page.evaluate(i => document.querySelector('.cr-card[data-i="' + i + '"]').querySelectorAll('.cr-task')[0].querySelectorAll('.cr-lvp')[1].click(), iP);
     await page.waitForTimeout(1200);
     let w = st.writes.filter(x => /hwcheck_records/.test(x.u) && x.body[0].token === 'k-park').pop();
-    ok('잘함 → 주간지 제출 (주간지 검사) = 1 저장, 미제출 아님', w && w.body[0].scores['주간지 제출 (주간지 검사)'] === 1 && !(w.body[0].missing_items || []).includes('주간지 제출') && w.body[0].max === 2 + 11, JSON.stringify(w && w.body[0]));
+    ok('잘함 → 주간지 제출 (주간지 검사) = 1 저장, 미제출 아님', w && w.body[0].scores['주간지 제출 (주간지 검사)'] === 1 && !(w.body[0].missing_items || []).includes('주간지 제출') && w.body[0].max === 2 && w.body[0].pct === 67, JSON.stringify(w && w.body[0]));
+    // ⑦-0s 고1~고3 = 과제마다 [미제출]·H WORK 표시만(2026-12-23 원장님 "학습량, 채점, 오답분석등의 검사는 불필요")
+    r = await page.evaluate(i => { const t = document.querySelector('.cr-card[data-i="' + i + '"]').querySelectorAll('.cr-task')[1];
+      return { name: t.querySelector('.cr-tname').textContent, stars: t.querySelectorAll('[data-star]').length, lv: t.querySelectorAll('.cr-lvp').length, items: t.querySelectorAll('.cr-item').length,
+        cp: document.querySelectorAll('.cr-card[data-i="' + i + '"] .cr-cpb').length, miss: !!t.querySelector('.cr-tmiss') }; }, iP);
+    ok('고2 과제 = 학습량·채점·학습 분석·오답 분석·베낌 의심 없음, [미제출]만', /관동별곡/.test(r.name) && !r.stars && !r.lv && !r.items && !r.cp && r.miss, JSON.stringify(r));
+    await page.evaluate(i => document.querySelector('.cr-card[data-i="' + i + '"]').querySelectorAll('.cr-task')[1].querySelector('.cr-tmiss').click(), iP);
+    await page.waitForTimeout(1200);
+    w = st.writes.filter(x => /hwcheck_records/.test(x.u) && x.body[0].token === 'k-park').pop();
+    ok('과제 [미제출] → missing_items 에 그 과제 · % = (주간지 1 + 낸 과제 0) ÷ 3 = 33', w && (w.body[0].missing_items || []).includes('관동별곡 학습지') && w.body[0].pct === 33 && w.body[0].missing === false, JSON.stringify(w && w.body[0]));
+    await page.evaluate(i => document.querySelector('.cr-card[data-i="' + i + '"]').querySelectorAll('.cr-task')[1].querySelector('.cr-tmiss').click(), iP);
+    await page.waitForTimeout(1200);
     await page.click('#cr-save');
     await page.waitForTimeout(1500);
     w = st.writes.filter(x => /hwcheck_records/.test(x.u) && x.body[0].token === 'k-kim').pop();
