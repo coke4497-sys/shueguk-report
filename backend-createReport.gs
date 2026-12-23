@@ -2646,6 +2646,8 @@ function genAccessCode_() {
 function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
+    TT_SP_IDS_ = {};
+    if (data && data.spIds && data.spIds.forEach) data.spIds.forEach(function(x){ TT_SP_IDS_[String(x).trim()] = true; });
 
     // (5) 시험 등록 요청이면 등록 처리로 분기 (m.html)
     if (data && data.action === 'createReport') {
@@ -3069,7 +3071,11 @@ function ttTime_(v) {
   return String(v == null ? '' : v).trim();
 }
 /** 반이름 → 학생정보 반영 종류: 'A'(정규가) / 'B'(정규나) / 'S'(단일→정규가) / ''(미반영) */
-function ttKind_(cls) {
+/* 특강 반 ID — 화면(timetable.html legacyBg)이 보낸 spIds. 시트 '정규시간표' 탭에는 반 종류(kind) 칸이 없어
+ * 이름에 '특강'이 없는 특강 반('고3 문법 A반'·'고3 약술 C반')을 가리지 못했다(2026-12-23 수정 요청 1738 고희주). */
+var TT_SP_IDS_ = {};
+function ttKind_(cls, id) {
+  if (id != null && TT_SP_IDS_[String(id).trim()]) return '';
   // 끝 괄호는 떼고 본다 — 2027 고3 '고3 가(화정A)'·'고3 나(내신확인)'(2026-12-04 원장님)
   var c = String(cls || '').trim().replace(/\s*\([^()]*\)\s*$/, '').trim();
   if (/논술|특강/.test(c)) return '';   // 방학 특강 반(120)은 정규가/나에 넣지 않는다
@@ -3172,10 +3178,10 @@ function ttTwinRoster_(ss, book, v, fromRow, toRow, name) {
     if (t.book === '정규') {
       var pn = String(name || '').replace(/\(.*\)$/, '');
       if (tr >= 0) {
-        var tk = ttKind_(t.v[tr][6]);
+        var tk = ttKind_(t.v[tr][6], t.v[tr][0]);
         if (tk) ttRosterSet_(ss, pn, tk, String(t.v[tr][1] || '').trim() + ttTime_(t.v[tr][2]), name);
       } else if (fr >= 0) {
-        var fk = ttKind_(t.v[fr][6]);
+        var fk = ttKind_(t.v[fr][6], t.v[fr][0]);
         if (fk) ttRosterSet_(ss, pn, fk, '', name);
       }
     }
@@ -3346,8 +3352,8 @@ function timetableMove(data) {
     ttLog_(ss, '영구', moved, fromId, String(v[fromRow][6] || ''), toId, String(v[toRow][6] || ''), reason, book);
 
     // 학생정보(정규가/나) 반영 — 이동한 반의 종류에 따라
-    var fk = (book === '내신') ? ttNKind_(v[fromRow][6]) : ttKind_(v[fromRow][6]);
-    var tk = (book === '내신') ? ttNKind_(v[toRow][6]) : ttKind_(v[toRow][6]);
+    var fk = (book === '내신') ? ttNKind_(v[fromRow][6]) : ttKind_(v[fromRow][6], v[fromRow][0]);
+    var tk = (book === '내신') ? ttNKind_(v[toRow][6]) : ttKind_(v[toRow][6], v[toRow][0]);
     var slot = String(v[toRow][1] || '').trim() + ttTime_(v[toRow][2]);   // 예: 토6:00
     var rosterUpdated = false, rosterMsg = '';
     if (tk && ttPendingName_(moved)) {
@@ -3431,7 +3437,7 @@ function timetableAdd(data) {
     }
     toList.push(name);
     sh.getRange(toRow + 1, 8).setValue(toList.join(' '));
-    var tk = (book === '내신') ? ttNKind_(v[toRow][6]) : ttKind_(v[toRow][6]);
+    var tk = (book === '내신') ? ttNKind_(v[toRow][6]) : ttKind_(v[toRow][6], v[toRow][0]);
     var slot = String(v[toRow][1] || '').trim() + ttTime_(v[toRow][2]);
     var r = ttRosterSet_(ss, plain, tk, slot, name);
     ttLog_(ss, '추가', name, '', '', toId, String(v[toRow][6] || ''), String(data.reason || ''), book);
@@ -3467,7 +3473,7 @@ function timetableRemove(data) {
     if (idx < 0) return json({ result:'error', message:'그 반에 없는 학생이에요. 새로고침 후 다시 시도해 주세요.' });
     var removed = fromList.splice(idx, 1)[0];
     sh.getRange(fromRow + 1, 8).setValue(fromList.join(' '));
-    var fk = (book === '내신') ? ttNKind_(v[fromRow][6]) : ttKind_(v[fromRow][6]);
+    var fk = (book === '내신') ? ttNKind_(v[fromRow][6]) : ttKind_(v[fromRow][6], v[fromRow][0]);
     var r = ttRosterSet_(ss, plain, fk, '', removed);   // 해당 열 비우기
     ttLog_(ss, '빼기', removed, fromId, String(v[fromRow][6] || ''), '', '', String(data.reason || ''), book);
     var twin = ttTwinRoster_(ss, book, v, fromRow, -1, removed);
@@ -3589,7 +3595,7 @@ function timetableMoveClass(data) {
     rg.setNumberFormat('@');
     rg.setValues([[newDay, newStart, newEnd, newLoc, newTeacher]]);
     // 소속 학생 전원 리포트 반영 (정규 + 가/나/단일만)
-    var kind = (book === '내신') ? ttNKind_(v[row][6]) : ttKind_(v[row][6]);
+    var kind = (book === '내신') ? ttNKind_(v[row][6]) : ttKind_(v[row][6], v[row][0]);
     var updated = 0, skipped = [];
     if (kind) {
       var slot = newDay + newStart;
@@ -3610,7 +3616,7 @@ function timetableMoveClass(data) {
       twinBook = twin.book;
       twinMsg = twin.book + ' 시간표의 같은 반도 함께 옮겼어요.';
       // 짝이 정규 시간표면 그 반 학생들의 리포트 시간(정규가/나)도 새 시간으로
-      var tkind = (twin.book === '내신') ? ttNKind_(twin.v[twinRow][6]) : ttKind_(twin.v[twinRow][6]);
+      var tkind = (twin.book === '내신') ? ttNKind_(twin.v[twinRow][6]) : ttKind_(twin.v[twinRow][6], twin.v[twinRow][0]);
       if (tkind) {
         var tnames = ttListAt_(twin.v, twinRow);
         for (var tn = 0; tn < tnames.length; tn++) {
