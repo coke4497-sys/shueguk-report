@@ -2630,7 +2630,7 @@
       var slot = { A: '', B: '' };
       list.forEach(function(c){
         var k = slotKind(c.cls);
-        if (!k) return;
+        if (!k || String(c.kind || '') === '특강') return;   // 특강 반은 이름에 '특강'이 없어도('고3 문법 A반'·'고3 약술 C반') 정규가/나에 넣지 않는다 (2026-12-23 수정 요청 고희주)
         var has = (c.students || []).some(function(s){ return !ttPendingName(s) && plain(s) === p; });
         if (has) slot[k === 'B' ? 'B' : 'A'] = String(c.day || '') + String(c.start || '');
       });
