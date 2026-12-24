@@ -982,6 +982,35 @@ const STUDENTS = [
       const d = document.createElement('div'); d.innerHTML = crStarsHtml(i, c); if (old) CR.sf[c] = old; else delete CR.sf[c];
       const t = [...d.querySelectorAll('.cr-task')]; return { n: t.length, trm: d.querySelectorAll('.cr-trm').length, miss: t.filter(e => e.querySelector('.cr-tmiss')).map(e => e.querySelector('.cr-tname').textContent) }; }, iP);
     ok('고2 줄마다 빼기 버튼 없음 · H WORK 과제는 [미제출]도 없음(손으로 적은 과제만)', r.n === 3 && r.trm === 0 && r.miss.length === 1 && /관동별곡/.test(r.miss[0]), JSON.stringify(r));
+    // H WORK 미제출 자동 계산(2026-12-24 원장님 "자동으로 계산") — 따로 띄운 화면에서
+    {
+      const c2 = await ctxOf({ book: '정규', rows: [row('r001', '고2 가', '지원', '박보검 김하늘')],
+        att: [{ class_id: 'r001', student: '박보검', status: '출석' }, { class_id: 'r001', student: '김하늘', status: '출석' }],
+        prev: [{ class_id: 'r001', ymd: LASTWK, homework: '관동별곡 학습지' }], hw: [] });
+      const p2 = c2.page, s2 = c2.st, last = k => s2.writes.filter(x => /hwcheck_records/.test(x.u) && x.body[0].token === k).pop();
+      await p2.evaluate(() => { window.__crWkFrom = '2000-01-01'; });
+      await openCard(p2, '고2 가');
+      const A = 'wkly shueguk 고2 1호 · DAY01', B = 'wkly shueguk 고2 1호 · DAY02';
+      const ip = await p2.evaluate(([A, B]) => { CR.sf = {}; CR.names.forEach(x => { CR.sf[x.stu.code] = [{ code: A, sub: x.p === '박보검' ? { got: 5, total: 5 } : null }, { code: B, sub: null }]; }); crRender(); return CR.names.map(x => x.p).indexOf('박보검'); }, [A, B]);
+      await p2.evaluate(i => document.querySelector('.cr-card[data-i="' + i + '"] .cr-task.wk').querySelectorAll('.cr-lvp')[2].click(), ip);
+      await p2.waitForTimeout(1100);
+      let v = last('k-park').body[0];
+      ok('주간지만 눌러도 안 낸 H WORK 는 미제출로 — (2 + 낸 과제 2) ÷ 5 = 80%', v.pct === 80 && v.missing === false && v.missing_items.join() === B, JSON.stringify(v));
+      const q = await p2.evaluate(i => { const c = document.querySelector('.cr-card[data-i="' + i + '"]'); return { b: c.querySelectorAll('.cr-tmiss').length, pct: c.querySelector('.cr-pct').textContent }; }, ip);
+      ok('미제출로 계산된 H WORK 에도 [미제출] 버튼 없음 · 화면 80%', q.b === 1 && /80%/.test(q.pct), JSON.stringify(q));
+      await p2.click('#cr-save'); await p2.waitForTimeout(1300);
+      v = last('k-kim').body[0];
+      ok('손대지 않은 학생도 [저장] 때 주간지·H WORK 미제출로 — 전체 미제출(정해 둔 코멘트)은 아님', v.pct === 0 && v.missing === false && v.missing_items.join('|') === '주간지 제출|' + A + '|' + B, JSON.stringify(v));
+      const n0 = s2.writes.filter(x => /hwcheck_records/.test(x.u)).length;
+      await p2.evaluate(i => { CR.sf[CR.names[i].stu.code][1].sub = { got: 1, total: 2 }; crRender(); }, ip);
+      await p2.click('#cr-save'); await p2.waitForTimeout(1300);
+      v = last('k-park').body[0];
+      ok('뒤늦게 내면 다시 [저장]할 때 100%로, 바뀐 학생만 다시 저장', v.pct === 100 && !v.missing_items.length && s2.writes.filter(x => /hwcheck_records/.test(x.u)).length === n0 + 1, JSON.stringify(v));
+      await p2.evaluate(i => crMiss(i), ip); await p2.waitForTimeout(1100);
+      v = last('k-park').body[0];
+      ok('[전체 미제출]은 선생님이 누른 대로 유지(자동 계산이 덮지 않음)', v.missing === true && v.pct === 0, JSON.stringify(v));
+      await c2.ctx.close();
+    }
     await page.evaluate(i => document.querySelector('.cr-card[data-i="' + i + '"]').querySelectorAll('.cr-task')[1].querySelector('.cr-tmiss').click(), iP);
     await page.waitForTimeout(1200);
     w = st.writes.filter(x => /hwcheck_records/.test(x.u) && x.body[0].token === 'k-park').pop();
