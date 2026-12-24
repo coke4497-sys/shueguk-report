@@ -978,6 +978,10 @@ const STUDENTS = [
       return { name: t.querySelector('.cr-tname').textContent, stars: t.querySelectorAll('[data-star]').length, lv: t.querySelectorAll('.cr-lvp').length, items: t.querySelectorAll('.cr-item').length,
         cp: document.querySelectorAll('.cr-card[data-i="' + i + '"] .cr-cpb').length, miss: !!t.querySelector('.cr-tmiss') }; }, iP);
     ok('고2 과제 = 학습량·채점·학습 분석·오답 분석·베낌 의심 없음, [미제출]만', /관동별곡/.test(r.name) && !r.stars && !r.lv && !r.items && !r.cp && r.miss, JSON.stringify(r));
+    r = await page.evaluate(i => { const x = CR.names[i], c = x.stu.code; CR.sf = CR.sf || {}; const old = CR.sf[c]; CR.sf[c] = [{ code: 'wkly shueguk 고2 1호 · DAY01', sub: null }];
+      const d = document.createElement('div'); d.innerHTML = crStarsHtml(i, c); if (old) CR.sf[c] = old; else delete CR.sf[c];
+      const t = [...d.querySelectorAll('.cr-task')]; return { n: t.length, trm: d.querySelectorAll('.cr-trm').length, miss: t.filter(e => e.querySelector('.cr-tmiss')).map(e => e.querySelector('.cr-tname').textContent) }; }, iP);
+    ok('고2 줄마다 빼기 버튼 없음 · H WORK 과제는 [미제출]도 없음(손으로 적은 과제만)', r.n === 3 && r.trm === 0 && r.miss.length === 1 && /관동별곡/.test(r.miss[0]), JSON.stringify(r));
     await page.evaluate(i => document.querySelector('.cr-card[data-i="' + i + '"]').querySelectorAll('.cr-task')[1].querySelector('.cr-tmiss').click(), iP);
     await page.waitForTimeout(1200);
     w = st.writes.filter(x => /hwcheck_records/.test(x.u) && x.body[0].token === 'k-park').pop();

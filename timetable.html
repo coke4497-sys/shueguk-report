@@ -10470,13 +10470,14 @@ function crStarsHtml(i, code){
     (showHid ? '완료한 과제 숨기기' : '완료한 과제 ' + nHide + '개 보기') + '</button>' : '';
   return '<div class="cr-src">' + esc(src.head) + '</div>' + me + (nHide === src.tasks.length && !showHid ? '<div class="cr-tfall">검사할 과제를 모두 완료했습니다.</div>' : '') + src.tasks.map(function(t, ti){
     if (!showHid && crTaskHide(h, t)){ ii += crDims(t).length; return ''; }   // 다 한 과제는 숨김(2026-11-18 원장님) — 별 번호(ii)는 그대로 센다
-    var tm = crTaskMissed(h, t);
+    // 고1~고3 = 줄마다 [미제출]·빼기 버튼 없음(2026-12-24 원장님 "리스트마다 미제출, 빼기 불필요"). H WORK 과제가 아니거나 이미 미제출로 표시한 과제만 [미제출]을 둔다(기록·되돌리기)
+    var tm = crTaskMissed(h, t), simple = crSimple();
     var tfull = crTaskFull(h, t), tcar = !tfull && !!h && !!h.carried && crDims(t).some(function(d){ return h.carried[t + ' (' + d + ')']; });
     return '<div class="cr-task' + (t === CR_WK_TASK ? ' wk' : '') + (tm ? ' miss' : '') + (tfull ? ' tfull' : '') + '"><div class="cr-thead"><div class="cr-tnw">' + crTaskWeekHtml(src, t) + '<div class="cr-tname">' + esc(t) + crSfBadge(x, t) +
       (tfull ? ' <small class="cr-tst done">완료</small>' : tcar ? ' <small class="cr-tst">지난 검사 이어받음</small>' : '') + '</div></div>' +
-      '<div class="cr-tacts">' + (t === CR_WK_TASK ? (tm ? '<small class="cr-tst wkmiss">안 누르면 미제출</small>' : '') : '<button type="button" class="cr-mini cr-tmiss' + (tm ? ' on' : '') + '" data-tmiss="' + i + '|' + ti + '" aria-pressed="' + tm + '" aria-label="' + esc(t) + ' 미제출">미제출</button>') +
-      '<button type="button" class="cr-mini cr-trm" data-trmme="' + i + '|' + ti + '" title="이 학생의 검사 목록에서만 빼기" aria-label="' + esc(t) + ' 이 학생만 빼기">이 학생만 빼기</button>' +
-      '<button type="button" class="cr-mini cr-trm" data-trm="' + i + '|' + ti + '" title="이 수업 검사 목록에서 빼기 (학생 모두)" aria-label="' + esc(t) + ' 모두 빼기">모두 빼기</button></div></div>' + crDims(t).map(function(d){
+      '<div class="cr-tacts">' + (t === CR_WK_TASK ? (tm ? '<small class="cr-tst wkmiss">안 누르면 미제출</small>' : '') : simple && !tm && crSfOf(x, t) ? '' : '<button type="button" class="cr-mini cr-tmiss' + (tm ? ' on' : '') + '" data-tmiss="' + i + '|' + ti + '" aria-pressed="' + tm + '" aria-label="' + esc(t) + ' 미제출">미제출</button>') +
+      (simple ? '' : '<button type="button" class="cr-mini cr-trm" data-trmme="' + i + '|' + ti + '" title="이 학생의 검사 목록에서만 빼기" aria-label="' + esc(t) + ' 이 학생만 빼기">이 학생만 빼기</button>' +
+      '<button type="button" class="cr-mini cr-trm" data-trm="' + i + '|' + ti + '" title="이 수업 검사 목록에서 빼기 (학생 모두)" aria-label="' + esc(t) + ' 모두 빼기">모두 빼기</button>') + '</div></div>' + crDims(t).map(function(d){
       var it = t + ' (' + d + ')', idx = ii++, sc = h ? (parseInt(h.scores[it], 10) || 0) : 0, b = '';
       if (crIsLv(it)){
         var has = !!h && Object.prototype.hasOwnProperty.call(h.scores, it);
