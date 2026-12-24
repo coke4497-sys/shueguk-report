@@ -10065,13 +10065,15 @@ function crCarryApply(x){
 }
 function crCarriedOf(h){ return !!h && !!h.carried && Object.keys(h.carried).some(function(k){ return h.carried[k]; }); }
 function crCarryTouch(h, it){ h.carried = h.carried || {}; h.carried[it] = false; }   // 선생님이 고친 항목은 다시 이어받지 않는다
+function crAutoTask(x, t){ return t === CR_WK_TASK || (crSimple() && !!crSfOf(x, t)); }   // 선생님이 안 눌러도 제출 여부가 정해지는 과제
 function crSaveCarried(){
   CR.names.forEach(function(x, i){
     if (!x.stu || crOffOf(x, crAttMap()[attKey(CR.c.id, x.nm)])) return;
     var h = CR.hw[x.stu.code];
     if (h && !h.saved && crCarriedOf(h) && !crHwTimers[i]) crHwSave(i);
-    else if (CR.hwOk && !(h && h.saved) && !crHwTouched(h) && !crHwTimers[i]){   // 주간지 제출을 안 누른 학생도 미제출로 남긴다
-      var src = crSrcOf(x); if (src && src.tasks.indexOf(CR_WK_TASK) >= 0) crHwSave(i, true);
+    else if (h && h.saved && h.sfDirty && !crHwTimers[i]) crHwSave(i);   // 저장 뒤 H WORK 제출 기록이 바뀐 학생
+    else if (CR.hwOk && !(h && h.saved) && !crHwTouched(h) && !crHwTimers[i]){   // 주간지 제출을 안 누른 학생도 미제출로 남긴다(H WORK 제출 기록도 함께)
+      var src = crSrcOf(x); if (src && src.tasks.some(function(t){ return crAutoTask(x, t); })) crHwSave(i, true);
     }
   });
 }
@@ -10440,6 +10442,26 @@ function crSetMissed(h, tasks, list){
   h.miss.forEach(function(t){ crDims(t).forEach(function(d){ var k = t + ' (' + d + ')'; if (crIsLv(k)) delete h.scores[k]; else h.scores[k] = 0; }); });
   h.missing = tasks.length > 0 && h.miss.length === tasks.length;
 }
+/* H WORK 미제출 자동 계산(2026-12-24 원장님 "자동으로 계산") — 고1~고3은 이어진 H WORK 과제의 미제출을 제출 기록으로 정한다(낸 기록이 없으면 미제출).
+ * 검사를 시작했거나 저장한 학생만 고친다. 저장한 기록과 달라졌으면 sfDirty — [저장]·[리포트 생성] 때 다시 저장한다(crSaveCarried).
+ * 선생님이 [전체 미제출]로 표시한 학생은 건드리지 않는다. H WORK 를 못 읽었으면 CR.sf 가 비어 아무것도 바꾸지 않는다. */
+function crSfSync(x){
+  if (!crSimple() || !x || !x.stu) return;
+  var h = CR.hw[x.stu.code]; if (!h || h.missing || !(h.saved || crHwTouched(h))) return;
+  var src = crSrcOf(x); if (!src) return;
+  var miss = (h.miss || []).slice(), ch = false;
+  src.tasks.forEach(function(t){
+    var f = crSfOf(x, t); if (!f) return;
+    var k = miss.indexOf(t);
+    if (!f.sub && k < 0){ miss.push(t); ch = true; } else if (f.sub && k >= 0){ miss.splice(k, 1); ch = true; }
+  });
+  if (ch){ h.miss = miss; h.sfDirty = true; }
+}
+/* 전체 미제출(0% + 정해 둔 코멘트)인가 — H WORK 과제가 섞이면 자동 계산만으로는 전체 미제출로 보지 않고 [전체 미제출]을 눌렀을 때만 */
+function crAllMiss(x, h, src, missed){
+  if (crSimple() && src.tasks.some(function(t){ return !!crSfOf(x, t); })) return !!h.missing;
+  return missed.length === src.tasks.length;
+}
 function crHwTouched(h){ return !!h && (h.missing || (h.miss || []).length > 0 || Object.keys(h.scores).some(function(k){ return +h.scores[k] > 0 || crIsLv(k); }) || !!String(h.plan || '').trim() || !!String(h.priv || '').trim() || !!String(h.pub || '').trim()); }
 function crHwPct(h, its, tasks){
   if (!h || h.missing) return 0;
@@ -10470,12 +10492,12 @@ function crStarsHtml(i, code){
     (showHid ? '완료한 과제 숨기기' : '완료한 과제 ' + nHide + '개 보기') + '</button>' : '';
   return '<div class="cr-src">' + esc(src.head) + '</div>' + me + (nHide === src.tasks.length && !showHid ? '<div class="cr-tfall">검사할 과제를 모두 완료했습니다.</div>' : '') + src.tasks.map(function(t, ti){
     if (!showHid && crTaskHide(h, t)){ ii += crDims(t).length; return ''; }   // 다 한 과제는 숨김(2026-11-18 원장님) — 별 번호(ii)는 그대로 센다
-    // 고1~고3 = 줄마다 [미제출]·빼기 버튼 없음(2026-12-24 원장님 "리스트마다 미제출, 빼기 불필요"). H WORK 과제가 아니거나 이미 미제출로 표시한 과제만 [미제출]을 둔다(기록·되돌리기)
+    // 고1~고3 = 줄마다 [미제출]·빼기 버튼 없음(2026-12-24 원장님 "리스트마다 미제출, 빼기 불필요"). H WORK 과제의 미제출은 제출 기록으로 자동 계산(crSfSync)하므로 손으로 적은 과제에만 [미제출]을 둔다
     var tm = crTaskMissed(h, t), simple = crSimple();
     var tfull = crTaskFull(h, t), tcar = !tfull && !!h && !!h.carried && crDims(t).some(function(d){ return h.carried[t + ' (' + d + ')']; });
     return '<div class="cr-task' + (t === CR_WK_TASK ? ' wk' : '') + (tm ? ' miss' : '') + (tfull ? ' tfull' : '') + '"><div class="cr-thead"><div class="cr-tnw">' + crTaskWeekHtml(src, t) + '<div class="cr-tname">' + esc(t) + crSfBadge(x, t) +
       (tfull ? ' <small class="cr-tst done">완료</small>' : tcar ? ' <small class="cr-tst">지난 검사 이어받음</small>' : '') + '</div></div>' +
-      '<div class="cr-tacts">' + (t === CR_WK_TASK ? (tm ? '<small class="cr-tst wkmiss">안 누르면 미제출</small>' : '') : simple && !tm && crSfOf(x, t) ? '' : '<button type="button" class="cr-mini cr-tmiss' + (tm ? ' on' : '') + '" data-tmiss="' + i + '|' + ti + '" aria-pressed="' + tm + '" aria-label="' + esc(t) + ' 미제출">미제출</button>') +
+      '<div class="cr-tacts">' + (t === CR_WK_TASK ? (tm ? '<small class="cr-tst wkmiss">안 누르면 미제출</small>' : '') : simple && crSfOf(x, t) ? '' : '<button type="button" class="cr-mini cr-tmiss' + (tm ? ' on' : '') + '" data-tmiss="' + i + '|' + ti + '" aria-pressed="' + tm + '" aria-label="' + esc(t) + ' 미제출">미제출</button>') +
       (simple ? '' : '<button type="button" class="cr-mini cr-trm" data-trmme="' + i + '|' + ti + '" title="이 학생의 검사 목록에서만 빼기" aria-label="' + esc(t) + ' 이 학생만 빼기">이 학생만 빼기</button>' +
       '<button type="button" class="cr-mini cr-trm" data-trm="' + i + '|' + ti + '" title="이 수업 검사 목록에서 빼기 (학생 모두)" aria-label="' + esc(t) + ' 모두 빼기">모두 빼기</button>') + '</div></div>' + crDims(t).map(function(d){
       var it = t + ' (' + d + ')', idx = ii++, sc = h ? (parseInt(h.scores[it], 10) || 0) : 0, b = '';
@@ -10585,6 +10607,7 @@ function crRenderDetail(all){
   crGenLabel();
 }
 function crRender(){
+  CR.names.forEach(crSfSync);   // H WORK 미제출 자동 계산
   if (CR.carry) CR.names.forEach(crCarryApply);   // 검사 목록이 바뀌어도(반 전체 추가·되살리기) 지난 점수를 잇는다
   var n = CR.note || {}, cm = n.comments || {}, part = CR.part;
   var unchecked = 0, hwDone = 0, allDone = 0, shown = 0, onRows = [], offRows = [];
@@ -11061,6 +11084,7 @@ function crTaskMiss(i, ti){
   var h = crHwRec(x.stu.code), src = crSrcOf(x), t = src && src.tasks[ti]; if (!t) return;
   var cur = crMissedOf(h, src.tasks), on = cur.indexOf(t) < 0;
   crSetMissed(h, src.tasks, on ? cur.concat([t]) : cur.filter(function(m){ return m !== t; }));
+  if (crSimple() && crSfTasks(x).length) h.missing = false;   // 전체 미제출은 [전체 미제출]로만
   crKeepInputs(); crRender(); crHwQueue(i);
   if (on && $('cr-plan-' + i)) $('cr-plan-' + i).focus();
 }
@@ -11071,7 +11095,7 @@ function crHwQueue(i){
 }
 function crFlushHw(){ Object.keys(crHwTimers).forEach(function(i){ clearTimeout(crHwTimers[i]); delete crHwTimers[i]; crHwSave(+i); }); }
 /* 숙제 검사 저장 — hwcheck.html 어댑터 hwcheckSave 와 같은 규칙(점수 0~6, 모든 항목, 미제출이면 0%, plan_done은 보내지 않음) */
-function crHwSave(i, wkOnly){   // wkOnly = 손대지 않은 학생의 주간지 미제출만 저장(다른 과제는 미검사 그대로)
+function crHwSave(i, wkOnly){   // wkOnly = 손대지 않은 학생의 주간지·H WORK 미제출만 저장(손으로 적은 과제는 미검사 그대로)
   var x = CR.names[i]; if (!x || !x.stu) return Promise.resolve();
   // 같은 이름 반에서 불러온 반 전체 검사 과제는 처음 매길 때 이 반 수업 기록에도 저장한다(다시 열어도 같은 검사 목록이 보이게)
   if (CR.xtPending && !CR.busy) crUpsert().catch(function(e){ console.warn('검사 과제 저장 실패', e); });
@@ -11079,13 +11103,14 @@ function crHwSave(i, wkOnly){   // wkOnly = 손대지 않은 학생의 주간지
   if (!h.saved && !crHwTouched(h) && !wkOnly) return Promise.resolve();
   var its = crItemsOf(x);
   if (wkOnly) its = its.filter(crIsWk);
-  if (!its.length && !(crSimple() && !wkOnly && crSrcOf(x))) return Promise.resolve();
+  if (!its.length && !(crSimple() && crSrcOf(x))) return Promise.resolve();
+  crSfSync(x);
   its.forEach(function(it){ if (!crIsLv(it) || Object.prototype.hasOwnProperty.call(h.scores, it)) scores[it] = crHwSc(h.scores, it); });   // 3단계는 고른 것만
   var src = crSrcOf(x), missed = src ? crMissedOf(h, src.tasks) : [];
-  if (wkOnly){ src = { tasks: [CR_WK_TASK] }; missed = missed.filter(function(t){ return t === CR_WK_TASK; }); }
+  if (wkOnly){ src = { tasks: src.tasks.filter(function(t){ return crAutoTask(x, t); }) }; missed = src.tasks.filter(function(t){ var f = crSfOf(x, t); return f ? !f.sub : crTaskMissed(h, t); }); }
   missed.forEach(function(t){ if (t !== CR_WK_TASK) crDims(t).forEach(function(d){ scores[t + ' (' + d + ')'] = 0; }); });   // 주간지 미제출은 단계 키 없이 missing_items 로만
   var maxes = {}, full = 0; its.forEach(function(it){ maxes[it] = hwItemMax(it); full += maxes[it]; });
-  var allMiss = !!src && !wkOnly && missed.length === src.tasks.length;
+  var allMiss = !!src && !wkOnly && crAllMiss(x, h, src, missed);
   var pct = allMiss ? 0 : crHwPct({ scores: scores, miss: missed }, its, src ? src.tasks : null);
   var row = { week: week, token: s.code, name: s.name, school: s.school, grade: s.grade, scores: scores,
               max: full, pct: pct, pub: h.pub || '', priv: h.priv || '',
@@ -11101,7 +11126,7 @@ function crHwSave(i, wkOnly){   // wkOnly = 손대지 않은 학생의 주간지
       return post(row);
     })
     .then(function(){
-      h.saved = true;
+      h.saved = true; h.sfDirty = false; if (wkOnly) h.miss = missed.slice();
       crLegacy({ action: 'hwcheckSave', week: week, token: s.code, name: s.name, school: s.school, grade: s.grade,
                  scores: scores, itemMax: CR_HW_MAX, maxes: maxes, pub: row.pub, priv: row.priv, missing: row.missing ? '1' : '', plan: row.plan,
                  cls: row.class_id, part: row.part, clsName: row.class_name });
@@ -11268,7 +11293,7 @@ function crPvItem(i){
     var its = crItemsOf(x), missed = crMissedOf(h, src.tasks), sc = {};
     its.forEach(function(it){ if (!crIsLv(it) || Object.prototype.hasOwnProperty.call(h.scores, it)) sc[it] = crHwSc(h.scores, it); });
     missed.forEach(function(t){ if (t !== CR_WK_TASK) crDims(t).forEach(function(d){ sc[t + ' (' + d + ')'] = 0; }); });
-    var all = missed.length === src.tasks.length;
+    var all = crAllMiss(x, h, src, missed);
     hw = { items: its.filter(function(it){ return sc.hasOwnProperty(it); }).map(function(it){ return { name: it, score: sc[it], max: hwItemMax(it) }; }), missing: all, miss: missed,
            pct: all ? 0 : crHwPct({ scores: sc, miss: missed }, its, src.tasks), text: h.pub || '' };
   }
