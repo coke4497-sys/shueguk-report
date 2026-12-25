@@ -50,5 +50,31 @@
     });
     return { hos: hos, stars: stars, cur: cur };
   }
-  g.WKS = { PCT: PCT, of: of, rvOf: rvOf, calc: calc, dayTotal: dayTotal };
+  /* 새 호는 그 주 첫 등원일부터 열린다 — 그 전에는 앞 호를 보여 준다 (2026-12-25 원장님 "첫등원일이 되어야 금주의 h work가 열리고 …")
+   * n호의 주 = 2026-12-16(수) + 7(n−1), 수업을 쉬는 주(HOL)는 건너뛴다. 별 계산(calc)에는 쓰지 않는다 — 학생 화면 표시만. */
+  var FIRST = '2026-12-16', HOL = ['2026-12-30'];
+  function addD(ymd, n){ var a = ymd.split('-'); return new Date(Date.UTC(+a[0], a[1] - 1, +a[2] + n)).toISOString().slice(0, 10); }
+  function weekStart(ho){
+    var d = FIRST, k = 1;
+    for (;;){ if (HOL.indexOf(d) < 0){ if (k >= ho) return d; k++; } d = addD(d, 7); }
+  }
+  /* o = {ho, today, days:['금','일'](정규 수업 요일), att:[{ymd,status,cls}] 또는 null, submitted}
+   * → {open, at: 아직이면 다음 등원 예정일} */
+  function gate(o){
+    var st = weekStart(o.ho), end = addD(st, 7);
+    if (o.submitted || o.today >= end) return { open: true, at: '' };
+    var days = (o.days || []).map(function(x){ return '수목금토일월화'.indexOf(x); }).filter(function(i){ return i >= 0; });
+    var att = (o.att || []).filter(function(a){ return a.ymd >= st && a.ymd < end && !/특강|스터디|문법|약술/.test(a.cls || ''); });
+    if (att.some(function(a){ return a.ymd <= o.today && (a.status === '출석' || a.status === '지각'); })) return { open: true, at: '' };
+    if (!days.length) return { open: o.today >= st, at: st };
+    var next = '';
+    for (var i = 0; i < days.length; i++){
+      var d = addD(st, days[i]);
+      if (att.some(function(a){ return a.ymd === d && a.status === '결석'; })) continue;   // 결석한 날에는 주간지를 받지 못했다
+      if (d <= o.today) return { open: true, at: '' };
+      if (!next || d < next) next = d;
+    }
+    return { open: false, at: next };
+  }
+  g.WKS = { PCT: PCT, of: of, rvOf: rvOf, calc: calc, dayTotal: dayTotal, weekStart: weekStart, gate: gate };
 })(typeof window !== 'undefined' ? window : this);

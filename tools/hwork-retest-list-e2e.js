@@ -17,6 +17,7 @@ const RT = [{ id: 5, teacher: '이현지', code: '[테스트] 문장 1회', n: 2
   const port = srv.address().port;
   const br = await chromium.launch();
   const pg = await (await br.newContext({ viewport: { width: 420, height: 900 } })).newPage();
+  await pg.addInitScript(() => { window.__wkToday = '2027-01-20'; });   // 2·3호가 모두 열린 뒤(첫 등원일 규칙은 wkly-star-e2e)
   let perr = 0; pg.on('pageerror', e => { perr++; console.log('  ✗ pageerror', e.message); });
   const calls = [];
   await pg.route('**/*', rt => {

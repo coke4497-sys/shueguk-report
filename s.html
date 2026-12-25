@@ -1116,7 +1116,7 @@
   .omr-report td.x{ color:#d0473f; font-weight:700; background:#fcebea; }
   .omr-report .legend{ font-size:12px; color:#8a8590; margin-top:8px; text-align:right; }
 </style>
-<script src="wkly-star.js?v=20261211b"></script>
+<script src="wkly-star.js?v=20261225a"></script>
 <script src="leave_view.js?v=20261225c"></script>
 <script src="me-back.js" data-mode="remember"></script>
 <script src="https://coke4497-sys.github.io/shueguk-hub/assets/snow.js?v=20261204b" async></script>
@@ -2463,9 +2463,40 @@ var LEVELS = [
 var STAR_PATH = '<path d="M12 2l2.9 6.2 6.8.8-5 4.7 1.3 6.7L12 17.1 6 20.4l1.3-6.7-5-4.7 6.8-.8z"/>';
 /* 주간 과제 별 조각 — 이번 호(가장 최근 정규 n주차)의 DAY 를 끝낼 때마다 1/5(고3 1/6)씩 별이 찬다. 조각은 표시만,
  * 진짜 별은 그 호 수행률 91% 이상일 때 +1 (wkly-star.js). */
+/* 새 주간 과제는 그 주 첫 등원일부터 — 그 전에는 목록·남은 수·수행률 모두 앞 주차 것만 (2026-12-25 원장님, 규칙은 wkly-star.js gate) */
+function wkGate(ho){
+  var info = STATE.info || {};
+  var days = [info.classA, info.classB].map(function(x){ return String(x||'').trim().charAt(0); }).filter(Boolean);
+  return WKS.gate({ ho: ho, days: days, att: STATE.ahist || null,
+    today: window.__wkToday || new Date(Date.now() + 9*3600*1000).toISOString().slice(0, 10),
+    submitted: (STATE.homework||[]).some(function(h){ var w = WKS.of(h.code); return h.done && w && w.ho === ho; }) });
+}
+function hwOpenList(){
+  if(typeof WKS === 'undefined') return STATE.homework || [];
+  var g = {};
+  return (STATE.homework||[]).filter(function(h){
+    var w = WKS.of(h.code); if(!w || !(w.ho >= 1)) return true;
+    if(!g[w.ho]) g[w.ho] = wkGate(w.ho);
+    return g[w.ho].open;
+  });
+}
+function wkLockNote(){   // 아직 안 열린 가장 가까운 호 안내
+  if(typeof WKS === 'undefined') return '';
+  var ho = 0, at = '';
+  (STATE.homework||[]).forEach(function(h){
+    var w = WKS.of(h.code); if(!w || !(w.ho >= 1) || (ho && w.ho >= ho)) return;
+    var x = wkGate(w.ho); if(!x.open){ ho = w.ho; at = x.at; }
+  });
+  if(!ho) return '';
+  var m = at.match(/^(\d{4})-(\d{2})-(\d{2})$/), d = m ? ' ' + (+m[2]) + '/' + (+m[3]) + ' (' + '일월화수목금토'.charAt(new Date(Date.UTC(+m[1], m[2]-1, +m[3])).getUTCDay()) + ')' : '';
+  return hwWeekName(HW_REG_FROM - 1 + ho) + ' 과제는 ' + (d ? '첫 등원일' + d + '에 열려요.' : '다음에 등원하는 날 열려요.');
+}
 function wkStarHtml(w){
-  if(!w || !w.cur || !w.cur.n) return '';
-  var o = w.cur, frac = o.star ? 1 : (o.total ? Math.min(1, o.pieces / o.total) : 0);
+  if(!w || !w.hos) return '';
+  var o = null, note = wkLockNote();
+  Object.keys(w.hos).forEach(function(k){ var x = w.hos[k]; if(x.n && (!o || x.ho > o.ho) && wkGate(x.ho).open) o = x; });
+  if(!o) return note ? '<div class="st-wk"><div class="wk-b"><p class="wk-t">주간 과제</p><p class="wk-m">'+esc(note)+'</p></div></div>' : '';
+  var frac = o.star ? 1 : (o.total ? Math.min(1, o.pieces / o.total) : 0);
   wkStarHtml.n = (wkStarHtml.n || 0) + 1;
   var gid = 'wkg' + o.ho + '_' + wkStarHtml.n, y = (24 * (1 - frac)).toFixed(2);
   var svgS = '<svg viewBox="0 0 24 24"><defs><clipPath id="'+gid+'"><rect x="0" y="'+y+'" width="24" height="24"/></clipPath></defs>' +
@@ -2479,12 +2510,13 @@ function wkStarHtml(w){
     days += '<span class="'+(d && d.done ? 'on' : '')+'">'+dk+(d && d.done ? ' ✓' : '')+'</span>';
   }
   var msg = o.star
-    ? '수행률 <b>'+pct+'%</b>, 91%를 넘겨 <b>별 +1</b>을 받았어요!'
-    : '오답하기까지 끝낸 과제 <b>'+o.k+' / '+o.n+'개</b> (수행률 '+pct+'%) · <b>'+need+'개</b>를 끝내면 별 +1';
+    ? '91%를 넘겨 <b>별 +1</b>을 받았어요!'
+    : '오답하기까지 끝낸 과제 <b>'+o.k+' / '+o.n+'개</b> · <b>'+need+'개</b>를 끝내면 별 +1';
   return '<div class="st-wk'+(o.star ? ' got' : '')+'"><div class="wk-star">'+svgS+'</div><div class="wk-b">' +
     '<p class="wk-t">주간 과제 · '+esc(name)+'</p>' +
-    '<p class="wk-n">'+(o.star ? '별 완성!' : '별 조각 '+o.pieces+' / '+o.total)+'</p>' +
-    '<p class="wk-m">'+msg+'</p><div class="wk-days">'+days+'</div></div></div>';
+    '<p class="wk-n">'+(note ? '' : '금주의 ')+'수행률 '+pct+'% · '+(o.star ? '별 완성!' : '별 조각 '+o.pieces+' / '+o.total)+'</p>' +
+    '<p class="wk-m">'+msg+'</p><div class="wk-days">'+days+'</div>' +
+    (note ? '<p class="wk-m">'+esc(note)+'</p>' : '')+'</div></div>';
 }
 function starSvg(on){
   return on
@@ -2677,7 +2709,7 @@ function renderHub(){
   }
 
   // H WORK — 이 학생에게 배정된 과제만 표시. 뱃지는 아직 안 푼 과제만 카운트
-  var hs0 = STATE.homework||[];
+  var hs0 = hwOpenList();
   var hCnt = hs0.filter(function(h){ return !h.done && !h.classDone; }).length;
   var hDesc = hs0.length===0 ? '배정된 과제 없음'
             : (hCnt>0 ? ('풀어야 할 과제 '+hCnt+'건') : '과제 모두 제출 완료');
@@ -3035,6 +3067,8 @@ function ahRefresh(quiet){
     LH.ahLoading = false;
     if (r && r.ok){ STATE.ahist = r.items || []; STATE.ahCounts = r.counts || {}; LH.ahMore = !!r.more; LH.ahFail = false; }
     else { STATE.ahist = STATE.ahist || []; STATE.ahCounts = STATE.ahCounts || {}; LH.ahFail = true; }
+    if ($('starSec').style.display === 'block') renderStars();   // 주간 과제 칸은 출석 기록으로 첫 등원일을 본다(wkGate)
+    if ($('homeworkView').style.display === 'block') renderHomework(true);
     if ($('lhView').style.display === 'block') lhRender();
     else if (quiet && $('hubView').style.display !== 'none') renderHub();
   }).catch(function(){ LH.ahLoading = false; LH.ahFail = true; if (STATE.ahist === undefined) STATE.ahist = []; STATE.ahCounts = STATE.ahCounts || {};
@@ -3932,7 +3966,7 @@ function hwGroupToggle(btn){
   box.classList.toggle('open', on); if(on) HW_GOPEN[k] = 1; else delete HW_GOPEN[k];
 }
 function renderHomework(keepScroll){
-  var hsAll = STATE.homework || [];
+  var hsAll = hwOpenList(), lockNote = wkLockNote();   // 첫 등원일 전인 주간 과제는 뺀다(2026-12-25)
   var hs = hsAll.filter(function(h){ return !h.classDone; });   // 수업에서 확인한 과제는 빼고(2026-11-14)
   var clsN = hsAll.length - hs.length;
   var list = $('homeworkList');
@@ -4003,6 +4037,7 @@ function renderHomework(keepScroll){
     }
   }
   if(clsN) list.innerHTML += '<p class="hw-clsnote">수업 시간에 선생님과 확인한 과제 '+clsN+'개는 목록에서 뺐습니다.</p>';
+  if(lockNote) list.innerHTML = '<p class="hw-clsnote hw-lock">'+esc(lockNote)+'</p>' + list.innerHTML;
   list.innerHTML = hwQaHtml() + list.innerHTML;
   hide('hubView'); $('homeworkView').style.display='block'; if(!keepScroll) window.scrollTo(0,0);
 }
