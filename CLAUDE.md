@@ -815,6 +815,7 @@
 - 한계: 퇴원생 학생 페이지의 [출석 기록] 탭은 비어 보인다(`ch_who_`가 퇴원생을 뺌). 수업 리포트는 정상.
 - 알림톡 `ALIM_TPL_.leaverep`(속성 `ALIM_TPL_LEAVEREP`, 변수 학생명·담당·접근코드, 버튼 '퇴원보고서 보기' = 학생 페이지 주소) — 솔라피에 같은 문구로 등록·심사, 백엔드 재배포 뒤 쓸 수 있다.
 - **적용 상태**: 125 는 2026-12-25 실제 수파베이스에 적용 완료(연결된 Supabase 도구 — 최근 퇴원생 열림·30일 지난 퇴원생 닫힘·재원생 그대로·공개 키 표 거절 확인). 같은 날 솔라피 승인 → 리포트 배포 @169 + alimDiscover 로 템플릿 ID 저장, alimConfig 에서 leaverep 준비됨 확인(실제 발송은 아직 — 첫 발송 때 버튼 주소까지 확인할 것).
+- **보완할 점이 없을 때 = 과목별 공부법**(같은 날 원장님 "독서, 문학, 문법 등의 과목의 특징을 살려서"): leave_report.html `SUBJ`·`subjText` — 최근 4주 수업 내용에서 과목(독서·문학·문법·화법과 작문)과 갈래(과학·기술, 현대시, 한글 맞춤법 …)를 찾아 과목마다 한 줄, 최근 과목부터 셋까지. 과목을 못 찾으면 종전처럼 현재 진도 문장. 문장은 `SUBJ` 표만 고친다.
 - 알림톡 문구는 같은 날 원장님이 준 글 그대로다('학생 페이지는 퇴원 후 30일 후에 삭제됩니다.' 한 줄 — 옛 '아래 버튼을 눌러…'·'30일 동안 열려 있어…' 두 줄 대체). 문구 두 벌 — backend-createReport.gs 와 leave_report.html `TPL`, 고치면 함께.
 - 검증: `LC_ALL=C.UTF-8 NODE_PATH=$(npm root -g) node tools/leave-report-e2e.js [캡처 폴더]`(26건) + `bash tools/leave-report-sql-test.sh`(15건) + alim-stub-test 14절 · student-left-e2e(8) · superstar-leave-e2e(21).
 
