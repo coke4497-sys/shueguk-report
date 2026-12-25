@@ -4541,6 +4541,27 @@ var ALIM_TPL_ = {
           '\n' +
           '※ 이 메시지는 이수경국어학원에 입학 상담을 신청하신 분께 발송됩니다.'
   }
+  ,
+  /* 퇴원보고서 안내(2026-12-25 원장님 "퇴원보고서 알림톡을 만들어주세요" — 최근 4주 진도·잘한 것·보완할 것·인사는 보고서 페이지에).
+   * 보내는 곳 = leave_report.html(퇴원 처리한 학생만, 자동 발송 없음). 학생 페이지는 퇴원 뒤 1달만 열리므로 접근코드 대신
+   * 보고서마다 만든 열쇠(leave_reports.token)로 leave.html 을 연다. 중복 키 = 'L:열쇠'. */
+  leaverep: {
+    label: '퇴원보고서 안내', prop: 'ALIM_TPL_LEAVEREP',
+    vars: ['학생명', '담당', '보고서키'],
+    text: '[이수경국어학원] 퇴원보고서 안내\n' +
+          '퇴원하신 #{학생명} 학생의 퇴원보고서가 완성되었습니다.\n' +
+          '\n' +
+          '▶ 담당 선생님: #{담당}\n' +
+          '▶ 내용: 최근 진도 상황, 잘한 점, 보완할 점\n' +
+          '\n' +
+          '아래 버튼을 누르면 보고서를 확인하실 수 있습니다.\n' +
+          '학생 페이지도 퇴원 후 1달 동안 열려 있어 상세한 진도 상황을 확인하실 수 있습니다.\n' +
+          '그동안 이수경국어학원과 함께해 주셔서 감사합니다.\n' +
+          '\n' +
+          '※ 이 메시지는 퇴원 처리가 완료된 학생의 학부모님께 발송됩니다.',
+    buttons: [{ name: '퇴원보고서 보기', type: 'WL', linkMo: 'https://coke4497-sys.github.io/shueguk-report/leave.html?k=#{보고서키}',
+                linkPc: 'https://coke4497-sys.github.io/shueguk-report/leave.html?k=#{보고서키}' }]
+  }
   // 행사 안내(notice_event)는 2026-09-29 사용자 "행사 안내는 삭제"로 뺐다 — 공지 알림은 일곱 종류(결석까지 8종).
 };
 function alimProps_() { return PropertiesService.getScriptProperties(); }

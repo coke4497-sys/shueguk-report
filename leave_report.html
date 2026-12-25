@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<script src="https://coke4497-sys.github.io/shueguk-hub/assets/teacher-gate.js"></script><!-- 교사 로그인 게이트 -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>퇴원보고서 쓰기 · 슈국</title>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Do+Hyeon&display=swap" rel="stylesheet" />
+<style>
+  *{box-sizing:border-box} body{margin:0;background:#C6D5D2;color:#2A332F;font:15px/1.6 "Gowun Dodum","Apple SD Gothic Neo",sans-serif;padding:0 0 60px;word-break:keep-all}
+  .wrap{max-width:1160px;margin:0 auto;padding:0 16px} .back{display:inline-block;margin:20px 0 0;color:#4F5C56;font-size:14px;text-decoration:none}
+  h1{font:700 25px "Gowun Batang",serif;margin:8px 0 2px} .sub{margin:0 0 14px;color:#4F5C56;font-size:14px}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start} .cols>*{min-width:0} @media(max-width:900px){.cols{grid-template-columns:1fr}}
+  .card{background:#fff;border-radius:18px;padding:18px;margin-bottom:14px} .card h2{font:700 17px "Gowun Batang",serif;margin:0 0 8px}
+  label.l{display:block;font-weight:700;font-size:14px;margin:14px 0 4px} .h{font-size:13px;color:#65726B;margin:0 0 6px}
+  input[type=text],textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid #DFE5E1;border-radius:12px;background:#FAFBF9;color:inherit} textarea{min-height:120px;resize:vertical;line-height:1.7}
+  button{font:inherit;border:0;border-radius:12px;padding:11px 16px;cursor:pointer;background:#F2F5F3;color:#4F5C56} button:disabled{opacity:.45;cursor:default}
+  button.p{background:#5A4A6A;color:#fff;font-weight:700} button.v{background:#EDE4F4;color:#5A4A6A;font-weight:700} .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+  .hit{display:block;width:100%;text-align:left;margin-top:6px} .ref{background:#F6F7F4;border-radius:12px;padding:12px 14px;font-size:14px;max-height:280px;overflow:auto} .ref p{margin:0 0 6px}
+  .w{display:inline-flex;gap:6px;align-items:center;background:#F2F5F3;border-radius:999px;padding:7px 14px} .w.off{opacity:.5} .st{font-size:14px;margin:10px 0 0;min-height:1.4em} .err{color:#A8433A} .ok{color:#3A6B4F}
+  .pv{white-space:pre-wrap;background:#FBF6E6;border-radius:12px;padding:12px 14px;font-size:14px;margin-top:10px} .side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;border-radius:20px} @media(max-width:900px){.side{position:static;max-height:none}}
+</style>
+<script>
+/* ── 조용한 교사 인증 (analyses.html 과 같은 조각) ───────────────────────────
+ * 이 화면이 읽는 표(class_notes·hwcheck_records·attendance 등)는 교사만 읽을 수 있다.
+ * 학생이 여는 페이지에는 절대 넣지 말 것. 페이지의 첫 스크립트 자리를 지킬 것. */
+(function(){
+  var SB_URL = 'https://bangdbhqpphqqdwcledg.supabase.co';
+  var SB_KEY = 'sb_publishable_dE9d1KIbpgYaQkaS2MSrlg_-7SiRJuT';
+  var tok = null, until = 0, pending = null;
+  var raw = window.fetch.bind(window);
+  var PS_KEY = 'shueguk_teacher_session_v2';   // 허브 개인 로그인 (2026-11-22 공용 교사 계정 폐지 — 누가 했는지 남기려고)
+  var forceRefresh = false;
+  try { localStorage.removeItem('sb_teacher_tok_v1'); } catch(e){}   // 옛 공용 계정 신분증 지우기
+  function personalTok(){
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(PS_KEY) || 'null'); } catch(e){}
+    if (!s || !s.access_token) return Promise.reject(new Error('no personal login'));
+    var now = Math.floor(Date.now() / 1000), force = forceRefresh;
+    forceRefresh = false;
+    if (!s.refresh_token || (!force && Number(s.expires_at) > now + 90)) return Promise.resolve(s);
+    return raw(SB_URL + '/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST',
+      headers: { 'apikey': SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: s.refresh_token })
+    }).then(function(r){ return r.json(); }).then(function(d){
+      if (!d || !d.access_token) return s;
+      var n = { access_token: d.access_token, refresh_token: d.refresh_token || s.refresh_token,
+                expires_at: Number(d.expires_at || (now + Number(d.expires_in || 3600))), user: d.user || s.user || null };
+      try { localStorage.setItem(PS_KEY, JSON.stringify(n)); } catch(e){}
+      return n;
+    }, function(){ return s; });
+  }
+  window.__sbRawFetch = raw;
+  var TOK_LS = 'sb_teacher_tok_v1';
+  function cachedTok(){
+    try {
+      var c = JSON.parse(localStorage.getItem(TOK_LS) || 'null');
+      if (c && c.t && c.u > Date.now()){ tok = c.t; until = c.u; return true; }
+    } catch(e){}
+    return false;
+  }
+  function auth(){
+    if (tok && Date.now() < until) return Promise.resolve(tok);
+    if (pending) return pending;
+    var req = personalTok().then(function(s){
+      tok = s.access_token;
+      until = Math.min(Number(s.expires_at) * 1000 - 90000, Date.now() + 3600000);   // 만료 90초 전에 다시 본다
+      return tok;
+    });
+    var late = new Promise(function(_, rej){ setTimeout(function(){ rej(new Error('teacher auth timeout')); }, 10000); });
+    pending = Promise.race([req, late]).then(function(t){ pending = null; return t; },
+                                            function(e){ pending = null; throw e; });
+    return pending;
+  }
+  function withAuth(url, opts, t){
+    var src = (opts && opts.headers) || {}, h = {};
+    if (src.forEach && !src.hasOwnProperty) src.forEach(function(v, k){ h[k] = v; });
+    else for (var k in src) h[k] = src[k];
+    h['apikey'] = SB_KEY;
+    h['Authorization'] = 'Bearer ' + t;
+    var o = {}; for (var k2 in (opts || {})) o[k2] = opts[k2];
+    o.headers = h;
+    return o;
+  }
+  window.fetch = function(url, opts){
+    var u = (typeof url === 'string') ? url : ((url && url.url) || '');
+    if (u.indexOf(SB_URL + '/rest/v1') !== 0) return raw(url, opts);
+    return auth().then(function(t){
+      return raw(url, withAuth(url, opts, t)).then(function(r){
+        if (r.status !== 401) return r;
+        tok = null; until = 0;
+        try { localStorage.removeItem(TOK_LS); } catch(e){}
+        return auth().then(function(t2){ return raw(url, withAuth(url, opts, t2)); });
+      });
+    }, function(){ return raw(url, opts); });
+  };
+})();
+</script>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="superstar.html#out">← 아웃 슈스</a>
+  <h1>퇴원보고서 쓰기</h1>
+  <p class="sub">최근 진도 상황은 마지막 등원일까지 4주간의 수업 리포트에서 가져옵니다. 잘한 점과 보완할 점을 적은 뒤 학부모님께 알림톡으로 보내 주세요.</p>
+  <div class="card" id="find"><h2>학생 찾기</h2><input type="text" id="q" placeholder="학생 이름" autocomplete="off"><div id="hits"></div></div>
+  <p class="st" id="top"></p>
+  <div class="cols" id="ed" hidden>
+    <div>
+      <div class="card">
+        <h2 id="who"></h2>
+        <label class="l" for="teacher">담당 선생님 이름</label><input type="text" id="teacher" maxlength="40">
+        <label class="l">최근 진도 상황 (4주)</label><p class="h">한 줄이 수업 하나입니다. 결석한 수업은 넣지 않았어요. 줄을 고치거나 지울 수 있습니다.</p>
+        <div id="prog"></div><div class="row"><button type="button" id="reprog">수업 리포트에서 다시 불러오기</button></div>
+        <label class="l" for="good">잘한 점</label><textarea id="good" maxlength="3000"></textarea>
+        <label class="l" for="improve">보완할 점</label><textarea id="improve" maxlength="3000"></textarea>
+        <label class="l" for="greet">인사말</label><textarea id="greet" maxlength="3000"></textarea>
+        <div class="row"><button type="button" class="v" id="save">저장</button></div><p class="st" id="sst"></p>
+      </div>
+      <div class="card"><h2>쓸 때 참고할 기록</h2><p class="h">최근 3개월 기록이며 선생님만 보는 칸입니다. 보고서에는 나가지 않아요.</p><div class="ref" id="ref"></div></div>
+      <div class="card"><h2>알림톡 보내기</h2><p class="h" id="ast">알림톡 준비 상태를 확인하는 중입니다.</p><div class="row" id="ws"></div><div class="pv" id="pv"></div>
+        <div class="row"><button type="button" class="p" id="send" disabled>저장하고 알림톡 보내기</button><button type="button" id="copy">보고서 링크 복사</button><button type="button" id="close" hidden>보고서 링크 닫기</button></div><p class="st" id="mst"></p></div>
+    </div>
+    <div class="side" id="view"></div>
+  </div>
+</div>
+<script src="teacher-name.js"></script><script src="activity.js"></script><script src="leave_view.js?v=20261225b"></script>
+<script>
+/* 퇴원보고서 (2026-12-25 원장님 — 최근 4주 진도 · 잘한 것 · 보완할 것 · 인사). 표 leave_reports(125), 학부모님 화면 leave.html.
+ * 잘한 점·보완할 점은 선생님이 쓴다(자동으로 지어내지 않는다). 자동 발송 없음 — 확인 창을 거쳐야 간다. */
+(function(){
+  var SB='https://bangdbhqpphqqdwcledg.supabase.co/rest/v1', K='sb_publishable_dE9d1KIbpgYaQkaS2MSrlg_-7SiRJuT';
+  var ENDPOINT='https://script.google.com/macros/s/AKfycbzhCncBwn-JlqXARC3wfrWUCuNHzlNK2df0bdhx-w78Xr8mzYUcIYZOJdRi9N4bHtsb/exec', PW='sh';
+  var PAGE='https://coke4497-sys.github.io/shueguk-report/leave.html?k=';
+  var $=function(i){ return document.getElementById(i); }, esc=LeaveView.esc, plain=LeaveView.plain;
+  var S=null, R=null, READY=false, DIRTY=false, BY='', SENDING=false;
+  // 누가 썼는지 남기려고 저장·보내기 전에 로그인 이름을 기다린다(못 찾으면 3초 뒤 빈 이름으로)
+  var NAME=window.shuegukTeacherName?Promise.race([shuegukTeacherName(),new Promise(function(r){ setTimeout(r,3000); })]).then(function(n){ BY=n||''; },function(){}):Promise.resolve();
+  function sb(m,p,b){ return fetch(SB+p,{method:m,headers:{'apikey':K,'Content-Type':'application/json','Prefer':'return=representation'},body:b?JSON.stringify(b):undefined})
+    .then(function(r){ return r.text().then(function(t){ if(!r.ok) throw new Error(/leave_reports|left_on/.test(p)&&(r.status===404||/PGRST205|42703/.test(t))?'데이터베이스 준비(125)가 아직 되지 않았습니다.':(r.status===401||r.status===403?'허브에 다시 로그인해 주세요.':'서버 오류 '+r.status)); return t?JSON.parse(t):[]; }); }); }
+  function st(i,t,c){ $(i).textContent=t||''; $(i).className='st '+(c||''); }
+  function kst(){ return new Date(Date.now()+9*36e5).toISOString().slice(0,10); }
+  function back3(y){ var d=new Date(y+'T00:00:00Z'), day=d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth()-3); var last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate(); d.setUTCDate(Math.min(day,last)); return d.toISOString().slice(0,10); }
+  var T=null, SEQ=0;
+  $('q').addEventListener('input',function(){ clearTimeout(T); T=setTimeout(function(){ var q=$('q').value.trim(), n=++SEQ; if(q.length<2){ $('hits').innerHTML=''; return; }
+    sb('GET','/students?select=id,name,school,grade,enrolled&name=ilike.*'+encodeURIComponent(q)+'*&order=name&limit=20').then(function(l){ if(n!==SEQ) return;
+      $('hits').innerHTML=l.map(function(s){ return '<button type="button" class="hit" data-id="'+s.id+'">'+esc(s.name)+' · '+esc(s.school)+' · '+esc(s.grade)+(s.enrolled?' · '+esc(s.enrolled):'')+'</button>'; }).join('')||'<p class="h">찾은 학생이 없습니다.</p>'; })
+      .catch(function(e){ st('top',e.message,'err'); }); },300); });
+  $('hits').addEventListener('click',function(e){ var b=e.target.closest('[data-id]'); if(!b) return; if(DIRTY&&!confirm('저장하지 않은 글이 있습니다. 다른 학생을 열까요?')) return; open('id=eq.'+b.dataset.id); });
+  var COLS='id,left_on,name,school,grade,teacher,code,enrolled,student_id,phone_student,phone_parent1,phone_parent2', L=[];
+  function lessons(code){ return sb('GET','/class_reports?select=ymd,part,class_name,body&published=is.true&code=eq.'+encodeURIComponent(code)+'&order=ymd.desc&limit=200'); }
+  function back4w(y){ return new Date(Date.parse(y+'T00:00:00Z')-27*864e5).toISOString().slice(0,10); }
+  function until(y){ if(!y) return ''; var d=new Date(y+'T00:00:00Z'), m=d.getUTCMonth(), t=new Date(Date.UTC(d.getUTCFullYear(),m+2,0)); return new Date(Date.UTC(d.getUTCFullYear(),m+1,Math.min(d.getUTCDate(),t.getUTCDate()))).toISOString().slice(0,10); }
+  function build(l){ // 마지막 등원일부터 거꾸로 4주, 결석한 수업은 뺀다
+    var on=l.filter(function(x){ return (x.body||{}).attend!=='결석'; }), to=on.length?on[0].ymd:'', from=to?back4w(to):'', M={}, first='';
+    on.filter(function(x){ return x.ymd>=from; }).reverse().forEach(function(x){ var b=x.body||{}, t=String(b.summary||'').replace(/\s+/g,' ').trim().replace(/^이번 (수업에서는|수업에는|시간에는) /,'')||(b.units||[]).join(', ');
+      if(!t) return; first=first||x.ymd; var m=x.ymd.slice(0,7), d=(+x.ymd.slice(5,7))+'/'+(+x.ymd.slice(8,10)); (M[m]=M[m]||[]).push(d+' '+t); });
+    return { from:first||null, to:first?to:null, progress:Object.keys(M).sort().map(function(m){ return {m:m,lines:M[m]}; }) }; }
+  function greet(n){ return '그동안 '+plain(n)+' 학생을 믿고 맡겨 주셔서 진심으로 감사합니다.\n함께한 시간이 앞으로의 국어 공부에 든든한 바탕이 되기를 바랍니다.\n언제든 도움이 필요하면 편하게 연락 주세요.'; }
+  function progDraw(){ $('prog').innerHTML=(R.progress||[]).map(function(x){ return '<label class="h">'+(+x.m.slice(5,7))+'월<textarea data-m="'+esc(x.m)+'">'+esc(x.lines.join('\n'))+'</textarea></label>'; }).join('')||'<p class="h">최근 4주 안에 공개된 수업 리포트가 없습니다. 아래에 직접 적어 주세요.</p><textarea data-m="'+kst().slice(0,7)+'"></textarea>'; }
+  function read(){ R.teacher=$('teacher').value.trim().replace(/\s*선생님$/,''); R.good=$('good').value; R.improve=$('improve').value; R.greet=$('greet').value;
+    R.progress=[].map.call(document.querySelectorAll('#prog textarea'),function(t){ return {m:t.dataset.m,lines:t.value.split('\n').map(function(x){ return x.trim(); }).filter(Boolean)}; }).filter(function(x){ return x.lines.length; }); }
+  function view(){ $('view').innerHTML=LeaveView.html({name:R.name,school:R.school,grade:R.grade,teacher:R.teacher,from:R.from_ymd,to:R.to_ymd,progress:R.progress,good:R.good,improve:R.improve,greet:R.greet,until:S&&until(S.left_on)>=kst()?until(S.left_on):'',page:S&&S.code});
+    $('pv').textContent=TPL.replace('#{학생명}',plain(R.name)).replace('#{담당}',R.teacher||'(담당 선생님)')+'\n\n[퇴원보고서 보기]'; }
+  // 문구는 backend-createReport.gs ALIM_TPL_.leaverep 과 같아야 한다(미리보기용 사본 — alimConfig 응답이 오면 그것으로 바꾼다)
+  var TPL='[이수경국어학원] 퇴원보고서 안내\n퇴원하신 #{학생명} 학생의 퇴원보고서가 완성되었습니다.\n\n▶ 담당 선생님: #{담당}\n▶ 내용: 최근 진도 상황, 잘한 점, 보완할 점\n\n아래 버튼을 누르면 보고서를 확인하실 수 있습니다.\n학생 페이지도 퇴원 후 1달 동안 열려 있어 상세한 진도 상황을 확인하실 수 있습니다.\n그동안 이수경국어학원과 함께해 주셔서 감사합니다.\n\n※ 이 메시지는 퇴원 처리가 완료된 학생의 학부모님께 발송됩니다.';
+  function open(cond){ var n=++SEQ; st('top','불러오는 중입니다.'); S=null;
+    sb('GET','/students?select='+COLS+'&'+cond+'&limit=2').then(function(l){ if(l.length!==1) throw new Error('학생을 찾지 못했습니다. 이름으로 찾아 주세요.');
+      var s=l[0]; return Promise.all([ s.code?lessons(s.code):[], sb('GET','/leave_reports?student_id=eq.'+s.id) ]).then(function(a){ if(n!==SEQ) return;
+        S=s; L=a[0]; R=a[1][0]||null;
+        if(!R){ var b=build(L); R={name:s.name,school:s.school||'',grade:s.grade||'',teacher:(s.teacher||'').replace(/\s*선생님$/,''),from_ymd:b.from,to_ymd:b.to,progress:b.progress,good:'',improve:'',greet:greet(s.name),sent:[]}; }
+        $('hits').innerHTML=''; $('q').value=''; $('ed').hidden=false; $('who').textContent=s.name+' · '+(s.school||'')+' · '+(s.grade||'')+(s.enrolled==='퇴원'?' · 퇴원':'');
+        $('teacher').value=R.teacher; $('good').value=R.good; $('improve').value=R.improve; $('greet').value=R.greet; progDraw(); ref(); whos(); view(); DIRTY=false; state(); st('sst',''); st('mst','');
+        st('top',s.enrolled==='퇴원'?'':'아직 퇴원 처리하지 않은 학생입니다. 보고서는 쓸 수 있고, 알림톡은 퇴원 처리 뒤에 보낼 수 있어요.'); }); })
+    .catch(function(e){ if(n===SEQ) st('top',e.message,'err'); }); }
+  function ref(){ var from=L.length?back3(L[0].ymd):'', l=L.filter(function(x){ return x.ymd>=from; }), c={}, a={}, hw=[], cm=[];
+    l.forEach(function(x){ var b=x.body||{}, h=b.hw||{}; c[b.attend]=(c[b.attend]||0)+1; if(b.attitude) a[b.attitude]=(a[b.attitude]||0)+1; if(!h.none&&typeof h.pct==='number'&&(!h.missing||h.pct===0)) hw.push(h.pct);
+      if(b.comment) cm.push((+x.ymd.slice(5,7))+'/'+(+x.ymd.slice(8,10))+' '+b.comment); });
+    var j=function(o){ return Object.keys(o).map(function(k){ return k+' '+o[k]; }).join(' · '); };
+    $('ref').innerHTML=l.length?'<p><b>출석</b> '+esc(j(c))+'</p>'+(j(a)?'<p><b>수업 태도</b> '+esc(j(a))+'</p>':'')+(hw.length?'<p><b>과제 검사 평균</b> '+Math.round(hw.reduce(function(x,y){return x+y;},0)/hw.length)+'% ('+hw.length+'회)</p>':'')+'<p><b>선생님 코멘트</b></p>'+(cm.map(function(x){ return '<p>'+esc(x)+'</p>'; }).join('')||'<p>적힌 코멘트가 없습니다.</p>'):'<p>공개된 수업 리포트가 없습니다.</p>'; }
+  function whos(){ var ws=[['학부모1','학부모님1',S.phone_parent1,1],['학부모2','학부모님2',S.phone_parent2,1],['학생','학생',S.phone_student,0]];
+    $('ws').innerHTML=ws.map(function(w){ return '<label class="w'+(w[2]?'':' off')+'"><input type="checkbox" value="'+w[0]+'" data-to="'+esc(w[2]||'')+'"'+(w[2]?(w[3]?' checked':''):' disabled')+'>'+w[1]+(w[2]?'':' (번호 없음)')+'</label>'; }).join(''); }
+  function state(){ $('send').disabled=SENDING||!READY||!S||S.enrolled!=='퇴원'; $('close').hidden=!(R&&R.published_at);
+    var l=(R&&R.sent||[]).slice(-1)[0]; if(l&&!$('mst').textContent) st('mst','마지막으로 보냄: '+l.at+' · '+(l.who||[]).join(', ')+(l.by?' · '+l.by:''),'ok'); }
+  $('ed').addEventListener('input',function(e){ if(!R||e.target.closest('#ws')) return; DIRTY=true; read(); view(); st('sst','저장하지 않은 글이 있습니다.'); });
+  $('reprog').onclick=function(){ if(!S||!confirm('적어 둔 진도를 지우고 수업 리포트에서 다시 불러올까요?')) return; var n=SEQ;
+    (S.code?lessons(S.code):Promise.resolve([])).then(function(l){ if(n!==SEQ) return; L=l; var b=build(l); R.progress=b.progress; R.from_ymd=b.from; R.to_ymd=b.to; progDraw(); ref(); view(); DIRTY=true; st('sst','저장하지 않은 글이 있습니다.'); }).catch(function(e){ st('sst',e.message,'err'); }); };
+  function save(extra){ var s0=S; return NAME.then(function(){ if(S!==s0) throw new Error('다른 학생을 열어 저장을 멈췄습니다.'); return save2(extra); }); }
+  function save2(extra){ read(); var b={student_id:S.id,name:R.name,school:R.school,grade:R.grade,teacher:R.teacher,from_ymd:R.from_ymd,to_ymd:R.to_ymd,progress:R.progress,good:R.good,improve:R.improve,greet:R.greet,updated_by_name:BY,updated_at:new Date().toISOString()};
+    for(var k in (extra||{})) b[k]=extra[k]; var cur=R, snap=JSON.stringify([R.teacher,R.progress,R.good,R.improve,R.greet]);
+    return sb(cur.id?'PATCH':'POST','/leave_reports'+(cur.id?'?id=eq.'+cur.id:''),b).then(function(l){ if(!l.length) throw new Error('저장된 보고서를 찾지 못했습니다. 새로고침해 주세요.');
+      ['id','token','published_at','sent'].forEach(function(k){ cur[k]=l[0][k]; });
+      if(cur===R&&snap===JSON.stringify([R.teacher,R.progress,R.good,R.improve,R.greet])){ DIRTY=false; st('sst','저장했습니다.','ok'); } return l[0]; }); }
+  function full(){ read(); var m=[]; if(!R.teacher) m.push('담당 선생님'); if(!R.progress.length) m.push('진도 상황'); if(!R.good.trim()) m.push('잘한 점'); if(!R.improve.trim()) m.push('보완할 점'); if(!R.greet.trim()) m.push('인사말');
+    if(m.length){ st('mst',m.join(' · ')+' 칸이 비어 있습니다.','err'); return false; } return true; }
+  $('save').onclick=function(){ if(!S) return; $('save').disabled=true; save().catch(function(e){ st('sst','저장하지 못했습니다: '+e.message,'err'); }).then(function(){ $('save').disabled=false; state(); }); };
+  $('copy').onclick=function(){ if(!S||!full()) return; if(!R.published_at&&!confirm('링크를 아는 분은 누구나 이 보고서를 볼 수 있게 됩니다. 링크를 열까요?')) return;
+    save(R.published_at?{}:{published_at:new Date().toISOString()}).then(function(r){ state(); return navigator.clipboard.writeText(PAGE+r.token).then(function(){ st('mst','보고서 링크를 복사했습니다.','ok'); },function(){ st('mst',PAGE+r.token); }); }).catch(function(e){ st('mst',e.message,'err'); }); };
+  $('close').onclick=function(){ if(!confirm('보고서 링크를 닫을까요? 이미 보낸 알림톡의 버튼으로도 열리지 않습니다.')) return; save({published_at:null}).then(function(){ st('mst','보고서 링크를 닫았습니다.','ok'); state(); }).catch(function(e){ st('mst',e.message,'err'); }); };
+  $('send').onclick=function(){ if(!READY||SENDING||!full()) return; var seen={}, w=[].filter.call(document.querySelectorAll('#ws input:checked'),function(x){ var t=x.dataset.to.replace(/\D/g,''); if(!t||seen[t]) return false; return seen[t]=1; });
+    if(!w.length){ st('mst','받는 분을 한 분 이상 골라 주세요.','err'); return; }
+    if(!confirm(plain(R.name)+' 학생의 퇴원보고서를 '+w.map(function(x){ return x.value.replace('학부모','학부모님'); }).join(', ')+'께 보낼까요?')) return;
+    SENDING=true; state(); st('mst','보내는 중입니다.'); var s=S, r=R, who=w.map(function(x){ return {who:x.value,to:x.dataset.to}; });
+    save(r.published_at?{}:{published_at:new Date().toISOString()}).then(function(row){
+      return fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'alimSend',pw:PW,kind:'leaverep',by:BY,items:who.map(function(x){
+        return {student:s.name,to:x.to,who:x.who,cls:'퇴원',date:'L:'+row.token,vars:{'학생명':plain(r.name),'담당':r.teacher,'보고서키':row.token}}; })})}).then(function(x){ return x.json(); });
+    }).then(function(res){ if(!res||res.result!=='success') throw new Error(res&&res.message||'알 수 없는 답');
+      var good=(res.sent||[]).filter(function(x){ return x.ok&&!x.dup; }), dup=(res.sent||[]).filter(function(x){ return x.dup; }), bad=(res.sent||[]).filter(function(x){ return !x.ok; });
+      var t=(good.length?good.length+'분께 보냈습니다. ':'')+(dup.length?'최근 7일 안에 이미 받은 '+dup.length+'분은 건너뛰었어요. ':'')+(bad.length?'못 보낸 분: '+bad.map(function(x){ return x.who+' ('+x.message+')'; }).join(', '):'');
+      if(R===r) st('mst',t,bad.length?'err':'ok');
+      if(!good.length) return; var log=(r.sent||[]).concat({at:new Date(Date.now()+9*36e5).toISOString().slice(0,16).replace('T',' '),by:BY,who:good.map(function(x){ return x.who.replace('학부모','학부모님'); })});
+      try{ window.shuegukActivity&&shuegukActivity('알림톡','퇴원보고서',s.name,good.length+'분',true); }catch(e){}
+      return sb('PATCH','/leave_reports?id=eq.'+r.id,{sent:log}).then(function(){ r.sent=log; },function(){}); })
+    .catch(function(e){ if(R===r) st('mst','보냈는지 확인하지 못했습니다: '+e.message+' 다시 눌러도 이미 받은 분께는 두 번 가지 않습니다.','err'); }).then(function(){ SENDING=false; state(); }); };
+  window.addEventListener('beforeunload',function(e){ if(DIRTY){ e.preventDefault(); e.returnValue=''; } });
+  
+  fetch(ENDPOINT+'?action=alimConfig&pw='+PW+'&t='+Date.now()).then(function(r){ return r.json(); }).then(function(c){ var t=c&&c.templates&&c.templates.leaverep; READY=!!(c&&c.ready&&t&&t.ready); if(t&&t.text) TPL=t.text;
+    $('ast').textContent=READY?'받는 분을 확인하고 보내 주세요. 자동으로 보내지 않습니다.':'카카오 심사가 끝나면 보낼 수 있습니다. 그전에는 [보고서 링크 복사]로 전해 주세요.'; state(); if(R) view(); })
+    .catch(function(){ $('ast').textContent='알림톡 상태를 확인하지 못했습니다. 새로고침해 주세요.'; });
+  var c=new URLSearchParams(location.search).get('code'); if(c) open('code=eq.'+encodeURIComponent(c));
+})();
+</script>
+</body>
+</html>

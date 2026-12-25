@@ -1656,6 +1656,8 @@ function showError(title, msg){
 /* 퇴원생 페이지는 선생님만 본다 (2026-11-20 원장님, 088) — 이 기기에 허브 개인 로그인이 있으면 그 신분으로
  * student_bundle 을 불러 서버가 활성 교사인지 판단한다. 학생·학부모님 기기에는 로그인이 없어 공개 키로 부른다. */
 var LEFT_STU_RE = /^(퇴원|n|no|off|x|중단|비재원)$/i;
+// 퇴원한 날부터 1달은 학생·학부모님께도 열린다(2026-12-25 원장님, 125 — 날짜는 서버가 준 left_until)
+function leftOpen(info){ var u = String((info && info.leftUntil) || ''); return !!u && u >= new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); }
 var TEACHER_TOK = null;   // null = 아직 안 봄, '' = 로그인 없음
 function teacherTok(){
   if (TEACHER_TOK !== null) return Promise.resolve(TEACHER_TOK);
@@ -1907,7 +1909,7 @@ function api(extra){
       var info = { id: sid, name: tr(me.name), school: String(me.school || ''), grade: String(me.grade || ''),
                    teacher: String(me.teacher || ''), nsTeacher: String(me.ns_teacher || ''), memo: String(me.memo || ''), classA: String(me.class_a || ''),
                    classB: String(me.class_b || ''), progress: String(me.naeshin_a || ''), checkup: String(me.naeshin_b || ''),
-                   enrolled: String(me.enrolled || '') };
+                   enrolled: String(me.enrolled || ''), leftUntil: String(me.left_until || '') };
       var myBase = baseName(info.name);
       var shareCount = B.share_count || 0, nameDupCount = B.name_dup_count || 0;
       var siblingShared = shareCount > 1;
@@ -2594,7 +2596,7 @@ function renderHub(){
   var en = String(info.enrolled||'').trim();
   if(en && en!=='재원'){
     var b=$('s_badge');
-    b.textContent = LEFT_STU_RE.test(en) ? en + ' · 선생님만 보는 화면' : en;
+    b.textContent = !LEFT_STU_RE.test(en) ? en : leftOpen(info) ? en + ' · ' + info.leftUntil.replace(/^(\d+)-0?(\d+)-0?(\d+).*/, '$1. $2. $3.') + '까지 볼 수 있어요' : en + ' · 선생님만 보는 화면';
     b.style.display='inline-block';
   }
 
@@ -6160,7 +6162,7 @@ function boot(){
   teacherTok().then(function(){ return api(''); })
     .then(function(d){
       // 퇴원생 페이지 — 선생님(허브 개인 로그인)만 본다 (2026-11-20, 088). 예비 경로(옛 백엔드)로 온 경우도 여기서 막는다.
-      if(d.result==='left' || (d.result==='success' && d.info && LEFT_STU_RE.test(String(d.info.enrolled||'').trim()) && !TEACHER_TOK)){
+      if(d.result==='left' || (d.result==='success' && d.info && LEFT_STU_RE.test(String(d.info.enrolled||'').trim()) && !leftOpen(d.info) && !TEACHER_TOK)){
         showError('열람할 수 없는 페이지입니다', '학원 수강이 끝난 학생의 페이지예요. 궁금한 점은 학원으로 문의해 주세요.');
         return;
       }
