@@ -160,10 +160,45 @@
   // 초안 — 출석률·과제 수행률을 기준과 견줘 잘한 점/보완할 점 한쪽에 적는다. 기준은 이 표만 고친다(지각은 출석으로 센다)
   var RULE={attend:90,hw:80};
   function hwPct(x){ var h=(x.body||{}).hw||{}; return h.none||typeof h.pct!=='number'||(x.part==='진도'&&h.pct===0)?null:h.pct; } // 진도 수업의 0%는 검사하지 않은 기록이라 뺀다
+  // 과제 수행률 — 검사한 과제마다 가장 잘 해낸 결과를 평균한다. 내신 기간 리포트의 %는 아직 검사하지 않은 과제까지 나누어 실제보다 낮다(2026-12-25)
+  function hwRate(w){ var T={}, put=function(k,v){ T[k]=Math.max(T[k]===undefined?-1:T[k],v); };
+    w.forEach(function(x){ var h=(x.body||{}).hw||{}, it=h.items||[], g={}; if(hwPct(x)===null) return;
+      if(!it.length||it.some(function(i){ return /\(주간지 검사\)$/.test(i.name); })){ put(x.ymd+'|'+x.part,h.pct/100); return; }
+      it.forEach(function(i){ var k=String(i.name).replace(/ \([^()]*\)$/,''), a=g[k]=g[k]||[0,0]; a[0]+=+i.score||0; a[1]+=+i.max||0; });
+      Object.keys(g).forEach(function(k){ if(g[k][1]) put(k,g[k][0]/g[k][1]); }); (h.missing_items||[]).forEach(function(k){ if(!g[k]) put(k,0); }); });
+    var v=Object.keys(T).map(function(k){ return T[k]; }); return {n:v.length,pct:v.length?Math.round(v.reduce(function(a,b){ return a+b; },0)/v.length*100):null}; }
   function stat(l){ var on=l.filter(function(x){ return x.body&&/^(출석|지각)$/.test(x.body.attend); }), to=on.length?on[0].ymd:''; if(!to) return null; var from=back4w(to);
     var w=l.filter(function(x){ return x.ymd>=from&&x.ymd<=to&&/^(출석|지각|결석)$/.test((x.body||{}).attend); }), c=w.filter(function(x){ return x.body.attend!=='결석'; }).length;
-    var h=w.map(hwPct).filter(function(p){ return p!==null; }), last=on.filter(function(x){ return x.ymd>=from&&(x.body.summary||(x.body.units||[]).length); })[0];
-    return {all:w.length,came:c,attend:Math.round(c/w.length*100),hw:h.length?Math.round(h.reduce(function(a,b){ return a+b; },0)/h.length):null,hwN:h.length,last:last?last.body:null}; }
+    var h=hwRate(w), last=on.filter(function(x){ return x.ymd>=from&&(x.body.summary||(x.body.units||[]).length); })[0];
+    return {all:w.length,came:c,attend:Math.round(c/w.length*100),hw:h.pct,hwN:h.n,last:last?last.body:null}; }
+  // 보완할 점이 없을 때 — 최근 4주에 공부한 과목마다 그 과목 공부법 한 줄(2026-12-25 원장님 "과목의 특징을 살려서"). 위에서 먼저 맞는 갈래를 쓴다
+  var SUBJ=[
+    ['독서',/독서|(과학|기술|인문|사회|경제|예술)[^.]{0,12}지문|문단 읽기|주제 통합/,[
+      [/과학|기술/,'과학·기술','낯선 용어의 뜻을 표시하고 원리와 과정이 이어지는 순서를 정리하며 읽으면, 정보가 많은 지문도 정확하게 이해할 수 있어요.'],
+      [/경제|사회 |민법|상법|헌법|법률/,'사회','개념의 정의와 조건을 구분하고 원인과 결과를 화살표로 이어 보며 읽으면, 복잡한 관계도 분명하게 정리돼요.'],
+      [/인문|철학|논리/,'인문','학자마다 주장과 근거를 나누어 견주며 읽으면, 관점의 공통점과 차이점을 묻는 문항에 강해져요.'],
+      [/예술/,'예술','작품의 특징과 그 배경이 되는 이론을 짝지어 읽으면, 글의 흐름을 놓치지 않을 수 있어요.'],
+      [/./,'','문단마다 중심 내용을 한 줄로 정리하고 지문에서 근거를 찾아 답하는 습관을 이어 가길 바랍니다.']]],
+    ['문학',/문학|현대시|고전\s*시가|소설|시조|수필|희곡|시적 |화자|상춘곡|제망매가|춘향전|이생규장전/,[
+      [/고전\s*시가|시조|상춘곡|제망매가/,'고전 시가','자주 나오는 옛말의 뜻을 익히고 화자의 상황과 정서를 먼저 파악하면, 처음 보는 작품도 차분히 읽을 수 있어요.'],
+      [/현대시|시적 |화자/,'현대시','화자가 놓인 상황과 정서를 먼저 파악하고 시어와 표현의 효과를 근거와 함께 정리하는 연습을 이어 가길 바랍니다.'],
+      [/고전\s*소설|춘향전|이생규장전/,'고전 소설','인물 관계를 정리하고 사건의 흐름을 따라가며 읽으면, 긴 지문도 빠르게 이해할 수 있어요.'],
+      [/소설/,'소설','인물의 심리와 갈등이 바뀌는 지점을 표시하고 서술자의 시선을 살피며 읽는 연습을 이어 가길 바랍니다.'],
+      [/./,'','작품 속 상황과 인물의 정서를 먼저 파악하고, 〈보기〉와 작품에서 근거를 찾아 선지를 판단하는 연습을 이어 가길 바랍니다.']]],
+    ['문법',/문법|음운|형태소|맞춤법|표준 발음|띄어쓰기|단어의 짜임|어근|접사|(중세|고대|근대) ?국어|국어사|품사|문장 성분/,[
+      [/(중세|고대|근대) ?국어|국어사/,'국어사','옛 문장을 현대어와 나란히 놓고 달라진 점을 표시하며 복습하면, 처음 보는 자료도 스스로 분석할 수 있어요.'],
+      [/형태소|단어의 짜임|어근|접사/,'단어와 형태소','단어를 가장 작은 뜻의 단위까지 나누고 그렇게 나눈 까닭을 말로 설명해 보면, 개념이 분명해져요.'],
+      [/음운|표준 발음/,'음운','소리가 바뀌는 과정을 단계마다 직접 적어 보면, 예외가 섞인 문항에서도 흔들리지 않아요.'],
+      [/맞춤법|띄어쓰기/,'한글 맞춤법','규정을 외우는 데서 그치지 않고 예시 단어에 직접 적용해 보면 배운 내용이 오래 남아요.'],
+      [/./,'','개념을 자신의 말로 설명해 보고 예시에 직접 적용하는 복습을 꾸준히 이어 가길 바랍니다.']]],
+    ['화법과 작문',/화작|화법|작문|토론|글쓰기/,[[/./,'','말하기와 글쓰기의 목적을 먼저 확인하고 자료가 어떻게 쓰였는지 짚으며 푸는 연습을 이어 가길 바랍니다.']]]
+  ];
+  function subjText(l){ var on=l.filter(function(x){ return x.body&&/^(출석|지각)$/.test(x.body.attend); }); if(!on.length) return ''; var from=back4w(on[0].ymd), out=[];
+    var ts=on.filter(function(x){ return x.ymd>=from; }).map(function(x){ var b=x.body; return [b.summary].concat(b.units||[]).join(' ').replace(/독서와 작문|화법과 (작문|언어)|독서 토론과 글쓰기/g,' ').replace(/비문학/g,'독서').replace(/독서 토론/g,'토론'); });
+    SUBJ.forEach(function(s){ for(var i=0;i<ts.length;i++){ if(!s[1].test(ts[i])) continue; var k=s[2].filter(function(r){ return r[0].test(ts[i]); })[0];
+      out.push([i,s[0]+(object(s[0])==='을'?'은 ':'는 ')+(k[1]?'최근에 '+k[1]+(s[0]==='독서'?' 지문':'')+object(s[0]==='독서'?'문':k[1])+' 공부했습니다. ':'')+k[2]]); return; } });
+    return out.sort(function(a,b){ return a[0]-b[0]; }).slice(0,3).map(function(o){ return o[1]; }).join('\n'); }
+  function object(w){ return (w.charCodeAt(w.length-1)-0xAC00)%28?'을':'를'; }
   function nowText(b){ if(!b) return ''; var t=String(b.summary||'').replace(/\s+/g,' ').trim().replace(/^이번 (수업에서는|수업에는|시간에는) /,''), m=t.match(/^.*?[다요]\.(?= |$)/);
     if(m) return '최근 수업에서는 '+m[0]; t=t||(b.units||[]).join(', '); return t?'최근 수업에서 공부한 내용은 '+t.replace(/\.$/,'')+'입니다.':''; }
   function draft(l){ var s=stat(l), g=[], i=[]; if(!s) return {good:'',improve:''};
@@ -171,10 +206,10 @@
     if(s.attend>=RULE.attend) g.push(a+'로, 수업에 꾸준히 참여했습니다.'); else i.push(a+'였습니다. 빠진 수업의 내용을 채워 두면 다음 공부가 한결 수월해져요.');
     if(s.hw!==null){ if(s.hw>=RULE.hw) g.push(h+'로, 맡은 과제를 성실하게 해냈습니다.'); else i.push(h+'였습니다. 과제를 끝까지 마무리하는 습관을 들이면 배운 내용이 더 단단해져요.'); }
     if(!g.length) g.push('매 수업에서 해야 할 것들을 집중하며 이행했습니다.');
-    if(!i.length){ var n=nowText(s.last); i.push((n?n+' ':'')+(n?'이 부분을':'지금까지 공부한 부분을')+' 앞으로도 잘 이어 가길 바랍니다.'); }
+    var sj=subjText(l); if(sj) i.push(sj); if(!i.length){ var n=nowText(s.last); i.push((n?n+' ':'')+(n?'이 부분을':'지금까지 공부한 부분을')+' 앞으로도 잘 이어 가길 바랍니다.'); }
     return {good:g.join('\n'),improve:i.join('\n')}; }
-  function basis(){ var s=stat(L); $('basis').textContent=s?'최근 4주 출석률 '+s.attend+'% ('+s.came+'/'+s.all+'회) · 과제 수행률 '+(s.hw===null?'검사 기록 없음':s.hw+'% ('+s.hwN+'회 평균)')+'. 출석률 '+RULE.attend+'% · 과제 수행률 '+RULE.hw+'% 이상이면 잘한 점에, 아래면 보완할 점에 적습니다.':'공개된 수업 리포트가 없어 초안을 쓰지 못했습니다. 직접 적어 주세요.'; $('redraft').disabled=!s; }
-  function greet(n){ return '그동안 '+plain(n)+' 학생을 믿고 맡겨 주셔서 진심으로 감사합니다.\n함께한 시간이 앞으로의 국어 공부에 든든한 바탕이 되기를 바랍니다.\n언제든 도움이 필요하면 편하게 연락 주세요.'; }
+  function basis(){ var s=stat(L); $('basis').textContent=s?'최근 4주 출석률 '+s.attend+'% ('+s.came+'/'+s.all+'회) · 과제 수행률 '+(s.hw===null?'검사 기록 없음':s.hw+'% (검사한 과제 '+s.hwN+'개)')+'. 출석률 '+RULE.attend+'% · 과제 수행률 '+RULE.hw+'% 이상이면 잘한 점에, 아래면 보완할 점에 적습니다.':'공개된 수업 리포트가 없어 초안을 쓰지 못했습니다. 직접 적어 주세요.'; $('redraft').disabled=!s; }
+  function greet(n){ return '그동안 '+plain(n)+' 학생을 믿고 맡겨 주셔서 진심으로 감사합니다.\n함께한 시간이 앞으로의 국어 공부에 든든한 바탕이 되기를 바랍니다.'; }
   function progDraw(){ $('prog').innerHTML=(R.progress||[]).map(function(x){ return '<label class="h">'+(+x.m.slice(5,7))+'월<textarea data-m="'+esc(x.m)+'">'+esc(x.lines.join('\n'))+'</textarea></label>'; }).join('')||'<p class="h">최근 4주 안에 공개된 수업 리포트가 없습니다. 아래에 직접 적어 주세요.</p><textarea data-m="'+kst().slice(0,7)+'"></textarea>'; }
   function read(){ R.teacher=$('teacher').value.trim().replace(/\s*선생님$/,''); R.good=$('good').value; R.improve=$('improve').value; R.greet=$('greet').value;
     R.progress=[].map.call(document.querySelectorAll('#prog textarea'),function(t){ return {m:t.dataset.m,lines:t.value.split('\n').map(function(x){ return x.trim(); }).filter(Boolean)}; }).filter(function(x){ return x.lines.length; }); }

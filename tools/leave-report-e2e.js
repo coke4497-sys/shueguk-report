@@ -8,7 +8,7 @@ const srv = http.createServer((q, r) => fs.readFile(path.join(ROOT, q.url.split(
 const les = (ymd, summary, attend, o) => ({ ymd, part: '가', class_name: '고2 가', body: Object.assign({ summary, attend, attitude: '좋음', units: [], hw: { none: true } }, o) });
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port, br = await chromium.launch();
-  let row = null, low = false, enrolled = '퇴원', ready = true, okAll = true; const sends = [], dialogs = [];
+  let row = null, low = false, sj = false, enrolled = '퇴원', ready = true, okAll = true; const sends = [], dialogs = [];
   const cx = await br.newContext({ viewport: { width: 1200, height: 900 } });
   await cx.addInitScript(() => localStorage.setItem('shueguk_teacher_session_v2', JSON.stringify({ access_token: 't', refresh_token: 'r', expires_at: Date.now() / 1000 + 864000, user: { id: 'u' } })));
   const handler = rt => { const q = rt.request(), u = decodeURIComponent(q.url()), m = q.method(), j = (o, s) => rt.fulfill({ status: s || 200, contentType: 'application/json', body: JSON.stringify(o) });
@@ -18,7 +18,7 @@ const les = (ymd, summary, attend, o) => ({ ymd, part: '가', class_name: '고2 
     if (/rpc\/student_bundle/.test(u)) return j({ found: true, me: { name: '강구현A', school: '백양고', grade: '2027 고등 2학년', enrolled: '퇴원', code: 'cc', left_until: '2027-01-24' }, notices: [{ date: '2026-12-24', title: '새 공지', body: '내용', type: '전체', target: '', hidden: false }] });
     if (/\/rpc\//.test(u)) return j({ ok: false });
     if (/\/students\?/.test(u)) return j([{ id: 7, name: '강구현A', school: '백양고', grade: '2027 고등 2학년', teacher: '이수경', code: 'cc', left_on: '2026-12-25', enrolled, phone_student: '010-1111-1111', phone_parent1: '010-2222-2222', phone_parent2: '' }]);
-    if (/\/class_reports\?/.test(u)) return j(low ? [les('2026-12-16', '이번 수업에서는 설화를 읽었습니다.', '출석', { hw: { pct: 40 } }), Object.assign(les('2026-12-12', 'ㄱ', '출석', { hw: { pct: 0, missing: true } }), { part: '진도' }), les('2026-12-09', 'ㄴ', '결석')] : [les('2026-12-20', '결석한 수업 내용', '결석'), les('2026-12-16', '이번 수업에서는 <설화>를 읽었습니다.', '출석', { comment: '질문을 열심히 합니다.', hw: { pct: 80 } }), les('2026-11-29', '', '지각', { units: ['누룩'] }), les('2026-11-19', '4주 첫날', '출석'), les('2026-11-18', '범위 밖', '출석')]);
+    if (/\/class_reports\?/.test(u)) return j(sj ? [les('2026-12-25', '고3 주간지 2주차 독서(과학기술) 지문을 다뤘습니다.', '출석'), les('2026-12-18', '「춘향전」을 읽었습니다.', '출석', { units: ['[문학] 춘향전'] }), les('2026-12-11', '한글 맞춤법을 마무리했습니다.', '출석', { hw: { pct: 30, items: [{ name: '가 (수행 평가)', score: 1, max: 3 }] } }), les('2026-12-10', 'ㄷ', '출석', { hw: { pct: 40, items: [{ name: '가 (수행 평가)', score: 3, max: 3 }, { name: '나 (수행 평가)', score: 2, max: 3 }], missing_items: ['다'] } })] : low ? [les('2026-12-16', '이번 수업에서는 설화를 읽었습니다.', '출석', { hw: { pct: 40 } }), Object.assign(les('2026-12-12', 'ㄱ', '출석', { hw: { pct: 0, missing: true } }), { part: '진도' }), les('2026-12-09', 'ㄴ', '결석')] : [les('2026-12-20', '결석한 수업 내용', '결석'), les('2026-12-16', '이번 수업에서는 <설화>를 읽었습니다.', '출석', { comment: '질문을 열심히 합니다.', hw: { pct: 80 } }), les('2026-11-29', '', '지각', { units: ['누룩'] }), les('2026-11-19', '4주 첫날', '출석'), les('2026-11-18', '범위 밖', '출석')]);
     if (/\/leave_reports/.test(u)) { if (m === 'GET') return j(row ? [row] : []); if (!okAll) return j({}, 500); row = Object.assign({ id: 1, published_at: null, sent: [] }, row, JSON.parse(q.postData())); return j([row]); }
     if (/script\.google/.test(u)) { if (m === 'POST') { const b = JSON.parse(q.postData()); sends.push({ b, pub: row && row.published_at }); return j({ result: 'success', sent: b.items.map(x => ({ who: x.who, ok: true })) }); } return j({ ready: true, templates: { leaverep: { ready } } }); }
     return rt.fulfill({ status: 204, body: '' }); }; await cx.route('**/*', handler);
@@ -61,6 +61,8 @@ const les = (ymd, summary, attend, o) => ({ ymd, part: '가', class_name: '고2 
   const keep = row; row = null; low = true; await go(); const g1 = await pg.inputValue('#good'), i1 = await pg.inputValue('#improve');
   ok('잘한 점이 없으면 수업 집중을, 낮은 수치는 보완할 점에(진도 수업 0%는 뺌)', g1 === '매 수업에서 해야 할 것들을 집중하며 이행했습니다.' && /출석률은 67%\(3회 중 2회\)였습니다/.test(i1) && /수행률은 평균 40%였습니다/.test(i1), [g1, i1]); low = false; row = keep;
   await go(); ok('저장한 보고서는 초안으로 덮지 않음', await pg.inputValue('#good') === '수업에 꾸준히 참여했습니다.');
+  const k2 = row; row = null; sj = true; await go(); const i2 = (await pg.inputValue('#improve')).split('\n');
+  ok('공부한 과목마다 공부법 — 최근 과목부터', i2.length === 4 && /^독서는 최근에 과학·기술 지문을 공부했습니다\. /.test(i2[1]) && /^문학은 최근에 고전 소설을 공부했습니다\. /.test(i2[2]) && /^문법은 최근에 한글 맞춤법을 공부했습니다\. /.test(i2[3]), i2); ok('과제 수행률 — 검사한 과제마다 가장 잘한 결과, 미제출은 0', /평균 56%였습니다/.test(await pg.inputValue('#improve'))); sj = false; row = k2;
   enrolled = '재원'; await go(); ok('퇴원 처리 전에는 알림톡 잠김', await pg.isDisabled('#send') && /퇴원 처리하지 않은/.test(await pg.textContent('#top')));
   enrolled = '퇴원'; ready = false; await go(); ok('카카오 심사 전에는 알림톡 잠김', await pg.isDisabled('#send') && /심사/.test(await pg.textContent('#ast')));
   await br.close(); srv.close(); console.log(`\n${pass} 통과, ${fail} 실패`); process.exit(fail ? 1 : 0);
