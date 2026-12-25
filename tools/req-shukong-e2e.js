@@ -22,6 +22,7 @@ const BASE = [
   { row: 4, ts: '2026-10-21 18:00:00', writer: '조예나', screen: '전체 시간표', text: '반을 옮겨 주세요', status: '보류', note: '어느 반으로 옮길지 원장님 확인이 필요해요.', doneTs: '2026-10-21 18:30' },
   { row: 5, ts: '2026-10-21 19:00:00', writer: '', screen: '수업 리포트', text: '[수업 리포트] …', status: '접수됨', note: '', doneTs: '' },
   { row: 6, ts: '2026-10-21 19:10:00', writer: '', screen: '별 사유', text: '[별 사유] …', status: '접수됨', note: '', doneTs: '' },
+  { row: 7, ts: '2026-10-21 19:20:00', writer: '', screen: 'H WORK 답장 초안', text: '[H WORK 답장 초안] …', status: '접수됨', note: '', doneTs: '' },
 ];
 (async () => {
   const b = await chromium.launch();
@@ -51,8 +52,8 @@ const BASE = [
   await page.waitForSelector('#req-list .req-item');
   ok('맞이 = 책상 슈콩', (await src(page, '#req-sk img')) === 'assets/sk-desk.png');
   const say = await page.textContent('#req-sk .req-bub');
-  ok('말풍선 = 슈국 조교 슈콩이 · 요청 1건 확인 중(수업 리포트·별 사유 빼고)', say.includes('슈국 조교 슈콩이') && say.includes('요청 1건'), say);
-  ok('목록 3건(수업 리포트·별 사유 없음)', (await page.$$('#req-list .req-item')).length === 3);
+  ok('말풍선 = 슈국 조교 슈콩이 · 요청 1건 확인 중(수업 리포트·별 사유·H WORK 답변 생성 빼고)', say.includes('슈국 조교 슈콩이') && say.includes('요청 1건'), say);
+  ok('목록 3건(수업 리포트·별 사유·H WORK 답변 생성 없음)', (await page.$$('#req-list .req-item')).length === 3);
   const items = await page.$$eval('#req-list .req-item', es => es.map(e => e.textContent));
   ok('접수됨 = 슈국 조교 슈콩이가 확인할 거예요', items[0].includes('슈국 조교 슈콩이가 확인할 거예요'));
   ok('처리 완료 = 슈콩 말풍선 + 엄지 슈콩', items[1].includes('슈국 조교 슈콩이') && items[1].includes('다시 찍어 두었어요'));
