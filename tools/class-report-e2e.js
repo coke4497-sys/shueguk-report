@@ -982,6 +982,28 @@ const STUDENTS = [
       const d = document.createElement('div'); d.innerHTML = crStarsHtml(i, c); if (old) CR.sf[c] = old; else delete CR.sf[c];
       const t = [...d.querySelectorAll('.cr-task')]; return { n: t.length, trm: d.querySelectorAll('.cr-trm').length, miss: t.filter(e => e.querySelector('.cr-tmiss')).map(e => e.querySelector('.cr-tname').textContent) }; }, iP);
     ok('고2 줄마다 빼기 버튼 없음 · H WORK 과제는 [미제출]도 없음(손으로 적은 과제만)', r.n === 3 && r.trm === 0 && r.miss.length === 1 && /관동별곡/.test(r.miss[0]), JSON.stringify(r));
+    // 같은 주 다른 수업(가)에서 한 주간지 검사를 나 수업에서도(2026-12-24 원장님 "두번째 등원일에 새로 제출하지 않습니다")
+    {
+      const c3 = await ctxOf({ book: '정규', rows: [row('r001', '고2 가', '지원', '박보검 김하늘')],
+        att: [{ class_id: 'r001', student: '박보검', status: '출석' }, { class_id: 'r001', student: '김하늘', status: '출석' }],
+        prev: [{ class_id: 'r001', ymd: LASTWK, homework: '관동별곡 학습지' }], hw: [],
+        hwPrev: [{ token: 'k-park', class_id: 'r002', class_name: '고2 나', part: '나', scores: { '주간지 제출 (주간지 검사)': 2 }, missing_items: [], at: '2026-12-23T10:00:00Z' },
+          { token: 'k-kim', class_id: 'r002', class_name: '고2 나', part: '나', scores: {}, missing_items: ['주간지 제출'], at: '2026-12-23T10:00:00Z' }] });
+      const p3 = c3.page, s3 = c3.st;
+      await p3.evaluate(() => { window.__crWkFrom = '2000-01-01'; });
+      await openCard(p3, '고2 가');
+      await p3.waitForTimeout(500);
+      const q = await p3.evaluate(() => CR.names.map((x, i) => { const t = document.querySelector('.cr-card[data-i="' + i + '"] .cr-task.wk');
+        return { p: x.p, on: [...t.querySelectorAll('.cr-lvp')].filter(b => b.classList.contains('on')).map(b => b.textContent).join(), tag: (t.querySelector('.cr-tst') || {}).textContent || '' }; }));
+      const P = q.find(x => x.p === '박보검'), K = q.find(x => x.p === '김하늘');
+      ok('같은 주 나 수업에서 매우 잘함 → 가 수업에도 매우 잘함 + "고2 나에서 검사함"', P.on === '매우 잘함' && /고2 나.*검사/.test(P.tag), JSON.stringify(q));
+      ok('나 수업에서 미제출이면 가 수업에도 미제출 표시', !K.on && /미제출/.test(K.tag), JSON.stringify(q));
+      ok('조회는 같은 주차·다른 수업만', (s3.hwPrevGets || []).some(u => /class_id=neq\.r001/.test(u) && /week=eq\./.test(u)), JSON.stringify(s3.hwPrevGets));
+      await p3.click('#cr-save'); await p3.waitForTimeout(1300);
+      const v = s3.writes.filter(x => /hwcheck_records/.test(x.u) && x.body[0].token === 'k-park').pop();
+      ok('[저장] 때 이어받은 주간지 점수가 이 수업 기록으로', v && v.body[0].scores['주간지 제출 (주간지 검사)'] === 2 && !(v.body[0].missing_items || []).includes('주간지 제출'), JSON.stringify(v && v.body[0]));
+      await c3.ctx.close();
+    }
     // H WORK 미제출 자동 계산(2026-12-24 원장님 "자동으로 계산") — 따로 띄운 화면에서
     {
       const c2 = await ctxOf({ book: '정규', rows: [row('r001', '고2 가', '지원', '박보검 김하늘')],
