@@ -85,6 +85,7 @@ const STUDENTS = [
       if (/\/hwcheck_records/.test(u)){ if (m === 'GET'){ (st.hwGets = st.hwGets || []).push(decodeURIComponent(u)); return json(200, opt.hw || []); } return r.fulfill({ status: 201, body: '' }); }
       if (/\/tt_log\?/.test(u) && m === 'GET') return json(200, opt.log || []);
       if (/\/report_config/.test(u)) return json(200, [{ value: '숙제 수행, 오답 처리' }]);
+      if (opt.sfBreak && opt.sfBreak.on && /\/hwork_submissions\?/.test(u)) return json(500, { message: 'x' });
       if (/\/assignments\?/.test(u)){ (st.asgGets = st.asgGets || []).push(u); return json(200, opt.asg || []); }
       if (/\/hwork_submissions\?/.test(u)) return json(200, opt.sfSubs || []);
       if (/\/students\?/.test(u)) return json(200, STUDENTS);
@@ -1023,6 +1024,47 @@ const STUDENTS = [
       ok('전체 미제출로 저장된 학생도 주간지를 이어받으면 전체 미제출이 풀리고 %가 0보다 큼', !q4.missing && q4.pct > 0, JSON.stringify(q4));
       await c4.ctx.close();
     }
+    // 옛 화면이 0%로 저장한 기록 다시 세기 · H WORK 를 못 읽으면 저장 안 함 · 새 버전 안내(2026-12-25 원장님 "수업 기록 화면 고치기")
+    {
+      const WK = 'wkly shueguk 고2 1호 · DAY01', brk = { on: false };
+      const o5 = { book: '정규', rows: [row('r001', '고2 가', '지원', '박보검 김하늘 최다은')], sfBreak: brk,
+        att: ['박보검', '김하늘', '최다은'].map(n => ({ class_id: 'r001', student: n, status: '출석' })),
+        prev: [{ class_id: 'r001', ymd: LASTWK, homework: '관동별곡 학습지' }],
+        asg: [{ seq: 1, date: LASTWK, type: '전체', target: '', item: '이수경 / ' + WK, due: '2999-12-31' }],
+        sfSubs: ['박보검', '김하늘'].map((n, i) => ({ id: i + 1, teacher: '이수경', code: WK, school: '화정고', grade: '고2', name: n, got: 3, total: 3 })),
+        hw: [{ token: 'k-park', class_id: 'r001', scores: {}, missing: false, missing_items: ['주간지 제출'], pct: 0 },
+          { token: 'k-choi', class_id: 'r001', scores: {}, missing: false, missing_items: ['주간지 제출', WK], pct: 0 }] };
+      const hwW = s => s.writes.filter(x => /hwcheck_records/.test(x.u)).map(x => x.body[0]);
+      let c5 = await ctxOf(o5), p5 = c5.page, s5 = c5.st;
+      await p5.evaluate(() => { window.__crWkFrom = '2000-01-01'; });
+      await openCard(p5, '고2 가'); await p5.waitForTimeout(400);
+      ok('새 버전이 아니면 안내 없음', !(await p5.$('#cr-old')) && !(await p5.$('#cr-sffail')));
+      await p5.click('#cr-save'); await p5.waitForTimeout(900);
+      let w5 = hwW(s5), pk = w5.find(x => x.token === 'k-park');
+      ok('0%로 저장된 학생: H WORK 를 냈으면 [저장] 때 33%로 다시', pk && pk.pct === 33 && pk.missing === false && pk.missing_items.join() === '주간지 제출', JSON.stringify(w5));
+      ok('맞게 저장된 0% 학생은 다시 저장하지 않음', !w5.some(x => x.token === 'k-choi'), JSON.stringify(w5));
+      const n5 = w5.length; await p5.click('#cr-save'); await p5.waitForTimeout(900);
+      ok('한 번 더 [저장]해도 되풀이해 저장하지 않음', hwW(s5).length === n5, String(hwW(s5).length));
+      await p5.fill('#cr-prog', '진도'); await p5.route('**/tt-save-ver.json*', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"v":99}' }));
+      await p5.evaluate(() => crVerCheck());
+      ok('새 버전이면 새로고침 안내, 쓰던 진도는 그대로', !!(await p5.$('#cr-old')) && (await p5.inputValue('#cr-prog')) === '진도');
+      await c5.ctx.close();
+      brk.on = true; c5 = await ctxOf(o5); p5 = c5.page; s5 = c5.st;
+      await p5.evaluate(() => { window.__crWkFrom = '2000-01-01'; });
+      await openCard(p5, '고2 가'); await p5.waitForTimeout(600);
+      ok('H WORK 를 못 읽으면 안내', !!(await p5.$('#cr-sffail')));
+      await p5.fill('#cr-prog', '진도'); await p5.click('#cr-save'); await p5.waitForTimeout(900);
+      ok('못 읽었으면 손대지 않은 학생을 0%로 저장하지 않음(진도는 저장)', !hwW(s5).length && s5.writes.some(x => /class_notes/.test(x.u)), JSON.stringify(hwW(s5)));
+      await p5.click('#cr-gen'); await p5.waitForTimeout(700);
+      ok('못 읽었으면 [리포트 생성]도 보내지 않음', !s5.gas.some(x => x.action === 'editReqAdd') && /불러오지 못했/.test(await p5.textContent('#cr-msg')), await p5.textContent('#cr-msg'));
+      brk.on = false; await p5.click('#cr-sfretry'); await p5.waitForTimeout(700);
+      ok('[다시 불러오기] → 안내가 사라지고 쓰던 진도는 그대로', !(await p5.$('#cr-sffail')) && (await p5.inputValue('#cr-prog')) === '진도');
+      await p5.click('#cr-gen'); await p5.waitForTimeout(1200);
+      w5 = hwW(s5); pk = w5.find(x => x.token === 'k-kim');
+      ok('다시 불러온 뒤 [리포트 생성] → %까지 저장하고 요청', pk && pk.pct === 33 && w5.find(x => x.token === 'k-park').pct === 33 && s5.gas.some(x => x.action === 'editReqAdd'), JSON.stringify(w5));
+      await c5.ctx.close();
+    }
+    ok('tt-save-ver.json 과 CR_SAVE_VER 가 같음', JSON.parse(fs.readFileSync(path.join(ROOT, 'tt-save-ver.json'), 'utf8')).v === +(fs.readFileSync(path.join(ROOT, 'timetable.html'), 'utf8').match(/CR_SAVE_VER = (\d+)/) || [])[1]);
     // H WORK 미제출 자동 계산(2026-12-24 원장님 "자동으로 계산") — 따로 띄운 화면에서
     {
       const c2 = await ctxOf({ book: '정규', rows: [row('r001', '고2 가', '지원', '박보검 김하늘')],

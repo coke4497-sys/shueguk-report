@@ -183,6 +183,8 @@ def cmd_data(book, cid, ymd):
         hw = None
         if h:
             hw = {k: h.get(k) for k in ('scores', 'pct', 'missing', 'pub', 'max', 'missing_items')}
+            if s and stale_zero(h, s):
+                hw['warn'] = STALE_MSG
             hw['checks'] = checks_of(h)   # 과제마다 학습량·채점·학습 분석·오답 분석을 읽기 쉬운 말로(2026-10-01)
         out.append({
             'token': a['student'], 'name': p, 'note': note_of(a['student']),
@@ -238,6 +240,18 @@ def checks_of(h):
     return out
 
 
+def stale_zero(h, s):
+    """업데이트 전 화면이 주간지만 보고 0%로 저장한 기록(2026-12-25) — 미제출은 주간지뿐인데 0%이고, 낸 주간지 H WORK 가 있으면 참."""
+    if h.get('pct') != 0 or h.get('missing') or (h.get('missing_items') or []) != ['주간지 제출']:
+        return False
+    nm, sch = str(s.get('name') or ''), str(s.get('school') or '')
+    subs = rest('GET', '/hwork_submissions?select=school&code=ilike.*wkly*&name=eq.%s&limit=200' % q(nm)) or []
+    return any(str(x.get('school') or '')[:2] == sch[:2] for x in subs)
+
+
+STALE_MSG = 'H WORK 를 냈는데 0%로 저장된 기록이에요 — 선생님이 수업 기록 화면을 새로고침해 [저장]한 뒤 다시 만들어야 해요'
+
+
 BODY_KEYS = ('attend', 'attend_note', 'attitude', 'summary', 'units', 'homework', 'hw', 'comment')
 
 
@@ -285,7 +299,9 @@ def cmd_publish(path):
     note = (rest('GET', '/class_notes?book=eq.%s&class_id=eq.%s&ymd=eq.%s&select=*' % (q(book), q(cid), ymd)) or [None])[0]
     if not note:
         sys.exit('수업 기록(class_notes)이 없어요 — 선생님이 저장한 수업만 공개할 수 있어요.')
-    studs = {s['code']: s for s in rest('GET', '/students?select=name,code,student_id') if s.get('code')}
+    studs = {s['code']: s for s in rest('GET', '/students?select=name,school,code,student_id') if s.get('code')}
+    hwk = d - dt.timedelta(days=(d.weekday() - 2) % 7)
+    hw_by = {h['token']: h for h in (rest('GET', '/hwcheck_records?week=eq.%s&class_id=eq.%s&select=*' % (hwk, q(cid))) or []) if h.get('token')}
     rows, now = [], dt.datetime.now(dt.timezone.utc).isoformat()
     for r in pub['reports']:
         code = str(r.get('code') or '').strip()
@@ -308,6 +324,13 @@ def cmd_publish(path):
             body['hw'] = {'none': True, 'text': NS_HW_NOTE}   # 내신대비 기간 진도 수업은 과제 검사를 하지 않는다 — 기록 없음·미제출·0점 모두 이 안내(2026-10-28 원장님 문장)
             if '하지 않았습니다!!!!' in str(body.get('comment') or ''):
                 sys.exit('진도 수업에는 미제출 코멘트를 넣지 않아요(과제 검사는 확인 수업에서) — 코멘트를 비우거나 다른 내용으로: %s' % studs[code]['name'])
+        hw, h = body.get('hw'), hw_by.get(code)
+        if isinstance(hw, dict) and not hw.get('none') and h:   # 과제 검사 숫자는 저장된 검사 기록 그대로(2026-12-25 — 93%를 50%로, 주간지만 미제출을 전체 미제출로 옮긴 일)
+            if stale_zero(h, studs[code]):
+                sys.exit('%s: %s' % (STALE_MSG, studs[code]['name']))
+            if hw.get('pct') != h.get('pct') or bool(hw.get('missing')) != bool(h.get('missing')):
+                sys.exit('과제 검사가 저장된 기록과 달라요: %s — 리포트 %s%%·전체 미제출 %s / 기록 %s%%·전체 미제출 %s' % (
+                    studs[code]['name'], hw.get('pct'), bool(hw.get('missing')), h.get('pct'), bool(h.get('missing'))))
         bad = comment_problem(str(body.get('comment') or ''))
         if bad:   # 선생님이 키워드로 적어도 학생 페이지에는 단정하고 예의 바른 문장으로(2026-10-26 원장님)
             sys.exit('코멘트가 %s — 뜻을 살린 존댓말 완결 문장으로 다듬어 주세요: %s 「%s」' % (bad, studs[code]['name'], body.get('comment')))
