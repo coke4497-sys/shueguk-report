@@ -970,6 +970,12 @@
   #vmpanel .ch-inner{overflow-y:auto;overscroll-behavior:contain;}
   #vmpanel .ch-inner > *{flex:none;}
   #vmpanel #vm-side{overflow:visible;}
+  .vm-scope{display:inline-flex;gap:3px;margin-right:4px;}
+  .vm-scope button{font:inherit;font-size:.74rem;border:0;border-radius:999px;padding:3px 9px;background:#F2F5F3;color:var(--ink-soft);cursor:pointer;}
+  .vm-scope button.on{background:#EDE4F4;color:#5A4A6A;font-weight:700;}
+  .vm-loc{font-family:"Gowun Batang",serif;font-weight:700;font-size:.9rem;margin:12px 0 0;padding-bottom:3px;border-bottom:1px solid var(--line-soft);}
+  .vm-loc small{font-family:inherit;font-weight:400;color:var(--ink-soft);margin-left:6px;font-size:.78rem;}
+  .mk-item .vm-when{display:inline-block;background:#EDE4F4;color:#5A4A6A;border-radius:999px;padding:1px 8px;font-size:.74rem;margin-right:4px;}
   .tk-sec{font-size:.72rem;letter-spacing:.05em;color:var(--ink-soft);margin:8px 0 2px;display:flex;align-items:center;gap:8px;}
   .tk-item{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start;padding:8px 2px;border-bottom:1px dashed var(--line-soft);font-size:.84rem;}
   .tk-item:last-child{border-bottom:none;}
@@ -1591,7 +1597,8 @@
     <div class="tk-list" id="tk-list"><span class="ch-none">불러오는 중…</span></div>
     <div class="tk-compose" id="tk-compose"></div>
     <div class="ch-head">
-      <b>오늘 보충 방문</b><span class="ch-sub" id="vm-sub"></span><span class="sp"></span>
+      <b id="vm-title">오늘 보충 방문</b><span class="ch-sub" id="vm-sub"></span><span class="sp"></span>
+      <span class="vm-scope" id="vm-scope"><button type="button" data-vms="today">오늘</button><button type="button" data-vms="week">이번 주</button></span>
       <button class="ch-ico" onclick="vmReload()" title="다시 불러오기" aria-label="다시 불러오기">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
       </button>
@@ -13342,6 +13349,47 @@ function vmPlanMD(plan){
   return m ? (+m[1]) + '/' + (+m[2]) : '';
 }
 function vmTodayMD(){ var t = new Date(); return (t.getMonth()+1) + '/' + t.getDate(); }
+/* 이번 주 보기 (2026-12-25 원장님 "센터별로 구분") — 수업 주(수~화) 안의 보충을 센터별로 묶는다.
+ * 센터 = 결석한 반의 위치. 위 센터 거르기(viewLoc)를 고르면 그 센터만. */
+var vmScope = sessionStorage.getItem('tt_vmscope') === 'week' ? 'week' : 'today';
+function vmPlanYmd(plan){
+  var m = /(\d{1,2})\s*\/\s*(\d{1,2})/.exec(String(plan || '')); if (!m) return '';
+  var t = new Date(), best = null;
+  [t.getFullYear() - 1, t.getFullYear(), t.getFullYear() + 1].forEach(function(y){
+    var d = new Date(y, +m[1] - 1, +m[2]);
+    if (!best || Math.abs(d - t) < Math.abs(best - t)) best = d;
+  });
+  return ymdOf(best);
+}
+function vmWeekRange(){
+  var w = weekStartOf(new Date()), e = new Date(w); e.setDate(e.getDate() + 6);
+  return [ymdOf(w), ymdOf(e)];
+}
+function vmLocOf(m){
+  var c = mkClassesOf(m.book).find(function(x){ return x.id === m.classId; });
+  return (c && c.loc) || '';
+}
+function vmShown(){
+  if (!vmList) return [];
+  if (vmScope !== 'week'){
+    var md = vmTodayMD();
+    return vmList.filter(function(m){ return vmPlanMD(m.plan) === md; });
+  }
+  var r = vmWeekRange();
+  return vmList.filter(function(m){
+    var y = vmPlanYmd(m.plan);
+    return y >= r[0] && y <= r[1] && (!viewLoc || vmLocOf(m) === viewLoc);
+  }).sort(function(a, b){ var x = vmPlanYmd(a.plan), y = vmPlanYmd(b.plan); return x < y ? -1 : x > y ? 1 : 0; });
+}
+function vmSetScope(sc){
+  vmScope = sc === 'week' ? 'week' : 'today';
+  sessionStorage.setItem('tt_vmscope', vmScope);
+  vmHadAny = vmShown().length > 0;
+  vmRenderSide();
+}
+document.addEventListener('click', function(ev){
+  var b = ev.target.closest && ev.target.closest('[data-vms]'); if (b) vmSetScope(b.getAttribute('data-vms'));
+});
 function vmEnsure(){
   if (mode !== 'today' || vmBusy || vmList !== null) return;
   vmBusy = true;
@@ -13361,10 +13409,10 @@ function vmEnsure(){
     var all = [];
     if (rs[0] && rs[0].result === 'success') (rs[0].list || []).forEach(function(m){ m.book = book; all.push(m); });
     if (rs[1] && rs[1].result === 'success') (rs[1].list || []).forEach(function(m){ m.book = other; all.push(m); });
-    var md = vmTodayMD();
     var notLeft = mkNotLeft(rs[3] || {});
-    vmList = all.filter(function(m){ return (mkIsVideo(m) || mkIsOffline(m)) && vmPlanMD(m.plan) === md && notLeft(m); });
-    vmHadAny = vmList.length > 0;
+    // 영상·대면 보충 일정이 있는 건 모두 — 오늘/이번 주는 그릴 때 거른다 (2026-12-25 수정 요청 남주혜 "한 주 동안의 모든 영상보충 일정")
+    vmList = all.filter(function(m){ return (mkIsVideo(m) || mkIsOffline(m)) && vmPlanMD(m.plan) && notLeft(m); });
+    vmHadAny = vmShown().length > 0;
     vmRenderSide();
   }).catch(function(){ vmBusy = false; });
 }
@@ -13398,37 +13446,62 @@ function vmReload(){
 function vmRenderSide(){
   var el = $('vmpanel'); if (!el || el.hidden) return;
   var sub = $('vm-sub'), box = $('vm-side'); if (!box) return;
+  var wk = vmScope === 'week';
+  if ($('vm-title')) $('vm-title').textContent = wk ? '이번 주 보충 방문' : '오늘 보충 방문';
+  document.querySelectorAll('#vm-scope [data-vms]').forEach(function(b){
+    b.classList.toggle('on', b.getAttribute('data-vms') === vmScope);
+  });
   if (vmList === null){
     if (sub) sub.textContent = '';
     box.innerHTML = '<span class="ch-none">불러오는 중…</span>';
     return;
   }
-  var n = vmList.length;
+  var list = vmShown(), n = list.length;
   if (sub) sub.textContent = n ? n + '건' : '없음';
   if (!n){
-    box.innerHTML = '<span class="ch-none">' +
-      (vmHadAny ? '오늘 보충 방문을 모두 확인했어요!' : '오늘은 영상보충 올 친구가 없습니다.') + '</span>';
+    var r = vmWeekRange();
+    box.innerHTML = '<span class="ch-none">' + (wk
+      ? '이번 주(' + tkMd(r[0]) + '~' + tkMd(r[1]) + ')' + (viewLoc ? ' ' + wkLocLabel(viewLoc) : '') + ' 보충 일정이 없습니다.'
+      : (vmHadAny ? '오늘 보충 방문을 모두 확인했어요!' : '오늘은 영상보충 올 친구가 없습니다.')) + '</span>';
     return;
   }
-  box.innerHTML = '<p class="mdesc" style="margin:2px 0 0;">오늘 오기로 한 영상·대면 보충이에요. 다녀가면 출석 버튼으로 완료 처리하세요.</p>' +
-    vmList.map(function(m, i){
+  function item(m){
+    var i = vmList.indexOf(m), y = vmPlanYmd(m.plan);
     return '<div class="mk-item">'+
       '<div class="mk-top"><b>' + esc(plainName(m.student)) + '</b>'+
       '<small>' + esc(m.date) + ' (' + mkDayOf(m.date) + ') 결석 · ' + esc(classLabelOf(m.classId, m.book)) +
       (m.book === '내신' ? ' <b>(내신)</b>' : '') + '</small></div>'+
-      '<div class="mk-plan">보충: <b>' + esc(m.plan) + '</b></div>'+
+      '<div class="mk-plan">' + (wk ? '<span class="vm-when">' + tkMd(y) + ' (' + mkDayOf(y) + ')</span>' : '') +
+      '보충: <b>' + esc(m.plan) + '</b></div>'+
       (m.mkMemo ? '<div class="mk-plan">메모: ' + esc(m.mkMemo) + '</div>' : '')+
       '<div class="mk-row"><button class="done-btn" onclick="vmDone(' + i + ')">'+
       (mkIsOffline(m) ? '보충 출석' : '영상보충 출석') + '</button></div>'+
       '</div>';
-  }).join('');
+  }
+  if (!wk){
+    box.innerHTML = '<p class="mdesc" style="margin:2px 0 0;">오늘 오기로 한 영상·대면 보충이에요. 다녀가면 출석 버튼으로 완료 처리하세요.</p>' +
+      list.map(item).join('');
+    return;
+  }
+  var r2 = vmWeekRange(), groups = {}, keys = [];
+  list.forEach(function(m){ var l = vmLocOf(m); if (!groups[l]){ groups[l] = []; keys.push(l); } groups[l].push(m); });
+  keys.sort(function(a, b){
+    var x = WK_LOC_ORDER.indexOf(a), y = WK_LOC_ORDER.indexOf(b);
+    return (x < 0 ? 99 : x) - (y < 0 ? 99 : y);
+  });
+  box.innerHTML = '<p class="mdesc" style="margin:2px 0 0;">이번 주(' + tkMd(r2[0]) + '~' + tkMd(r2[1]) +
+    ') 영상·대면 보충 일정을 결석한 반의 센터별로 모았어요. 다녀가면 출석 버튼으로 완료 처리하세요.</p>' +
+    keys.map(function(l){
+      return '<div class="vm-loc">' + esc(wkLocLabel(l)) + '<small>' + groups[l].length + '건</small></div>' +
+        groups[l].map(item).join('');
+    }).join('');
 }
 function vmDone(i){
   var m = (vmList || [])[i]; if (!m) return;
   post({ action:'attendMakeupSet', book:(m.book || book), date:m.date, classId:m.classId, student:m.student,
          plan:m.plan || '', done:'1', mkMemo:m.mkMemo || '' }, '저장하는 중…', function(res){
     if (res && res.result === 'success'){
-      vmList.splice(i, 1);
+      var k = vmList.indexOf(m); if (k >= 0) vmList.splice(k, 1);
       setStatus(plainName(m.student) + ' — 보충 출석 완료 처리했어요.', 'ok');
       vmRenderSide();
     } else setStatus('저장 실패: ' + ((res && res.message) || '오류'), 'err');
