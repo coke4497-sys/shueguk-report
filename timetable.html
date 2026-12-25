@@ -699,6 +699,7 @@
   .cr-check{background:#F2F5F3;border-radius:10px;padding:10px 12px;font-size:.8rem;color:var(--ink-soft);
     display:flex;flex-direction:column;gap:2px;}
   .cr-check b{color:var(--ink);} .cr-check .ok{color:#3F6159;} .cr-check .warn{color:#7A6230;}
+  .cr-warnbar{border-radius:10px;padding:9px 12px;margin-bottom:8px;font-size:.8rem;background:#F7E2DE;color:#7E2B3D;}
   .cr-state{border-radius:10px;padding:9px 12px;font-size:.8rem;background:#EDE4F4;color:#5A4A6A;}
   .cr-state.hold{background:#F7E2DE;color:#9A5A52;}
   .cr-state b{font-weight:700;margin-right:8px;}
@@ -9442,16 +9443,18 @@ function openClassNote(c, ctx){
     CR.xrm = crTasksOf(((CR.note || {}).comments || {})[CR_XRM_KEY]);   // 이 수업 검사 목록에서 뺀 과제
     CR.xrmBy = crXrmByOf(((CR.note || {}).comments || {})[CR_XRMBY_KEY]);   // 학생마다 뺀 과제 {이름: [과제…]}
     CR.xtLast = (r[2] && r[2].xtLast) || [];
-    if (r[1]){ CR.hwOk = !!r[3]; r[1].forEach(function(x){ CR.hw[x.token] = { scores: x.scores || {}, pub: x.pub || '', priv: x.priv || '', missing: !!x.missing, miss: Array.isArray(x.missing_items) ? x.missing_items.slice() : [], plan: x.plan || '', saved: true }; }); }
+    if (r[1]){ CR.hwOk = !!r[3]; r[1].forEach(function(x){ CR.hw[x.token] = { scores: x.scores || {}, pub: x.pub || '', priv: x.priv || '', missing: !!x.missing, miss: Array.isArray(x.missing_items) ? x.missing_items.slice() : [], plan: x.plan || '', saved: true, pct: x.pct == null ? null : +x.pct }; }); }
     CR.src = r[2];
     CR.names.forEach(function(x){ x.stu = crStuOf(x.nm); });
-    crSfApply(r[6], ymd);
+    crSfApply(r[6], ymd); CR.sfFail = !r[6];
     CR.sib = r[5] || [];
     crSibAuto();
     crRender();
     crPubCount();
     crCarryLoad(CR);
     crWkCarryLoad(CR);
+    if (CR.sfFail && crSimple()) crSfRetry();   // H WORK 를 못 읽었으면 한 번 저절로 다시
+    crVerCheck();
   }).catch(function(e){
     if (CR !== mine) return;
     $('cr-body').innerHTML = '<p class="mdesc">기록을 불러오지 못했어요. 인터넷을 확인하고 다시 열어 주세요.</p>';
@@ -10122,16 +10125,49 @@ function crCarryApply(x){
 function crCarriedOf(h){ return !!h && !!h.carried && Object.keys(h.carried).some(function(k){ return h.carried[k]; }); }
 function crCarryTouch(h, it){ h.carried = h.carried || {}; h.carried[it] = false; }   // 선생님이 고친 항목은 다시 이어받지 않는다
 function crAutoTask(x, t){ return t === CR_WK_TASK || (crSimple() && !!crSfOf(x, t)); }   // 선생님이 안 눌러도 제출 여부가 정해지는 과제
+/* 저장된 %가 지금 계산과 다른 학생(2026-12-25 원장님 "수업 기록 화면 고치기") — 업데이트 전에 열어 둔 화면이 주간지만 보고 0%로 저장하면
+ * H WORK 를 다 낸 학생은 바뀌는 항목이 없어 다시 저장되지 않았다(고2 최종우 12/24). 그래서 [저장]·[리포트 생성] 때마다 %를 다시 센다. */
+function crAutoOnly(x, h){   // 선생님이 매긴 것 없이 자동(주간지·H WORK)으로만 저장된 기록 — 손으로 적은 과제는 미검사로 둔다
+  return !h.missing && !Object.keys(h.scores).length && (h.miss || []).every(function(t){ return crAutoTask(x, t); });
+}
+function crPctWant(i, auto){
+  if (!auto) return crPctNow(i);
+  var x = CR.names[i], ts = crSrcOf(x).tasks.filter(function(t){ return crAutoTask(x, t); });
+  return crHwPct({ scores: {}, miss: ts.filter(function(t){ var f = crSfOf(x, t); return !f || !f.sub; }) }, crItemsOf(x).filter(crIsWk), ts);
+}
 function crSaveCarried(){
-  CR.names.forEach(function(x, i){
-    if (!x.stu || crOffOf(x, crAttMap()[attKey(CR.c.id, x.nm)])) return;
-    var h = CR.hw[x.stu.code];
-    if (h && !h.saved && crCarriedOf(h) && !crHwTimers[i]) crHwSave(i);
-    else if (h && h.saved && h.sfDirty && !crHwTimers[i]) crHwSave(i);   // 저장 뒤 H WORK 제출 기록이 바뀐 학생
-    else if (CR.hwOk && !(h && h.saved) && !crHwTouched(h) && !crHwTimers[i]){   // 주간지 제출을 안 누른 학생도 미제출로 남긴다(H WORK 제출 기록도 함께)
-      var src = crSrcOf(x); if (src && src.tasks.some(function(t){ return crAutoTask(x, t); })) crHwSave(i, true);
+  if (crSimple() && CR.sfFail) return Promise.resolve();   // H WORK 를 못 읽은 채로 0%를 저장하지 않는다
+  return Promise.all(CR.names.map(function(x, i){
+    if (!x.stu || crHwTimers[i] || crOffOf(x, crAttMap()[attKey(CR.c.id, x.nm)])) return null;
+    var h = CR.hw[x.stu.code], auto = crSimple() && !!h && h.saved && crAutoOnly(x, h);
+    if (h && !h.saved && crCarriedOf(h)) return crHwSave(i);
+    if (h && h.saved && h.sfDirty) return crHwSave(i, auto);   // 저장 뒤 H WORK 제출 기록이 바뀐 학생
+    if (CR.hwOk && crSimple() && h && h.saved && !h.saving && !h.missing && h.pct != null && crSrcOf(x) && h.pct !== crPctWant(i, auto)) return crHwSave(i, auto);   // 옛 화면이 저장한 %
+    if (CR.hwOk && !(h && h.saved) && !crHwTouched(h)){   // 주간지 제출을 안 누른 학생도 미제출로 남긴다(H WORK 제출 기록도 함께)
+      var src = crSrcOf(x); if (src && src.tasks.some(function(t){ return crAutoTask(x, t); })) return crHwSave(i, true);
     }
-  });
+    return null;
+  }));
+}
+/* H WORK 배정·제출 기록 다시 불러오기 — 못 읽으면 %가 틀리므로 자동 저장과 [리포트 생성]을 멈추고 알린다 */
+function crSfRetry(){
+  var cr = CR; if (!cr.c || cr.sfBusy) return cr.sfBusy || Promise.resolve(false);
+  return (cr.sfBusy = crSfLoad(cr.ymd).then(function(d){
+    if (CR !== cr) return false;
+    crKeepInputs(); crSfApply(d, cr.ymd); cr.sfFail = false; cr.sfBusy = null; crRender(); crWkCarryLoad(cr); return true;
+  }).catch(function(e){ console.warn('H WORK 과제 조회 실패', e); cr.sfBusy = null; return false; }));
+}
+/* 오래 열어 둔 화면 알림 — 저장 방식이 바뀌면 CR_SAVE_VER 와 tt-save-ver.json 의 v 를 함께 하나 올린다(그때만 안내가 뜬다) */
+var CR_SAVE_VER = 1, crOldPage = false;
+function crVerCheck(){
+  return fetch('tt-save-ver.json?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+    if (!j || !(+j.v > CR_SAVE_VER) || crOldPage) return;
+    crOldPage = true; if (CR.c){ var el = $('cr-warn'); if (el) el.innerHTML = crWarnHtml(); }
+  }).catch(function(){});
+}
+function crWarnHtml(){
+  return (crOldPage ? '<div class="cr-warnbar" id="cr-old">수업 기록 화면이 새로 바뀌었습니다. 적던 내용을 [저장]한 뒤 새로고침해 주세요. <button type="button" class="cr-mini" id="cr-reload">새로고침</button></div>' : '') +
+    (crSimple() && CR.sfFail ? '<div class="cr-warnbar" id="cr-sffail">H WORK 제출 기록을 불러오지 못해 과제 검사 %가 맞지 않을 수 있습니다. <button type="button" class="cr-mini" id="cr-sfretry">다시 불러오기</button></div>' : '');
 }
 /* 과제 하나가 끝났는지 — 학습량 별 5개 + 채점·학습 분석·오답 분석 모두 완벽.
  * 내신 수행 평가는 「잘함」(2) 이상이면 끝낸 것(2026-11-20 원장님 — 김현지T 문의 870번 "잘함도 완료").
@@ -10743,7 +10779,7 @@ function crRender(){
     '<span class="' + (unchecked ? 'warn' : 'ok') + '">' + (unchecked ? '출석 미체크 ' + unchecked + '명' : '출석 ' + shown + '명 모두 체크') + '</span>' +
     (CR.hwOk ? '<span class="' + (hwDone < shown && part !== '진도' ? 'warn' : 'ok') + '">' + '과제 검사 ' + hwDone + ' / ' + shown + '명</span>'
              : '<span class="warn">과제 검사 기록을 불러오지 못했어요</span>') + '</div>';
-  $('cr-body').innerHTML = st + top +
+  $('cr-body').innerHTML = '<div id="cr-warn">' + crWarnHtml() + '</div>' + st + top +
     '<div class="cr-stu' + (CR.onlyTodo ? ' only' : '') + (useList ? ' list' : '') + '"><div class="cr-sh"><b>학생별</b><span>' + hwHead + '</span></div>' + hint +
       (shown ? '<div class="cr-prog-bar" id="cr-donebar"><span><b>기록 완료 ' + allDone + '명</b> · 아직 부족 ' + (shown - allDone) + '명</span>' +
         (allDone < shown || CR.onlyTodo ? '<button type="button" id="cr-only-todo" aria-pressed="' + !!CR.onlyTodo + '">' + (CR.onlyTodo ? '모두 보기' : '부족한 친구만 보기') + '</button>' : '') + '</div>' : '') +
@@ -11021,6 +11057,8 @@ document.addEventListener('click', function(e){
   if (b.id === 'cr-ns-edit'){ crKeepInputs(); CR.ns.edit = !CR.ns.edit; CR.ns.open = true; CR.ns.toc = null; CR.ns.outp = null; CR.ns.outDraft = null; crRender(); return; }
   if (b.id === 'cr-ns-req'){ crNsReq(); return; }
   if (b.id === 'cr-sib-go'){ crSibImport(); return; }
+  if (b.id === 'cr-sfretry'){ crMsg('H WORK 제출 기록을 다시 불러오는 중…'); crSfRetry().then(function(ok){ crMsg(ok ? 'H WORK 제출 기록을 불러왔습니다.' : '아직 불러오지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.', !ok); }); return; }
+  if (b.id === 'cr-reload'){ if (confirm('저장하지 않은 진도·코멘트는 사라집니다. 새로고침할까요?')) location.reload(); return; }
   if (b.id === 'cr-only-todo'){ crKeepInputs(); CR.onlyTodo = !CR.onlyTodo; crRender(); return; }
   if (b.id === 'cr-off-tog'){ crKeepInputs(); CR.showOff = !CR.showOff; crRender(); return; }
   if (b.id === 'cr-xt-add'){ crXtAdd(); return; }
@@ -11150,7 +11188,7 @@ function crHwQueue(i){
   clearTimeout(crHwTimers[i]);
   crHwTimers[i] = setTimeout(function(){ delete crHwTimers[i]; crHwSave(i); }, 700);
 }
-function crFlushHw(){ Object.keys(crHwTimers).forEach(function(i){ clearTimeout(crHwTimers[i]); delete crHwTimers[i]; crHwSave(+i); }); }
+function crFlushHw(){ return Promise.all(Object.keys(crHwTimers).map(function(i){ clearTimeout(crHwTimers[i]); delete crHwTimers[i]; return crHwSave(+i); })); }
 /* 숙제 검사 저장 — hwcheck.html 어댑터 hwcheckSave 와 같은 규칙(점수 0~6, 모든 항목, 미제출이면 0%, plan_done은 보내지 않음) */
 function crHwSave(i, wkOnly){   // wkOnly = 손대지 않은 학생의 주간지·H WORK 미제출만 저장(손으로 적은 과제는 미검사 그대로)
   var x = CR.names[i]; if (!x || !x.stu) return Promise.resolve();
@@ -11175,6 +11213,7 @@ function crHwSave(i, wkOnly){   // wkOnly = 손대지 않은 학생의 주간지
               class_id: CR.c.id, part: CR.part || '', class_name: CR.c.cls || '' };
   if (crMissCol) row.missing_items = missed;
   function post(r){ return crSend('POST', '/hwcheck_records?on_conflict=week,token,class_id', [r], 'resolution=merge-duplicates,return=minimal'); }
+  h.saving = true;
   return post(row).catch(function(e){
       // 039 적용 전 — missing_items 열이 없으면 빼고 다시(과제별 미제출 표시는 점수 0으로만 남는다)
       if (!crMissCol || !/missing_items/.test(String(e && e.message))) throw e;
@@ -11183,7 +11222,7 @@ function crHwSave(i, wkOnly){   // wkOnly = 손대지 않은 학생의 주간지
       return post(row);
     })
     .then(function(){
-      h.saved = true; h.sfDirty = false; if (wkOnly) h.miss = missed.slice();
+      h.saving = false; h.saved = true; h.pct = pct; h.sfDirty = false; if (wkOnly) h.miss = missed.slice();
       crLegacy({ action: 'hwcheckSave', week: week, token: s.code, name: s.name, school: s.school, grade: s.grade,
                  scores: scores, itemMax: CR_HW_MAX, maxes: maxes, pub: row.pub, priv: row.priv, missing: row.missing ? '1' : '', plan: row.plan,
                  cls: row.class_id, part: row.part, clsName: row.class_name });
@@ -11192,7 +11231,7 @@ function crHwSave(i, wkOnly){   // wkOnly = 손대지 않은 학생의 주간지
     })
     .catch(function(e){
       var dot = $('cr-dot-' + i); if (dot){ dot.textContent = '저장 실패 — 다시 눌러 주세요'; dot.className = 'cr-dot err'; }
-      console.warn('과제 검사 저장 실패', e);
+      h.saving = false; console.warn('과제 검사 저장 실패', e);
     });
 }
 /* ── 내신대비 피드백 기록 쓰기(naeshin.html 어댑터 naeshinSet 과 같은 키 규칙) ── */
@@ -11312,9 +11351,13 @@ function crGenerate(){
   var c = CR.c, st = n.report_status;
   if (st === '요청' && !confirm('이미 리포트를 쓰고 있어요. 한 번 더 요청할까요?')) return;
   if (st === '공개' && !confirm('이미 리포트를 생성해 공개했습니다' + (n.reported_at ? ' (' + crHm(n.reported_at) + (CR.pubN ? ' · 학생 ' + CR.pubN + '명' : '') + ')' : '') + '.\n기록을 고친 경우에만 다시 만들면 됩니다. 다시 생성할까요?')) return;
-  crFlushHw(); crSaveCarried();
+  if (crSimple() && CR.sfFail){   // %가 틀린 채로 리포트가 나가지 않게
+    crMsg('H WORK 제출 기록을 다시 불러오는 중…');
+    crSfRetry().then(function(ok){ if (CR.c === c) crMsg(ok ? 'H WORK 제출 기록을 불러왔습니다. [리포트 생성]을 다시 눌러 주세요.' : 'H WORK 제출 기록을 불러오지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.', !ok); });
+    return;
+  }
   crBusy(true); crMsg('저장하고 리포트를 요청하는 중…');
-  crUpsert({ report_status: '요청', report_note: '', requested_at: new Date().toISOString() }).then(function(){
+  Promise.all([crFlushHw(), crSaveCarried(), crUpsert({ report_status: '요청', report_note: '', requested_at: new Date().toISOString() })]).then(function(){   // 과제 검사까지 저장된 뒤에 요청 글을 보낸다
     var text = '[수업 리포트] ' + CR.bk + ' ' + c.id + ' ' + CR.ymd + ' · ' + c.cls + ' · ' + crPartLabel(CR.part) + ' · ' + c.day + ' ' + c.start + '~' + c.end + ' · ' + c.teacher + 'T' +
                ' · 학생 ' + CR.names.length + '명';
     var guard = setTimeout(function(){ if (CR.busy){ crBusy(false); crMsg('응답이 없어요. 인터넷을 확인하고 다시 눌러 주세요.', true); } }, 25000);
