@@ -11,24 +11,22 @@ Q -c "do \$\$ begin create role anon; exception when duplicate_object then null;
 for i in 1 2; do Q -c 'set check_function_bodies=off' -f supabase/migrations/125_leave_reports.sql 2>/dev/null; done
 F=0; eq(){ if [ "$2" = "$3" ]; then echo "  ok $1"; else echo "  ✗ $1: [$2] ≠ [$3]"; F=1; fi; }
 Q -c "set role authenticated; insert into leave_reports(student_id,name,good) values (1,'강구현','성실함')"
-T=$(Q -c "select token from leave_reports"); G(){ Q -c "set role anon; select leave_report_get(jsonb_build_object('k','$1'))->>'$2'"; }
-eq '열쇠 32자' ${#T} 32
-eq '보내기 전에는 닫힘' "$(G $T ok)" false
+G(){ Q -c "set role anon; select leave_report_get(jsonb_build_object('key','$1'))->>'$2'"; }
+Q -c "update students set enrolled='퇴원' where id=1"
+eq '보내기 전에는 뜨지 않음' "$(G c1 ok)" false
 Q -c "set role authenticated; update leave_reports set published_at=now()"
-eq '보낸 뒤 열림' "$(G $T good)" 성실함
-eq '틀린 열쇠' "$(G "$(printf 'b%.0s' {1..32})" ok)" false
-eq '빈 열쇠' "$(G '' ok)" false
-eq '번호·열쇠는 내보내지 않음' "$(Q -c "set role anon; select r ?| array['id','student_id','token','sent'] from leave_report_get(jsonb_build_object('k','$T')) r")" f
+eq '보낸 뒤 접근코드로 읽음' "$(G c1 good)" 성실함
+eq '다른 학생·빈 접근코드' "$(G c3 ok)$(G '' ok)" falsefalse
+eq '번호는 내보내지 않음' "$(Q -c "set role anon; select r ?| array['id','student_id','sent'] from leave_report_get(jsonb_build_object('key','c1')) r")" f
+Q -c "update students set enrolled='재원' where id=1"; eq '재원으로 되돌리면 뜨지 않음' "$(G c1 ok)" false
 eq '공개 키 표 읽기 거절' "$(Q -c 'set role anon; select * from leave_reports' 2>&1 | grep -c 'permission denied')" 1
 eq '교사 권한은 넷만' "$(Q -c "select string_agg(privilege_type,',' order by privilege_type) from information_schema.role_table_grants where table_name='leave_reports' and grantee='authenticated'")" DELETE,INSERT,SELECT,UPDATE
 KST="(now() at time zone 'Asia/Seoul')::date"
 eq '이미 퇴원 — 기록이 있으면 그날, 없으면 빈 값' "$(Q -c "select string_agg(coalesce(($KST-left_on)::text,'-'),',' order by id) from students where id>1")" '-,3'
-eq '재원생 보고서에는 학생 페이지 링크 없음' "$(G $T page)" ''
 Q -c "update students set enrolled='퇴원' where id=1"; eq '퇴원 처리하면 오늘 날짜' "$(Q -c "select left_on=$KST from students where id=1")" t
-eq '1달 동안 상세 진도 링크' "$(G $T page)" c1
 B(){ Q -c "set role anon; select student_bundle('c1')->>'left'" 2>&1 | grep -c '^true$' || true; }
-Q -c "update students set left_on=($KST - interval '1 month')::date - 5 where id=1"; eq '1달이 지나면 학생 페이지 닫힘' "$(B)" 1; eq '1달 뒤 보고서는 열리고 링크만 빠짐' "$(G $T ok)$(G $T page)" true
-Q -c "update students set left_on=$KST - 20 where id=1"; eq '1달 안에는 닫지 않고 다음 단계로 넘어감' "$(B)$( (Q -c "set role anon; select student_bundle('c1')" 2>&1 || true) | grep -i exam_ns_teacher_ >/dev/null && echo 넘어감)" 0넘어감
+Q -c "update students set left_on=$KST - 31 where id=1"; eq '30일이 지나면 학생 페이지 닫힘' "$(B)" 1; eq '30일이 지나면 보고서도 닫힘' "$(G c1 ok)" false
+Q -c "update students set left_on=$KST - 30 where id=1"; eq '30일 안에는 보고서가 뜸' "$(G c1 ok)" true; eq '30일 안에는 닫지 않고 다음 단계로 넘어감' "$(B)$( (Q -c "set role anon; select student_bundle('c1')" 2>&1 || true) | grep -i exam_ns_teacher_ >/dev/null && echo 넘어감)" 0넘어감
 Q -c "update students set enrolled='재원' where id=1"; eq '되돌리면 날짜 비움' "$(Q -c "select left_on is null from students where id=1")" t
 Q -c "delete from students where id=1"; eq '학생을 지우면 함께 지움' "$(Q -c 'select count(*) from leave_reports')" 0
 exit $F

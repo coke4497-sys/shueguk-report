@@ -443,12 +443,12 @@ console.log('14) 퇴원보고서 안내(leaverep)');
 {
   reset();
   fns.alimConfigSet({ pw: 'sh', apiKey: 'K', apiSecret: 'S', pfId: 'PF', tpl: { leaverep: 'KA01TPLV' } });
-  const TK = 'a'.repeat(32), li = (who, to) => ({ student: '강구현A', to, who, cls: '퇴원', date: 'L:' + TK, vars: { 학생명: '강구현', 담당: '이수경', 보고서키: TK } });
+  const TK = 'a'.repeat(32), li = (who, to) => ({ student: '강구현A', to, who, cls: '퇴원', date: 'L:' + TK, vars: { 학생명: '강구현', 담당: '이수경', 접근코드: 'AB12' } });
   const t = J(fns.alimConfigGet()).templates.leaverep;
-  eq('버튼 주소는 보고서 열쇠, 학생 페이지 접근코드는 쓰지 않음', [t.ready, /leave\.html\?k=#\{보고서키\}$/.test(t.buttons[0].linkMo), /접근코드/.test(JSON.stringify(t))], [true, true, false]);
+  eq('버튼 주소는 학생 개인 페이지', [t.ready, t.buttons[0].linkMo, t.buttons[0].linkPc === t.buttons[0].linkMo], [true, 'https://coke4497-sys.github.io/shueguk-report/s.html?key=#{접근코드}', true]);
   r = J(fns.alimSend({ pw: 'sh', kind: 'leaverep', items: [li('학부모1', '01012345678'), li('학부모2', '01012345679')] }));
   const pb = JSON.parse(CALLS[CALLS.length - 1].opt.payload).messages[0].kakaoOptions;
-  eq('두 분께 발송 — 템플릿·열쇠', [r.okCount, pb.templateId, pb.variables['#{보고서키}']], [2, 'KA01TPLV', TK]);
+  eq('두 분께 발송 — 템플릿·접근코드', [r.okCount, pb.templateId, pb.variables['#{접근코드}']], [2, 'KA01TPLV', 'AB12']);
   eq('같은 보고서는 같은 분께 두 번 가지 않음', J(fns.alimSend({ pw: 'sh', kind: 'leaverep', items: [li('학부모1', '01012345678')] })).sent[0].dup, true);
 }
 

@@ -1,13 +1,12 @@
 -- 125: 퇴원보고서 (2026-12-25 원장님 "퇴원보고서 알림톡을 만들어주세요" →
 --      "이 학생의 최근 3개월 진도 상황, 학생이 잘한 것, 학생이 보완해야 할 것, 인사"
 --      → 같은 날 "3달 진도 분량이 많으니 최근 진도 상황으로 바꾸고 4주간의 내역" · "퇴원 후 학생 페이지를 1달 유지, 거기에서 상세 진도 확인 안내")
--- 선생님이 leave_report.html 에서 쓰고, 학부모님은 알림톡 버튼(leave.html?k=열쇠)으로 연다.
--- 보고서는 보고서마다 따로 만든 무작위 열쇠로 연다(학생 페이지가 1달 뒤 닫혀도 보고서는 열린다).
--- 공개 키로는 published_at 이 있는 보고서 한 장만, 함수로만 읽는다(연락처·학생ID 는 내보내지 않고, 접근코드는
--- 학생 페이지가 열려 있는 1달 동안만 상세 진도 링크로 준다).
+-- 선생님이 leave_report.html 에서 쓰고, 학부모님은 알림톡 버튼으로 학생 페이지(s.html?key=접근코드)를 열어 팝업으로 본다
+-- (같은 날 "학생 개인 페이지에 팝업으로 띄웁니다. 웹링크에는 학생 개인페이지 링크"). 공개 키로는 published_at 이 있는
+-- 보고서만, 학생 페이지가 열려 있는 퇴원 뒤 30일 동안만, 접근코드로 함수를 거쳐 읽는다.
 -- ① 퇴원한 날 — 퇴원 처리하는 순간 트리거가 적고, 재원으로 되돌리면 비운다
 alter table public.students add column if not exists left_on date;
-create or replace function public.leave_until_(d date) returns date language sql immutable as $$ select (d + interval '1 month')::date $$;
+create or replace function public.leave_until_(d date) returns date language sql immutable as $$ select d + 30 $$;   -- 같은 날 원장님 "페이지는 30일 후 자동 삭제" = 저절로 닫힘(기록은 남고 선생님만 본다)
 create or replace function private.students_left_on() returns trigger language plpgsql set search_path to 'public' as $$
 declare re text := '^(퇴원|n|no|off|x|중단|비재원)$';
 begin
@@ -32,7 +31,6 @@ end $$;
 create table if not exists public.leave_reports (
   id           bigint generated always as identity primary key,
   student_id   bigint not null unique references public.students(id) on delete cascade,
-  token        text not null unique default replace(gen_random_uuid()::text, '-', ''),
   name         text not null check (char_length(name) between 1 and 40),
   school       text not null default '',
   grade        text not null default '',
@@ -43,7 +41,7 @@ create table if not exists public.leave_reports (
   good         text not null default '' check (char_length(good) <= 3000),
   improve      text not null default '' check (char_length(improve) <= 3000),
   greet        text not null default '' check (char_length(greet) <= 3000),
-  published_at timestamptz,                                   -- 비어 있으면 링크로 열리지 않는다
+  published_at timestamptz,                                   -- 비어 있으면 학생 페이지에 뜨지 않는다
   sent         jsonb not null default '[]'::jsonb,            -- [{at, by, who:[…]}]
   updated_by_name text not null default '',
   created_at   timestamptz not null default now(),
@@ -60,11 +58,10 @@ returns jsonb language sql stable security definer set search_path to 'public' a
   select coalesce((
     select jsonb_build_object('ok', true, 'name', r.name, 'school', r.school, 'grade', r.grade, 'teacher', r.teacher,
              'from', r.from_ymd, 'to', r.to_ymd, 'progress', r.progress, 'good', r.good, 'improve', r.improve,
-             'greet', r.greet, 'date', (r.published_at at time zone 'Asia/Seoul')::date)
-           || case when leave_until_(s.left_on) >= (now() at time zone 'Asia/Seoul')::date
-                   then jsonb_build_object('page', s.code, 'until', leave_until_(s.left_on)) else '{}'::jsonb end
+             'greet', r.greet, 'date', (r.published_at at time zone 'Asia/Seoul')::date, 'until', leave_until_(s.left_on))
       from leave_reports r join students s on s.id = r.student_id
-     where char_length(coalesce(p->>'k','')) = 32 and r.token = p->>'k' and r.published_at is not null),
+     where btrim(coalesce(p->>'key','')) <> '' and s.code = btrim(p->>'key') and r.published_at is not null
+       and leave_until_(s.left_on) >= (now() at time zone 'Asia/Seoul')::date),
     jsonb_build_object('ok', false));
 $$;
 revoke all on function public.leave_report_get(jsonb) from public;
@@ -74,7 +71,7 @@ do $$ begin
   if exists (select 1 from pg_proc where proname = 'audit_attach') then perform private.audit_attach('leave_reports'); end if;
 end $$;
 
--- ③ 학생 페이지 = 107 본문 + 퇴원 뒤 1달 열어 두기 · left_until. 088·090·091·106·107 을 다시 돌리면 125 도 다시 돌릴 것.
+-- ③ 학생 페이지 = 107 본문 + 퇴원 뒤 30일 열어 두기 · left_until. 088·090·091·106·107 을 다시 돌리면 125 도 다시 돌릴 것.
 create or replace function public.student_bundle(
   p_key text,
   p_is_id boolean default false,
@@ -116,7 +113,7 @@ begin
   if btrim(coalesce(me.enrolled, '')) ~* '^(퇴원|n|no|off|x|중단|비재원)$'
      and not exists (select 1 from public.teacher_accounts t
                       where t.user_id = auth.uid() and t.active)
-     -- 125: 퇴원한 날부터 1달은 학생·학부모님께도 열어 둔다(2026-12-25 원장님) — 날짜를 모르는 옛 퇴원생은 닫힌 그대로
+     -- 125: 퇴원한 날부터 30일은 학생·학부모님께도 열어 둔다(2026-12-25 원장님) — 날짜를 모르는 옛 퇴원생은 닫힌 그대로
      and coalesce(public.leave_until_(me.left_on) < (now() at time zone 'Asia/Seoul')::date, true) then
     return jsonb_build_object('found', true, 'left', true,
       'me', jsonb_build_object('name', me.name, 'enrolled', me.enrolled));

@@ -48,13 +48,13 @@ const srv = http.createServer((q, r) => {
   ok(r.seen[0] === 'Bearer TEACHERJWT', '허브 로그인이 있으면 그 신분으로 student_bundle 을 부름');
   ok(!r.err, '선생님 기기에서는 퇴원생 페이지가 열림');
   ok(/퇴원 · 선생님만 보는 화면/.test(r.badge), '배지 "퇴원 · 선생님만 보는 화면" (' + r.badge + ')');
-  // ④ 퇴원 뒤 1달 — 서버가 left_until 과 함께 전체를 주면 학생 기기에서도 열린다(125)
+  // ④ 퇴원 뒤 30일 — 서버가 left_until 과 함께 전체를 주면 학생 기기에서도 열린다(125)
   const kst = n => new Date(Date.now() + 9 * 36e5 + n * 864e5).toISOString().slice(0, 10);
   const B = u => ({ found: true, me: { name: '강구현', enrolled: '퇴원', code: 'ABC', left_until: u } });
   r = await run({ bundle: B(kst(0)) });
-  ok(!r.err && /까지 볼 수 있어요/.test(r.badge), '퇴원 뒤 1달(마지막 날 포함)은 학생 기기에서도 열림 (' + r.err + r.badge + ')');
+  ok(!r.err && /까지 볼 수 있어요/.test(r.badge), '퇴원 뒤 30일(마지막 날 포함)은 학생 기기에서도 열림 (' + r.err + r.badge + ')');
   r = await run({ bundle: B(kst(-1)) });
-  ok(r.err === '열람할 수 없는 페이지입니다', '1달이 지나면 닫힘');
+  ok(r.err === '열람할 수 없는 페이지입니다', '30일이 지나면 닫힘');
   await br.close(); srv.close();
   console.log(pass + ' 통과, ' + fail + ' 실패'); process.exit(fail ? 1 : 0);
 })();
