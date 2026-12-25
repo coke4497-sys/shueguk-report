@@ -10158,7 +10158,7 @@ function crSfRetry(){
   }).catch(function(e){ console.warn('H WORK 과제 조회 실패', e); cr.sfBusy = null; return false; }));
 }
 /* 오래 열어 둔 화면 알림 — 저장 방식이 바뀌면 CR_SAVE_VER 와 tt-save-ver.json 의 v 를 함께 하나 올린다(그때만 안내가 뜬다) */
-var CR_SAVE_VER = 2, crOldPage = false;
+var CR_SAVE_VER = 3, crOldPage = false;
 function crVerCheck(){
   return fetch('tt-save-ver.json?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
     if (!j || !(+j.v > CR_SAVE_VER) || crOldPage) return;
@@ -10262,14 +10262,8 @@ function crSfLoad(ymd){
     crSfAll('/hwork_submissions?code=ilike.*wkly*&select=id,ts,teacher,code,school,grade,name,got,total,detail,review,review_at,check_done&order=id.asc')
   ]).then(function(r){ return { asg: r[0] || [], subs: r[1] || [] }; });
 }
-/* 수업 기록은 수업 때 기록으로 만들고, 그 뒤에 바뀐 것은 다음 수업에 반영한다(2026-12-25 원장님) —
-   수업이 끝난 뒤 낸 H WORK 는 이 수업에서는 미제출로 세고(late 로 표시만), 다음 수업 창에서 제출로 잡힌다. */
-function crClassEndTs(c, ymd){
-  var e = c && c.start ? minsEnd(c) : NaN;
-  if (!(e > 0) || e >= 24*60) return ymd + ' 23:59';
-  return ymd + ' ' + ('0' + Math.floor(e / 60)).slice(-2) + ':' + ('0' + e % 60).slice(-2);
-}
-function crSfApply(data, ymd){   // CR.sf = {접근코드: [{code, teacher, due, sub, late}]}
+/* 과제는 끝내면 끝낸 것으로 센다(2026-12-25 원장님 "완료하면 완료한 것으로 표시") — 수업이 끝난 뒤 낸 H WORK 도 제출로 센다. */
+function crSfApply(data, ymd){   // CR.sf = {접근코드: [{code, teacher, due, sub}]}
   CR.sf = {}; CR.sfNext = []; if (!data) return;
   // 지난주까지 받았고(배정일 < 이 수업 주의 수요일) 마감일이 남은 과제만 검사한다
   // (2026-12-16 원장님 "제출 기한이 남아있는 hwork" + "과제는 다음주에 검사하는 것" — 이번 주에 받은 과제는 다음 주 수업 몫).
@@ -10294,7 +10288,6 @@ function crSfApply(data, ymd){   // CR.sf = {접근코드: [{code, teacher, due,
   CR.sfNext = Object.keys(nx).map(function(k){ var o = nx[k]; return { code: o.code, due: o.due, n: Object.keys(o.who).length }; })
     .sort(function(a, b){ return a.code < b.code ? -1 : a.code > b.code ? 1 : 0; });
   if (!asg.length) return;
-  var endTs = crClassEndTs(CR.c, ymd);
   CR.names.forEach(function(x){
     var s = x.stu; if (!s) return;
     var stu = { name: s.name, school: s.school, grade: s.grade, code: s.code, sid: s.sid || '' }, base = s.name.replace(/[A-Za-z]$/, ''), gd = crSfGd(s.grade);
@@ -10303,16 +10296,15 @@ function crSfApply(data, ymd){   // CR.sf = {접근코드: [{code, teacher, due,
       if (!crSfMatch(a.type, a.target, stu)) return;
       var item = crSfTr(a.item), idx = item.indexOf(' / '), teacher = idx >= 0 ? crSfTr(item.slice(0, idx)) : '', code = idx >= 0 ? crSfTr(item.slice(idx + 3)) : item;
       if (list.some(function(o){ return o.code === code; })) return;
-      var sub = null, late = null;
+      var sub = null;
       data.subs.forEach(function(r){
         if (crSfTr(r.code) !== code || (teacher && crSfTr(r.teacher) && crSfTr(r.teacher) !== teacher)) return;
         var rn = crSfTr(r.name); if (rn !== s.name && rn !== base) return;
         var rg = crSfGd(r.grade); if (gd && rg && rg !== gd) return;
         if (!crSfSch(r.school, s.school)) return;   // 학교가 다르면 잇지 않는다
-        if (crSfTr(r.ts).slice(0, 16) > endTs){ late = r; return; }   // 수업이 끝난 뒤 낸 것은 다음 수업 몫
         sub = r;   // id 오름차순 → 마지막이 가장 최근 제출
       });
-      list.push({ code: code, teacher: teacher, sub: sub, late: sub ? null : late, date: crSfYmd(a.date) });
+      list.push({ code: code, teacher: teacher, sub: sub, date: crSfYmd(a.date) });
     });
     if (list.length) CR.sf[s.code] = list;
   });
@@ -10352,7 +10344,6 @@ function crSfOf(x, t){ var l = (x && x.stu && CR.sf && CR.sf[x.stu.code]) || [];
 function crSfBadge(x, t){
   var f = crSfOf(x, t); if (!f) return '';
   var s = f.sub;
-  if (!s && f.late) return ' <small class="cr-sf no" title="수업이 끝난 뒤 제출했습니다 · ' + esc(f.late.ts || '') + ' — 이 수업에서는 미제출로 셉니다">H WORK · 수업 뒤 제출</small>';
   if (!s) return ' <small class="cr-sf no" title="H WORK 과제 — 아직 제출하지 않았습니다">H WORK · 미제출</small>';
   var det = s.detail || {}, rv = s.review || {}, wrong = 0, cl = 0;
   Object.keys(det).forEach(function(q){ var d = det[q]; if (d && d.ok === false){ wrong++; if (rv[q] && rv[q].cleared_at) cl++; } });

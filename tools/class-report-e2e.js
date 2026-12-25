@@ -1064,7 +1064,7 @@ const STUDENTS = [
       ok('다시 불러온 뒤 [리포트 생성] → %까지 저장하고 요청', pk && pk.pct === 33 && w5.find(x => x.token === 'k-park').pct === 33 && s5.gas.some(x => x.action === 'editReqAdd'), JSON.stringify(w5));
       await c5.ctx.close();
     }
-    // 수업 때 기준(2026-12-25 원장님) — 수업이 끝난 뒤 낸 H WORK 는 이 수업에서는 미제출, 다음 수업에서 제출
+    // 과제는 끝내면 끝낸 것으로(2026-12-25 원장님) — 수업이 끝난 뒤 낸 H WORK 도 제출
     {
       const WK = 'wkly shueguk 고2 1호 · DAY01', T = TODAYSTR;
       const o6 = { book: '정규', rows: [row('r001', '고2 가', '지원', '박보검 김하늘')],
@@ -1078,11 +1078,11 @@ const STUDENTS = [
       await p6.click('#cr-save'); await p6.waitForTimeout(900);
       const w6 = c6.st.writes.filter(x => /hwcheck_records/.test(x.u)).map(x => x.body[0]), a6 = w6.find(x => x.token === 'k-park'), b6 = w6.find(x => x.token === 'k-kim');
       ok('수업 전에 낸 H WORK 는 제출로 셈', a6 && a6.pct === 33, JSON.stringify(w6));
-      ok('수업이 끝난 뒤 낸 H WORK 는 이 수업에서 미제출', b6 && b6.pct === 0 && b6.missing_items.includes(WK), JSON.stringify(w6));
-      ok('수업 뒤 제출 표시', /수업 뒤 제출/.test(await p6.evaluate(() => { const x = CR.names.find(o => o.nm === '김하늘' || (o.stu && o.stu.name === '김하늘')); return crSfBadge(x, 'wkly shueguk 고2 1호 · DAY01'); })));
+      ok('수업이 끝난 뒤 낸 H WORK 도 제출로 셈', b6 && b6.pct === 33 && !b6.missing_items.includes(WK), JSON.stringify(w6));
+      ok('수업 뒤에 냈어도 제출 표시', /H WORK · 제출/.test(await p6.evaluate(() => { const x = CR.names.find(o => o.nm === '김하늘' || (o.stu && o.stu.name === '김하늘')); return crSfBadge(x, 'wkly shueguk 고2 1호 · DAY01'); })));
       const nx = await p6.evaluate(() => { const d = { asg: [{ date: '2026-12-16', type: '전체', target: '', item: '이수경 / wkly shueguk 고2 9호', due: '2999-12-31' }], subs: CR.names.map((x, i) => ({ id: i + 1, ts: '2027-01-06 23:59', teacher: '이수경', code: 'wkly shueguk 고2 9호', school: x.stu.school, grade: x.stu.grade, name: x.stu.name })) };
         const r = []; ['2027-01-06', '2027-01-07'].forEach(y => { crSfApply(d, y); r.push(Object.values(CR.sf).map(l => l[0].sub ? 1 : 0).join('')); }); return r.join(); });
-      ok('그다음 수업에서는 제출로 잡힘', nx === '00,11', nx);
+      ok('수업 날짜와 상관없이 제출로 잡힘', nx === '11,11', nx);
       await c6.ctx.close();
     }
     ok('tt-save-ver.json 과 CR_SAVE_VER 가 같음', JSON.parse(fs.readFileSync(path.join(ROOT, 'tt-save-ver.json'), 'utf8')).v === +(fs.readFileSync(path.join(ROOT, 'timetable.html'), 'utf8').match(/CR_SAVE_VER = (\d+)/) || [])[1]);
