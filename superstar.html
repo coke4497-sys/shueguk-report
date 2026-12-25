@@ -872,7 +872,7 @@
       <div id="list"></div>
       <div class="lv-box" id="leaveBox">
         <p class="lv-h">퇴원 처리 — 기록은 그대로 남깁니다</p>
-        <p class="lv-d">체크한 <b>학생정보</b>의 재원 여부를 '퇴원'으로 바꾸고, 체크한 <b>시간표 명단·주간 기록</b>을 정리합니다. 성적·리포트·별·제출 기록은 지우지 않아요. 개인 페이지는 학생·학부모님께는 닫히고 <b>허브에 로그인한 선생님만</b> 볼 수 있습니다.</p>
+        <p class="lv-d">체크한 <b>학생정보</b>의 재원 여부를 '퇴원'으로 바꾸고, 체크한 <b>시간표 명단·주간 기록</b>을 정리합니다. 성적·리포트·별·제출 기록은 지우지 않아요. 개인 페이지는 <b>30일 동안</b> 학생·학부모님께도 열려 있고, 그 뒤에는 <b>허브에 로그인한 선생님만</b> 볼 수 있습니다.</p>
         <button type="button" class="submit" id="leaveBtn" onclick="leaveChecked('퇴원')">퇴원 처리</button>
         <button type="button" class="lv-back" id="backBtn" onclick="leaveChecked('재원')" style="display:none;">재원으로 되돌리기</button>
         <div class="lv-links" id="leaveLinks"></div>
@@ -2703,7 +2703,7 @@
    * 학생정보(students) 줄: enrolled 를 바꾼다(원본) + 시트 사본 studentEnrolledSet(접근코드로 K열만).
    * 시간표 명단·앞날 주간 기록은 종전 아웃과 같은 경로로 정리(명단·시간표에서 빠지게).
    * 재원 명단·랭킹·알림톡·배정은 이미 '퇴원'을 빼고 세므로 따로 손댈 곳이 없다.
-   * 개인 페이지는 088 student_bundle 이 학생·학부모님께 닫고 허브 로그인 선생님께만 연다. */
+   * 개인 페이지는 퇴원한 날(students.left_on)부터 30일 뒤 student_bundle(125)이 학생·학부모님께 닫고 허브 로그인 선생님께만 연다. */
   function isLeaveItem(it){ return (it.src==='sb' && it.table==='students') || it.src==='ttroster' || it.src==='ttlog'; }
   function checkedItems(){
     var out = [];
@@ -2717,7 +2717,8 @@
     var anyLeft = stu.some(function(it){ return /^(퇴원|n|no|off|x|중단|비재원|졸업)$/i.test(it.enrolled); });
     $('backBtn').style.display = anyLeft ? 'block' : 'none';
     $('leaveLinks').innerHTML = stu.filter(function(it){ return it.code; }).map(function(it){
-      return '<a href="'+S_BASE+encodeURIComponent(it.code)+'" target="_blank" rel="noopener">'+esc(it.name)+' 학생 페이지 보기 ↗</a>';
+      return '<a href="'+S_BASE+encodeURIComponent(it.code)+'" target="_blank" rel="noopener">'+esc(it.name)+' 학생 페이지 보기 ↗</a>'+
+        '<a href="leave_report.html?code='+encodeURIComponent(it.code)+'" target="_blank" rel="noopener">'+esc(it.name)+' 퇴원보고서 쓰기 ↗</a>';
     }).join('');
   }
   /* 퇴원 처리를 마치면 슈톡에 완료 글(2026-12-17 원장님 "앞으로도 퇴원 처리가 끝나면 완료 글이 올라가게").
@@ -2749,7 +2750,7 @@
     if (!stu.length && !tt.length && !tl.length){ setStatus('leaveStatus', to==='퇴원' ? '학생정보나 시간표를 하나 이상 체크해 주세요.' : '되돌릴 학생정보를 체크해 주세요.','err'); return; }
     var names = stu.map(function(it){ return it.name; }).join(', ');
     var msg = to==='퇴원'
-      ? (stu.length ? names+' 학생을 퇴원 처리할까요?\n\n· 성적·리포트·별·제출 기록은 그대로 남습니다.\n· 개인 페이지는 학생·학부모님께 닫히고 선생님만 볼 수 있어요.\n· 2027 시간표 계획(정규·내신·고3 예상안)에서도 빠집니다.' : '체크한 시간표만 정리할까요?')+
+      ? (stu.length ? names+' 학생을 퇴원 처리할까요?\n\n· 성적·리포트·별·제출 기록은 그대로 남습니다.\n· 개인 페이지는 30일 동안 열려 있고, 그 뒤에는 선생님만 볼 수 있어요.\n· 2027 시간표 계획(정규·내신·고3 예상안)에서도 빠집니다.' : '체크한 시간표만 정리할까요?')+
         (tt.length?'\n· 시간표 명단 '+tt.length+'건에서 빠집니다.':'')+(tl.length?'\n· 앞날 \'이 주\' 기록 '+tl.length+'건을 지웁니다.':'')
       : names+' 학생을 다시 재원으로 돌릴까요?\n(시간표 명단은 슈국 스케쥴에서, 2027 시간표 계획은 2027 전체 시간표 계획 화면에서 다시 넣어 주세요.)';
     if (!confirm(msg)) return;

@@ -229,7 +229,7 @@ fns.alimConfigSet({ pw: 'sh', apiKey: 'KEY1', apiSecret: 'SEC1', pfId: 'PF1', tp
 r = J(fns.alimConfigGet());
 const NK = Object.keys(r.templates).filter(k => r.templates[k].notice && k !== 'notice_mockrep' && k !== 'notice_pre1' && !/^notice_avail/.test(k));   // notice_mockrep·스케쥴 조사 안내는 문구 모양이 달라 12-2에서 따로 본다
 eq('공지 종류 여덟(notice 표시) + 결석 안내·결석 예고 — 옛 단일 notice 없음', [NK, 'notice' in r.templates, r.templates.absent.notice, Object.keys(r.templates).length],
-   [['notice_sched', 'notice_sched2', 'notice_mock', 'notice_hwork', 'notice_report', 'notice_reportup', 'notice_voca', 'notice_gramma'], false, false, 20]);
+   [['notice_sched', 'notice_sched2', 'notice_mock', 'notice_hwork', 'notice_report', 'notice_reportup', 'notice_voca', 'notice_gramma'], false, false, 21]);
 eq('종류 이름', NK.map(k => r.templates[k].label), ['수업 일정 안내', '수업 일정 안내 (학생 페이지 안내 없음)', '주말 실전 모의고사 신청 안내', 'H WORK 과제 안내', '지필고사 리포트 제작 안내', '지필고사 리포트 업데이트 안내', '어휘 테스트 참여 안내', '문법 테스트 참여 안내']);
 eq('설정 목록에 공지 템플릿(아직 ID 없음)', [typeof r.templates.notice_mock.text, r.templates.notice_mock.ready, r.templates.notice_mock.vars, r.templates.notice_voca.vars], ['string', false, ['학생명', '제목', '장소', '신청일', '정원', '접근코드'], ['학생명', '제목', '접근코드']]);
 const MOCK_BODY = '1. #{장소}에서 실시합니다.\n2. 8:30까지 등원하여 8:40-10:00까지, 모의수능시험에 응시합니다. 8:35분이 지나면 출입을 통제하고 이후 입실이 <불가>합니다.\n3. #{신청일} 중 택1하여 신청합니다. 마감되면 설문을 종료합니다.\n4. 장소가 협소하므로 각 요일 #{정원}명 선착순으로 마감합니다. 임의로 요일을 이동할 수 없습니다.\n\n';
@@ -437,6 +437,19 @@ fns.alimConfigSet({ pw: 'sh', apiKey: 'KEY1', apiSecret: 'SEC1', pfId: 'PF1', tp
     eq('등원시각이 비면 보내지 않음', [r.okCount, /등원시각/.test(r.sent[0].message), CALLS.length === nc], [0, true, true]); }
   r = J(fns.alimSend({ pw: 'sh', kind: 'noshow', schedule: (function(){ var d = new Date(Date.now() + 9 * 3600000 + 2 * 86400000); return d.toISOString().slice(0, 10) + ' 10:00'; })(), items: [ni('김예약', '01012345670', '학부모1')] }));
   eq('미등원 안내는 예약 거절', [r.result, /예약하지 않고/.test(r.message)], ['error', true]);
+}
+
+console.log('14) 퇴원보고서 안내(leaverep)');
+{
+  reset();
+  fns.alimConfigSet({ pw: 'sh', apiKey: 'K', apiSecret: 'S', pfId: 'PF', tpl: { leaverep: 'KA01TPLV' } });
+  const TK = 'a'.repeat(32), li = (who, to) => ({ student: '강구현A', to, who, cls: '퇴원', date: 'L:' + TK, vars: { 학생명: '강구현', 담당: '이수경', 접근코드: 'AB12' } });
+  const t = J(fns.alimConfigGet()).templates.leaverep;
+  eq('버튼 주소는 학생 개인 페이지', [t.ready, t.buttons[0].linkMo, t.buttons[0].linkPc === t.buttons[0].linkMo], [true, 'https://coke4497-sys.github.io/shueguk-report/s.html?key=#{접근코드}', true]);
+  r = J(fns.alimSend({ pw: 'sh', kind: 'leaverep', items: [li('학부모1', '01012345678'), li('학부모2', '01012345679')] }));
+  const pb = JSON.parse(CALLS[CALLS.length - 1].opt.payload).messages[0].kakaoOptions;
+  eq('두 분께 발송 — 템플릿·접근코드', [r.okCount, pb.templateId, pb.variables['#{접근코드}']], [2, 'KA01TPLV', 'AB12']);
+  eq('같은 보고서는 같은 분께 두 번 가지 않음', J(fns.alimSend({ pw: 'sh', kind: 'leaverep', items: [li('학부모1', '01012345678')] })).sent[0].dup, true);
 }
 
 console.log(fail ? ('\n' + fail + '건 실패') : '\n전부 통과');
