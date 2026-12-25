@@ -183,7 +183,7 @@ def cmd_data(book, cid, ymd):
         hw = None
         if h:
             hw = {k: h.get(k) for k in ('scores', 'pct', 'missing', 'pub', 'max', 'missing_items')}
-            if s and stale_zero(h, s):
+            if s and stale_zero(h, s, ymd):
                 hw['warn'] = STALE_MSG
             hw['checks'] = checks_of(h)   # 과제마다 학습량·채점·학습 분석·오답 분석을 읽기 쉬운 말로(2026-10-01)
         out.append({
@@ -240,13 +240,14 @@ def checks_of(h):
     return out
 
 
-def stale_zero(h, s):
+def stale_zero(h, s, ymd=''):
     """업데이트 전 화면이 주간지만 보고 0%로 저장한 기록(2026-12-25) — 미제출은 주간지뿐인데 0%이고, 낸 주간지 H WORK 가 있으면 참."""
     if h.get('pct') != 0 or h.get('missing') or (h.get('missing_items') or []) != ['주간지 제출']:
         return False
     nm, sch = str(s.get('name') or ''), str(s.get('school') or '')
-    subs = rest('GET', '/hwork_submissions?select=school&code=ilike.*wkly*&name=eq.%s&limit=200' % q(nm)) or []
-    return any(str(x.get('school') or '')[:2] == sch[:2] for x in subs)
+    subs = rest('GET', '/hwork_submissions?select=school,ts&code=ilike.*wkly*&name=eq.%s&limit=200' % q(nm)) or []
+    return any(str(x.get('school') or '')[:2] == sch[:2]
+               and (not ymd or str(x.get('ts') or '')[:10] < ymd) for x in subs)   # 수업 뒤에 낸 것은 다음 수업 몫 — 수업 전날까지 낸 것만 본다
 
 
 STALE_MSG = 'H WORK 를 냈는데 0%로 저장된 기록이에요 — 선생님이 수업 기록 화면을 새로고침해 [저장]한 뒤 다시 만들어야 해요'
@@ -326,7 +327,7 @@ def cmd_publish(path):
                 sys.exit('진도 수업에는 미제출 코멘트를 넣지 않아요(과제 검사는 확인 수업에서) — 코멘트를 비우거나 다른 내용으로: %s' % studs[code]['name'])
         hw, h = body.get('hw'), hw_by.get(code)
         if isinstance(hw, dict) and not hw.get('none') and h:   # 과제 검사 숫자는 저장된 검사 기록 그대로(2026-12-25 — 93%를 50%로, 주간지만 미제출을 전체 미제출로 옮긴 일)
-            if stale_zero(h, studs[code]):
+            if stale_zero(h, studs[code], ymd):
                 sys.exit('%s: %s' % (STALE_MSG, studs[code]['name']))
             if hw.get('pct') != h.get('pct') or bool(hw.get('missing')) != bool(h.get('missing')):
                 sys.exit('과제 검사가 저장된 기록과 달라요: %s — 리포트 %s%%·전체 미제출 %s / 기록 %s%%·전체 미제출 %s' % (
