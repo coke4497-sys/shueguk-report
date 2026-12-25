@@ -81,7 +81,7 @@ const STUDENTS = [
       if (/\/hwcheck_records/.test(u) && m === 'POST' && opt.noMissCol && body && body[0] && 'missing_items' in body[0])
         return json(400, { code: 'PGRST204', message: "Could not find the 'missing_items' column of 'hwcheck_records' in the schema cache" });
       if (/\/hwcheck_records/.test(u) && m === 'GET' && /token=eq\./.test(u)){ (st.hwHistGets = st.hwHistGets || []).push(u); return json(200, opt.hwHist || []); }
-      if (/\/hwcheck_records/.test(u) && m === 'GET' && /token=in\./.test(u)){ (st.hwPrevGets = st.hwPrevGets || []).push(decodeURIComponent(u)); return json(200, opt.hwPrev || []); }
+      if (/\/hwcheck_records/.test(u) && m === 'GET' && /token=in\./.test(u)){ (st.hwPrevGets = st.hwPrevGets || []).push(decodeURIComponent(u)); if (opt.hwPrevDelay) return new Promise(f => setTimeout(f, opt.hwPrevDelay)).then(() => json(200, opt.hwPrev || [])); return json(200, opt.hwPrev || []); }
       if (/\/hwcheck_records/.test(u)){ if (m === 'GET'){ (st.hwGets = st.hwGets || []).push(decodeURIComponent(u)); return json(200, opt.hw || []); } return r.fulfill({ status: 201, body: '' }); }
       if (/\/tt_log\?/.test(u) && m === 'GET') return json(200, opt.log || []);
       if (/\/report_config/.test(u)) return json(200, [{ value: '숙제 수행, 오답 처리' }]);
@@ -1003,6 +1003,25 @@ const STUDENTS = [
       const v = s3.writes.filter(x => /hwcheck_records/.test(x.u) && x.body[0].token === 'k-park').pop();
       ok('[저장] 때 이어받은 주간지 점수가 이 수업 기록으로', v && v.body[0].scores['주간지 제출 (주간지 검사)'] === 2 && !(v.body[0].missing_items || []).includes('주간지 제출'), JSON.stringify(v && v.body[0]));
       await c3.ctx.close();
+    }
+    // Codex 검토: 늦게 와도 쓰던 글이 남는지 · 전체 미제출로 저장된 학생도 %가 오르는지
+    {
+      const c4 = await ctxOf({ book: '정규', rows: [row('r001', '고2 가', '지원', '박보검 김하늘')],
+        att: [{ class_id: 'r001', student: '박보검', status: '출석' }, { class_id: 'r001', student: '김하늘', status: '출석' }],
+        prev: [{ class_id: 'r001', ymd: LASTWK, homework: '관동별곡 학습지' }],
+        hw: [{ token: 'k-park', class_id: 'r001', scores: {}, missing: true, missing_items: [], pct: 0 }],
+        hwPrevDelay: 1500,
+        hwPrev: [{ token: 'k-park', class_id: 'r002', class_name: '고2 나', part: '나', scores: { '주간지 제출 (주간지 검사)': 2 }, missing_items: [], at: '2026-12-23T10:00:00Z' }] });
+      const p4 = c4.page;
+      await p4.evaluate(() => { window.__crWkFrom = '2000-01-01'; });
+      await openCard(p4, '고2 가');
+      await p4.fill('#cr-prog', '늦게 와도 남는 진도');
+      await p4.waitForTimeout(2200);
+      const q4 = await p4.evaluate(() => { const i = CR.names.findIndex(x => x.p === '박보검'), x = CR.names[i], h = CR.hw[x.stu.code];
+        return { prog: document.getElementById('cr-prog').value, tag: (document.querySelector('.cr-card[data-i="' + i + '"] .cr-task.wk .cr-tst') || {}).textContent || '', pct: crPctNow(i), missing: !!h.missing }; });
+      ok('다른 수업 검사가 늦게 와도 그 사이 적은 진도는 그대로', q4.prog === '늦게 와도 남는 진도' && /검사/.test(q4.tag), JSON.stringify(q4));
+      ok('전체 미제출로 저장된 학생도 주간지를 이어받으면 전체 미제출이 풀리고 %가 0보다 큼', !q4.missing && q4.pct > 0, JSON.stringify(q4));
+      await c4.ctx.close();
     }
     // H WORK 미제출 자동 계산(2026-12-24 원장님 "자동으로 계산") — 따로 띄운 화면에서
     {
