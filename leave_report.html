@@ -160,10 +160,17 @@
   // 초안 — 출석률·과제 수행률을 기준과 견줘 잘한 점/보완할 점 한쪽에 적는다. 기준은 이 표만 고친다(지각은 출석으로 센다)
   var RULE={attend:90,hw:80};
   function hwPct(x){ var h=(x.body||{}).hw||{}; return h.none||typeof h.pct!=='number'||(x.part==='진도'&&h.pct===0)?null:h.pct; } // 진도 수업의 0%는 검사하지 않은 기록이라 뺀다
+  // 과제 수행률 — 검사한 과제마다 가장 잘 해낸 결과를 평균한다. 내신 기간 리포트의 %는 아직 검사하지 않은 과제까지 나누어 실제보다 낮다(2026-12-25)
+  function hwRate(w){ var T={}, put=function(k,v){ T[k]=Math.max(T[k]===undefined?-1:T[k],v); };
+    w.forEach(function(x){ var h=(x.body||{}).hw||{}, it=h.items||[], g={}; if(hwPct(x)===null) return;
+      if(!it.length||it.some(function(i){ return /\(주간지 검사\)$/.test(i.name); })){ put(x.ymd+'|'+x.part,h.pct/100); return; }
+      it.forEach(function(i){ var k=String(i.name).replace(/ \([^()]*\)$/,''), a=g[k]=g[k]||[0,0]; a[0]+=+i.score||0; a[1]+=+i.max||0; });
+      Object.keys(g).forEach(function(k){ if(g[k][1]) put(k,g[k][0]/g[k][1]); }); (h.missing_items||[]).forEach(function(k){ if(!g[k]) put(k,0); }); });
+    var v=Object.keys(T).map(function(k){ return T[k]; }); return {n:v.length,pct:v.length?Math.round(v.reduce(function(a,b){ return a+b; },0)/v.length*100):null}; }
   function stat(l){ var on=l.filter(function(x){ return x.body&&/^(출석|지각)$/.test(x.body.attend); }), to=on.length?on[0].ymd:''; if(!to) return null; var from=back4w(to);
     var w=l.filter(function(x){ return x.ymd>=from&&x.ymd<=to&&/^(출석|지각|결석)$/.test((x.body||{}).attend); }), c=w.filter(function(x){ return x.body.attend!=='결석'; }).length;
-    var h=w.map(hwPct).filter(function(p){ return p!==null; }), last=on.filter(function(x){ return x.ymd>=from&&(x.body.summary||(x.body.units||[]).length); })[0];
-    return {all:w.length,came:c,attend:Math.round(c/w.length*100),hw:h.length?Math.round(h.reduce(function(a,b){ return a+b; },0)/h.length):null,hwN:h.length,last:last?last.body:null}; }
+    var h=hwRate(w), last=on.filter(function(x){ return x.ymd>=from&&(x.body.summary||(x.body.units||[]).length); })[0];
+    return {all:w.length,came:c,attend:Math.round(c/w.length*100),hw:h.pct,hwN:h.n,last:last?last.body:null}; }
   // 보완할 점이 없을 때 — 최근 4주에 공부한 과목마다 그 과목 공부법 한 줄(2026-12-25 원장님 "과목의 특징을 살려서"). 위에서 먼저 맞는 갈래를 쓴다
   var SUBJ=[
     ['독서',/독서|(과학|기술|인문|사회|경제|예술)[^.]{0,12}지문|문단 읽기|주제 통합/,[
@@ -199,10 +206,10 @@
     if(s.attend>=RULE.attend) g.push(a+'로, 수업에 꾸준히 참여했습니다.'); else i.push(a+'였습니다. 빠진 수업의 내용을 채워 두면 다음 공부가 한결 수월해져요.');
     if(s.hw!==null){ if(s.hw>=RULE.hw) g.push(h+'로, 맡은 과제를 성실하게 해냈습니다.'); else i.push(h+'였습니다. 과제를 끝까지 마무리하는 습관을 들이면 배운 내용이 더 단단해져요.'); }
     if(!g.length) g.push('매 수업에서 해야 할 것들을 집중하며 이행했습니다.');
-    var sj=i.length?'':subjText(l); if(sj) i.push(sj); if(!i.length){ var n=nowText(s.last); i.push((n?n+' ':'')+(n?'이 부분을':'지금까지 공부한 부분을')+' 앞으로도 잘 이어 가길 바랍니다.'); }
+    var sj=subjText(l); if(sj) i.push(sj); if(!i.length){ var n=nowText(s.last); i.push((n?n+' ':'')+(n?'이 부분을':'지금까지 공부한 부분을')+' 앞으로도 잘 이어 가길 바랍니다.'); }
     return {good:g.join('\n'),improve:i.join('\n')}; }
-  function basis(){ var s=stat(L); $('basis').textContent=s?'최근 4주 출석률 '+s.attend+'% ('+s.came+'/'+s.all+'회) · 과제 수행률 '+(s.hw===null?'검사 기록 없음':s.hw+'% ('+s.hwN+'회 평균)')+'. 출석률 '+RULE.attend+'% · 과제 수행률 '+RULE.hw+'% 이상이면 잘한 점에, 아래면 보완할 점에 적습니다.':'공개된 수업 리포트가 없어 초안을 쓰지 못했습니다. 직접 적어 주세요.'; $('redraft').disabled=!s; }
-  function greet(n){ return '그동안 '+plain(n)+' 학생을 믿고 맡겨 주셔서 진심으로 감사합니다.\n함께한 시간이 앞으로의 국어 공부에 든든한 바탕이 되기를 바랍니다.\n언제든 도움이 필요하면 편하게 연락 주세요.'; }
+  function basis(){ var s=stat(L); $('basis').textContent=s?'최근 4주 출석률 '+s.attend+'% ('+s.came+'/'+s.all+'회) · 과제 수행률 '+(s.hw===null?'검사 기록 없음':s.hw+'% (검사한 과제 '+s.hwN+'개)')+'. 출석률 '+RULE.attend+'% · 과제 수행률 '+RULE.hw+'% 이상이면 잘한 점에, 아래면 보완할 점에 적습니다.':'공개된 수업 리포트가 없어 초안을 쓰지 못했습니다. 직접 적어 주세요.'; $('redraft').disabled=!s; }
+  function greet(n){ return '그동안 '+plain(n)+' 학생을 믿고 맡겨 주셔서 진심으로 감사합니다.\n함께한 시간이 앞으로의 국어 공부에 든든한 바탕이 되기를 바랍니다.'; }
   function progDraw(){ $('prog').innerHTML=(R.progress||[]).map(function(x){ return '<label class="h">'+(+x.m.slice(5,7))+'월<textarea data-m="'+esc(x.m)+'">'+esc(x.lines.join('\n'))+'</textarea></label>'; }).join('')||'<p class="h">최근 4주 안에 공개된 수업 리포트가 없습니다. 아래에 직접 적어 주세요.</p><textarea data-m="'+kst().slice(0,7)+'"></textarea>'; }
   function read(){ R.teacher=$('teacher').value.trim().replace(/\s*선생님$/,''); R.good=$('good').value; R.improve=$('improve').value; R.greet=$('greet').value;
     R.progress=[].map.call(document.querySelectorAll('#prog textarea'),function(t){ return {m:t.dataset.m,lines:t.value.split('\n').map(function(x){ return x.trim(); }).filter(Boolean)}; }).filter(function(x){ return x.lines.length; }); }
