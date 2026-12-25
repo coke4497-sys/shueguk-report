@@ -10032,6 +10032,7 @@ function crCarryLoad(cr){
       });
       cr.carry = prev;
       cr.names.forEach(function(x){ crCarryApply(x); });
+      if (CR === cr) crKeepInputs();
       crRender();
     })
     .catch(function(e){ console.warn('지난 과제 검사 점수 조회 실패', e); });
@@ -10057,6 +10058,7 @@ function crWkCarryLoad(cr){
       });
       cr.wkCarry = m;
       cr.names.forEach(function(x){ crWkCarryApply(x); });
+      crKeepInputs();   // 늦게 와도 그 사이 적은 진도·코멘트를 지우지 않게
       crRender();
     })
     .catch(function(e){ console.warn('이번 주 주간지 검사 조회 실패', e); });
@@ -10071,8 +10073,9 @@ function crWkCarryApply(x){
   if (Object.prototype.hasOwnProperty.call(h.scores, k)) return;   // 이 수업에서 매긴 점수가 먼저
   h.wkFrom = o;
   if (o.v === null) return;   // 다른 수업에서 미제출 — 이 수업도 미제출(표시만)
+  // 전체 미제출로 저장된 학생도 주간지는 낸 것 — h.missing 까지 다시 계산해야 %가 0으로 남지 않는다
+  crSetMissed(h, src.tasks, crMissedOf(h, src.tasks).filter(function(t){ return t !== CR_WK_TASK; }));
   h.scores[k] = o.v; h.carried[k] = true;
-  h.miss = (h.miss || []).filter(function(t){ return t !== CR_WK_TASK; });
   if (h.saved) h.sfDirty = true;   // 이 수업 기록이 미제출로 저장돼 있었으면 다시 저장
 }
 function crWkFromHtml(h){
