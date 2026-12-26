@@ -158,7 +158,7 @@
   function attend(s){ var n=s.name, b=n.replace(/A$/,''), alt=b===n?n+'A':b, enc=encodeURIComponent, inn=function(a){ return enc('in.('+a.map(function(x){ return '"'+x+'"'; }).join(',')+')'); };
     return sb('GET','/students?select=id,name&name='+inn([n,alt])).then(function(l){ if(l.filter(function(x){ return x.name===n; }).length>1) return null;
       var ok=[n].concat(l.some(function(x){ return x.name===alt; })||/[B-Z]$/.test(n)?[]:[alt]);
-      return sb('GET','/attendance?select=date,book,class_id,status,makeup_done,student_plain&student_plain='+inn(ok)+'&status='+enc('in.(출석,지각,결석)')+'&order=date.desc&limit=80').then(function(a){ if(!a.length) return null;
+      return sb('GET','/attendance?select=date,book,class_id,status,makeup_done,makeup_plan,student_plain&student_plain='+inn(ok)+'&status='+enc('in.(출석,지각,결석)')+'&order=date.desc&limit=80').then(function(a){ if(!a.length) return null;
         var ids=a.map(function(x){ return x.class_id; }).filter(function(x,i,z){ return /^w/.test(x)&&z.indexOf(x)===i; });
         return (ids.length?sb('GET','/tt_classes?select=class_id,kind&class_id='+inn(ids)):Promise.resolve([])).then(function(c){ var K={}; c.forEach(function(x){ K[x.class_id]=x.kind; }); a.forEach(function(x){ x.kind=K[x.class_id]||''; }); return a; }); }); }).catch(function(){ return null; }); }
   function lastYmd(l,a){ var x=(a||[]).filter(function(x){ return x.status!=='결석'; })[0], y=l.filter(function(x){ return /^(출석|지각)$/.test((x.body||{}).attend); })[0]; x=x?x.date:''; y=y?y.ymd:''; return x>y?x:y; }
@@ -185,7 +185,7 @@
     var v=Object.keys(T).map(function(k){ return T[k]; }); return {n:v.length,pct:v.length?Math.round(v.reduce(function(a,b){ return a+b; },0)/v.length*100):null}; }
   function stat(l,a){ var on=l.filter(function(x){ return x.body&&/^(출석|지각)$/.test(x.body.attend); }), to=lastYmd(l,a); if(!to) return null; var from=back4w(to);
     var w=l.filter(function(x){ return x.ymd>=from&&x.ymd<=to&&/^(출석|지각|결석)$/.test((x.body||{}).attend); }), c=w.filter(function(x){ return x.body.attend!=='결석'; }).length;
-    var n=w.length, made=0; if(a){ var z=a.filter(function(x){ return x.date>=from&&x.date<=to; }); if(z.length){ n=z.length; c=z.filter(function(x){ return x.status!=='결석'; }).length; made=z.filter(function(x){ return x.status==='결석'&&/^(1|완료|TRUE|Y)$/i.test(x.makeup_done||''); }).length; } }
+    var n=w.length, made=0; if(a){ var z=a.filter(function(x){ return x.date>=from&&x.date<=to; }); if(z.length){ n=z.length; c=z.filter(function(x){ return x.status!=='결석'; }).length; made=z.filter(function(x){ return x.status==='결석'&&/^(1|완료|TRUE|Y)$/i.test(x.makeup_done||'')&&!/보충 없음/.test(x.makeup_plan||''); }).length; } }
     if(!n) return null; var h=hwRate(w), last=on.filter(function(x){ return x.ymd>=from&&(x.body.summary||(x.body.units||[]).length); })[0];
     return {all:n,came:c,made:made,attend:Math.round(c/n*100),hw:h.pct,hwN:h.n,last:last?last.body:null}; }
   // 보완할 점이 없을 때 — 최근 4주에 공부한 과목마다 그 과목 공부법 한 줄(2026-12-25 원장님 "과목의 특징을 살려서"). 위에서 먼저 맞는 갈래를 쓴다
