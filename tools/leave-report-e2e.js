@@ -8,7 +8,7 @@ const srv = http.createServer((q, r) => fs.readFile(path.join(ROOT, q.url.split(
 const les = (ymd, summary, attend, o) => ({ ymd, part: '가', class_name: '고2 가', body: Object.assign({ summary, attend, attitude: '좋음', units: [], hw: { none: true } }, o) });
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port, br = await chromium.launch();
-  let row = null, low = false, sj = false, enrolled = '퇴원', ready = true, okAll = true; const sends = [], dialogs = [];
+  let row = null, low = false, sj = false, att = [], enrolled = '퇴원', ready = true, okAll = true; const sends = [], dialogs = [];
   const cx = await br.newContext({ viewport: { width: 1200, height: 900 } });
   await cx.addInitScript(() => localStorage.setItem('shueguk_teacher_session_v2', JSON.stringify({ access_token: 't', refresh_token: 'r', expires_at: Date.now() / 1000 + 864000, user: { id: 'u' } })));
   const handler = rt => { const q = rt.request(), u = decodeURIComponent(q.url()), m = q.method(), j = (o, s) => rt.fulfill({ status: s || 200, contentType: 'application/json', body: JSON.stringify(o) });
@@ -18,6 +18,8 @@ const les = (ymd, summary, attend, o) => ({ ymd, part: '가', class_name: '고2 
     if (/rpc\/student_bundle/.test(u)) return j({ found: true, me: { name: '강구현A', school: '백양고', grade: '2027 고등 2학년', enrolled: '퇴원', code: 'cc', left_until: '2027-01-24' }, notices: [{ date: '2026-12-24', title: '새 공지', body: '내용', type: '전체', target: '', hidden: false }] });
     if (/\/rpc\//.test(u)) return j({ ok: false });
     if (/\/students\?/.test(u)) return j([{ id: 7, name: '강구현A', school: '백양고', grade: '2027 고등 2학년', teacher: '이수경', code: 'cc', left_on: '2026-12-25', enrolled, phone_student: '010-1111-1111', phone_parent1: '010-2222-2222', phone_parent2: '' }]);
+    if (/\/attendance\?/.test(u)) return j(att);
+    if (/\/tt_classes\?/.test(u)) return j([{ class_id: 'w261209a', kind: '직보' }, { class_id: 'w261212a', kind: '' }]);
     if (/\/class_reports\?/.test(u)) return j(sj ? [les('2026-12-25', '고3 주간지 2주차 독서(과학기술) 지문을 다뤘습니다.', '출석'), les('2026-12-18', '「춘향전」을 읽었습니다.', '출석', { units: ['[문학] 춘향전'] }), les('2026-12-11', '한글 맞춤법을 마무리했습니다.', '출석', { hw: { pct: 30, items: [{ name: '가 (수행 평가)', score: 1, max: 3 }] } }), les('2026-12-10', 'ㄷ', '출석', { hw: { pct: 40, items: [{ name: '가 (수행 평가)', score: 3, max: 3 }, { name: '나 (수행 평가)', score: 2, max: 3 }], missing_items: ['다'] } })] : low ? [les('2026-12-16', '이번 수업에서는 설화를 읽었습니다.', '출석', { hw: { pct: 40 } }), Object.assign(les('2026-12-12', 'ㄱ', '출석', { hw: { pct: 0, missing: true } }), { part: '진도' }), les('2026-12-09', 'ㄴ', '결석')] : [les('2026-12-20', '결석한 수업 내용', '결석'), les('2026-12-16', '이번 수업에서는 <설화>를 읽었습니다.', '출석', { comment: '질문을 열심히 합니다.', hw: { pct: 80 } }), les('2026-11-29', '', '지각', { units: ['누룩'] }), les('2026-11-19', '4주 첫날', '출석'), les('2026-11-18', '범위 밖', '출석')]);
     if (/\/leave_reports/.test(u)) { if (m === 'GET') return j(row ? [row] : []); if (!okAll) return j({}, 500); row = Object.assign({ id: 1, published_at: null, sent: [] }, row, JSON.parse(q.postData())); return j([row]); }
     if (/script\.google/.test(u)) { if (m === 'POST') { const b = JSON.parse(q.postData()); sends.push({ b, pub: row && row.published_at }); return j({ result: 'success', sent: b.items.map(x => ({ who: x.who, ok: true })) }); } return j({ ready: true, templates: { leaverep: { ready } } }); }
@@ -65,5 +67,19 @@ const les = (ymd, summary, attend, o) => ({ ymd, part: '가', class_name: '고2 
   ok('공부한 과목마다 공부법 — 최근 과목부터', i2.length === 4 && /^독서는 최근에 과학·기술 지문을 공부했습니다\. /.test(i2[1]) && /^문학은 최근에 고전 소설을 공부했습니다\. /.test(i2[2]) && /^문법은 최근에 한글 맞춤법을 공부했습니다\. /.test(i2[3]), i2); ok('과제 수행률 — 검사한 과제마다 가장 잘한 결과, 미제출은 0', /평균 56%였습니다/.test(await pg.inputValue('#improve'))); sj = false; row = k2;
   enrolled = '재원'; await go(); ok('퇴원 처리 전에는 알림톡 잠김', await pg.isDisabled('#send') && /퇴원 처리하지 않은/.test(await pg.textContent('#top')));
   enrolled = '퇴원'; ready = false; await go(); ok('카카오 심사 전에는 알림톡 잠김', await pg.isDisabled('#send') && /심사/.test(await pg.textContent('#ast')));
+  // ── 아웃 슈스 안에 펼치기(box=1, 2026-12-26) — 바로 만들어 저장하고 보낼지만 고른다
+  enrolled = '퇴원'; ready = true; row = null; sj = false; sends.length = 0; const at = (date, status, c, o) => Object.assign({ date, status, class_id: c, book: '정규', makeup_done: '', student_plain: '강구현A' }, o);
+  att = [at('2026-12-25', '결석', 'r2'), at('2026-12-19', '출석', 'r2'), at('2026-12-16', '출석', 'r1'), at('2026-12-12', '지각', 'w261212a'), at('2026-12-09', '출석', 'w261209a'), at('2026-12-02', '결석', 'r1', { makeup_done: '1' })];
+  const box = async () => { await pg.goto('about:blank'); await pg.goto(base + '/leave_report.html?box=1&code=cc'); await pg.waitForSelector('#ed:not([hidden])'); await pg.waitForTimeout(400); };
+  await box();
+  ok('펼치면 초안을 바로 저장 — 아직 뜨지 않음', row && !row.published_at && /^자동 초안 · 이수경/.test(row.updated_by_name) && row.to_ymd === '2026-12-19', row);
+  ok('출석은 출석 기록으로 — 마지막 등원 뒤 결석은 빼고 보충한 결석은 잘한 점에', /수업 5회 중 4회에 참여했고, 결석한 1회는 보충으로/.test(row.good), row.good);
+  ok('리포트 없는 직전보강은 참여 줄, 그 밖은 안내', row.progress.some(p => p.lines.includes('12/9 시험 직전 보강에 참여했습니다.')) && /12\/12, 12\/19 수업은 리포트가 아직/.test(await pg.textContent('#miss')), [row.progress, await pg.textContent('#miss')]);
+  ok('보이는 것은 보고서와 두 단추, 글 칸은 접힘', await pg.isVisible('#go') && await pg.isVisible('#skip') && await pg.isVisible('#view') && !await pg.isVisible('#good') && !await pg.isVisible('#find'));
+  if (SHOT) await pg.screenshot({ path: SHOT + '/box.png', fullPage: true });
+  att = [at('2026-12-16', '출석', 'r1')]; await box(); ok('고르기 전에는 다시 열 때 새 기록으로 다시 씀', row.to_ymd === '2026-12-16' && /1회 중 1회/.test(row.good), row.good);
+  await pg.click('#fix'); await pg.fill('#good', '직접 고친 글'); await pg.click('#save'); await pg.waitForTimeout(200); await box(); ok('[글 고치기]로 고친 글은 덮지 않음', row.good === '직접 고친 글' && row.updated_by_name === '이수경', row);
+  await pg.click('#skip'); await pg.waitForTimeout(200); ok('[보내지 않기] — 기록만 남고 뜨지 않음', row.sent.length === 1 && row.sent[0].skip && !row.published_at && !sends.length && /보내지 않기로 했습니다/.test(await pg.textContent('#mst')) && await pg.isDisabled('#skip'), row.sent);
+  await pg.click('#go'); await pg.waitForTimeout(400); ok('나중에 [알림톡 보내기]', sends.length === 1 && !!row.published_at && row.sent.length === 2, row.sent);
   await br.close(); srv.close(); console.log(`\n${pass} 통과, ${fail} 실패`); process.exit(fail ? 1 : 0);
 })();

@@ -208,6 +208,9 @@
   .lv-d{margin:0 0 10px;font-size:13px;line-height:1.6;color:#4F5C56;}
   .lv-box .submit{background:#5A4A6A;margin-top:0;}
   .lv-back{width:100%;margin-top:8px;padding:11px;border:none;border-radius:12px;background:#fff;color:#5A4A6A;font:inherit;cursor:pointer;}
+  #leaveBtn{color:#fff}
+  .lr-one{border:1px solid #E5EDE8;border-radius:16px;padding:12px;margin-top:12px} .lr-one iframe{width:100%;height:700px;border:0;display:block} .lr-h{margin:0 0 6px;display:flex;gap:6px;align-items:center} .lr-h button{margin-left:auto;border:0;background:#F2F5F3;color:#4F5C56;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+  .lr-n{margin:4px 0 6px;font-size:14px;color:#4F5C56} .lr-w{display:block;width:100%;text-align:left;border:0;background:#F6F2FA;color:#2A332F;border-radius:12px;padding:11px 14px;margin-top:6px;font:inherit;font-size:14.5px;cursor:pointer} .lr-w i{float:right;font-style:normal;color:#5A4A6A;font-weight:700}
   .lv-links{margin-top:8px;font-size:13px;}
   .lv-links a{display:inline-block;margin:4px 8px 0 0;padding:5px 12px;border-radius:999px;background:#fff;color:#5A4A6A;text-decoration:none;}
   .rm-fold{margin-top:14px;}
@@ -855,6 +858,12 @@
 
   <!-- ════════ 아웃 슈스 ════════ -->
   <div id="tab-out" style="display:none;">
+    <!-- 퇴원보고서 — 퇴원 처리하면 바로 만들어지고 보낼지만 고른다 (2026-12-26 원장님) -->
+    <section class="card" id="lrCard" style="display:none;">
+      <h2><span class="dot"></span>퇴원보고서</h2>
+      <p class="sub">퇴원 처리하면 보고서가 바로 만들어집니다. 내용을 보고 <b>[알림톡 보내기]</b>나 <b>[보내지 않기]</b>를 골라 주세요. 고르기 전에는 학부모님께 보이지 않아요.</p>
+      <div id="lrWait"></div><div id="lrOpen"></div>
+    </section>
     <section class="card">
       <h2><span class="dot"></span>학생 찾기</h2>
       <p class="sub">퇴원한 학생을 찾아 <b>퇴원 처리</b>합니다. 학생 기록과 개인 페이지는 지우지 않고 남겨 두고, 재원 명단·시간표에서만 빠져요. 이름은 필수, 부모님 8자리를 넣으면 동명이인 기록을 자동으로 구분합니다.</p>
@@ -1792,6 +1801,7 @@
     if (which==='wait') wtInit();   // 대기 슈스 (2026-10-29)
     if (which==='link') loadLinks();   // 처음 열 때만 명단 로딩
     if (which==='star') starInit();
+    if (which==='out') setTimeout(lrLoad, 0);   // 보낼지 정하지 않은 퇴원보고서
     window.scrollTo(0,0);
   }
 
@@ -2718,13 +2728,46 @@
     $('backBtn').style.display = anyLeft ? 'block' : 'none';
     $('leaveLinks').innerHTML = stu.filter(function(it){ return it.code; }).map(function(it){
       return '<a href="'+S_BASE+encodeURIComponent(it.code)+'" target="_blank" rel="noopener">'+esc(it.name)+' 학생 페이지 보기 ↗</a>'+
-        '<a href="leave_report.html?code='+encodeURIComponent(it.code)+'" target="_blank" rel="noopener">'+esc(it.name)+' 퇴원보고서 쓰기 ↗</a>';
+        '<a href="leave_report.html?code='+encodeURIComponent(it.code)+'" target="_blank" rel="noopener">'+esc(it.name)+' 퇴원보고서 따로 열기 ↗</a>';
     }).join('');
   }
   /* 퇴원 처리를 마치면 슈톡에 완료 글(2026-12-17 원장님 "앞으로도 퇴원 처리가 끝나면 완료 글이 올라가게").
    * 처리한 선생님(허브 개인 로그인) 이름으로 msg_send — 슈톡 [퇴원 정리] 글에서 왔으면(?msg=) 그 글의 답글로.
    * 글 앞에 [퇴원] 꼬리표를 붙이지 않는다(붙이면 클로슈가 정리 글을 또 올린다). 휴대폰 알림은 msg-push send(한 번만 보냄). */
   var LEAVE_MSG = null;
+  /* 퇴원보고서 — leave_report.html?box=1 을 이 자리에 펼친다(초안은 그 화면이 만들어 저장). 기다리는 목록 = 보내지도 보내지 않기로 하지도 않은 보고서
+   * + LR_FROM 부터 퇴원했는데 아직 보고서가 없는 학생(그 전 퇴원생은 원장님이 고른 학생만 만들었다). */
+  var LR_FROM = '2026-12-26';
+  function lrShow(code, name){
+    $('lrCard').style.display = 'block';
+    var old = [].filter.call($('lrOpen').children, function(x){ return x.getAttribute('data-code') === code; })[0];
+    if (old) old.remove();
+    var d = document.createElement('div'); d.className = 'lr-one'; d.setAttribute('data-code', code);
+    d.innerHTML = '<p class="lr-h"><b>'+esc(name)+'</b> 학생 퇴원보고서 <button type="button" onclick="this.parentNode.parentNode.remove()">접기</button></p>'+
+      '<iframe title="'+esc(name)+' 퇴원보고서" src="leave_report.html?box=1&code='+encodeURIComponent(code)+'"></iframe>';
+    $('lrOpen').insertBefore(d, $('lrOpen').firstChild);
+    return d;
+  }
+  function lrLoad(){
+    var kst = new Date(Date.now()+9*36e5), today = kst.toISOString().slice(0,10), from = new Date(Date.parse(today+'T00:00:00Z')-30*864e5).toISOString().slice(0,10);
+    return Promise.all([
+      sbx('GET','/students?select=id,name,school,grade,code,left_on&enrolled='+encodeURIComponent('eq.퇴원')+'&left_on=gte.'+from+'&order=left_on.desc,name&limit=300'),
+      sbx('GET','/leave_reports?select=student_id,published_at,sent&limit=1000')
+    ]).then(function(a){
+      var R = {}; (a[1]||[]).forEach(function(r){ R[r.student_id] = r; });
+      var l = (a[0]||[]).filter(function(s){ var r = R[s.id]; return s.code && s.left_on && (r ? !r.published_at && !(r.sent||[]).length : s.left_on >= LR_FROM); });
+      $('lrWait').innerHTML = l.length ? '<p class="lr-n">보낼지 정하지 않은 보고서 '+l.length+'명</p>'+l.map(function(s){
+        return '<button type="button" class="lr-w" data-code="'+esc(s.code)+'" data-name="'+esc(s.name)+'"><b>'+esc(s.name)+'</b> · '+esc(s.school||'')+' · '+(+s.left_on.slice(5,7))+'/'+(+s.left_on.slice(8,10))+' 퇴원 <i>보고서 보기</i></button>';
+      }).join('') : '';
+      $('lrCard').style.display = l.length || $('lrOpen').children.length ? 'block' : 'none';
+    }).catch(function(e){ console.warn('퇴원보고서 목록 실패', e); });
+  }
+  $('lrWait').addEventListener('click', function(e){ var b = e.target.closest('[data-code]'); if (b) lrShow(b.getAttribute('data-code'), b.getAttribute('data-name')).scrollIntoView({ block:'start' }); });
+  window.addEventListener('message', function(e){
+    if (e.origin !== location.origin || !e.data) return;
+    if (e.data.leaveReport) lrLoad();
+    if (e.data.leaveHeight) [].forEach.call($('lrOpen').children, function(x){ if (x.getAttribute('data-code') === e.data.code) x.querySelector('iframe').style.height = Math.min(6000, +e.data.leaveHeight || 0)+'px'; });
+  });
   function leaveTalk(stu, ttN, planN){
     var who = stu.map(function(it){ return it.name + (it.school ? '(' + it.school + ')' : ''); }).join(', ');
     var body = who + ' 학생의 퇴원 처리가 완료되었습니다.\n'
@@ -2777,13 +2820,15 @@
       if (t3 && (t3.ok || t3.fail)) parts.push('2027 시간표 계획 '+t3.ok+'건에서 뺌'+(t3.fail?' (실패 — 다시 시도해 주세요)':''));
       var anyFail = fail||t1.fail||t2.fail||(t3&&t3.fail);
       if (to==='퇴원' && ok && !fail) leaveTalk(stu, tt.length ? t1.ok : 0, t3 ? t3.ok : 0);
+      var lr = null; if (to==='퇴원' && ok && !fail) stu.forEach(function(it){ if (it.code) lr = lrShow(it.code, it.name); });
+      if (to==='재원') lrLoad();
       // 퇴원 처리 완료를 분명히 알린다(2026-12-17 원장님) — 슈톡 정리 글에도 1분 안에 '완료'로 바뀐다
       var head = (to==='퇴원' && ids.length && ok && !anyFail) ? '퇴원 처리가 완료되었습니다. 슈톡 정리 글에도 완료로 표시돼요. ' : '';
       setStatus('leaveStatus','✓ '+head+parts.join(' · ')+(to==='퇴원'?' — 기록은 모두 남겨 두었어요.':''), anyFail?'err':'ok');
       try { if (window.shuegukActivity) shuegukActivity('아웃 슈스', to==='퇴원'?'퇴원 처리':'재원 복귀', names || $('x-name').value.trim(), parts.join(' · '), true); } catch (e) {}
       LINKS = null; ROSTER_CACHE = null;
       var keep = $('leaveStatus').textContent, kc = $('leaveStatus').className;
-      scanAfter(function(){ $('leaveStatus').textContent = keep; $('leaveStatus').className = kc; });
+      scanAfter(function(){ $('leaveStatus').textContent = keep; $('leaveStatus').className = kc; if (lr) lr.scrollIntoView({ block:'start' }); });
     }).catch(function(){ btn.disabled = false; setStatus('leaveStatus','연결 실패 — 다시 시도해 주세요.','err'); });
   }
   /* 퇴원한 학생을 2027 시간표 계획(tt_plan_students, plan 27*)에서 뺀다 — 지우지 않고 excluded.

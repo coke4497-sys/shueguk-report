@@ -39,7 +39,9 @@ const srv = http.createServer((q, r) => {
       if (m === 'POST' && /\/rpc\/msg_send/.test(u)){ talks.push(JSON.parse(q.postData())); return j({ message: { id: 900 + talks.length }, tasks: [] }); }
       if (m === 'POST'){ if (/tt_log/.test(u)) logs.push(JSON.parse(q.postData())); return j([], 201); }
       if (/\/teacher_accounts\?/.test(u)) return j([{ display_name: '이수경', login_id: 'lee', role: 'admin' }]);
-      if (/\/students\?select=id,name/.test(u)) return j([{ id: 7, name: '강구현', student_id: '12345678', school: '백양고', grade: '고1', teacher: '이수경', enrolled, code: 'Mj9mS2FACpG8' }]);
+      if (/\/students\?select=id,name/.test(u) && !/left_on&enrolled/.test(u)) return j([{ id: 7, name: '강구현', student_id: '12345678', school: '백양고', grade: '고1', teacher: '이수경', enrolled, code: 'Mj9mS2FACpG8' }]);
+      if (/\/students\?select=id,name,school,grade,code,left_on&/.test(u)) return j([['초안', '2026-12-20'], ['새퇴원', '2027-01-02'], ['옛퇴원', '2026-12-16'], ['보냄', '2026-12-20'], ['안보냄', '2026-12-20']].map((x, i) => ({ id: 50 + i, name: x[0], school: '백양고', grade: '', code: 'c' + i, left_on: x[1] })));
+      if (/\/leave_reports\?select=student_id/.test(u)) return j([{ student_id: 50, published_at: null, sent: [] }, { student_id: 53, published_at: '2026-12-20', sent: [{}] }, { student_id: 54, published_at: null, sent: [{ skip: true }] }]);
       if (/\/submissions\?/.test(u)) return j([{ id: 31, name: '강구현', parent_phone: '12345678', submitted_at: '2026-10-01', exam: '26-2-중간', school: '백양고' }]);
       if (/\/tt_classes\?select=book/.test(u)) return j([{ book: '정규', class_id: 'r001', name: '고1 가', day: '수', start_time: '5:30', teacher: '슈', roster }]);
       if (/\/tt_classes\?book/.test(u)) return j([{ roster }]);
@@ -102,6 +104,11 @@ const srv = http.createServer((q, r) => {
   await pg.click('#leaveBtn');
   await pg.waitForFunction(() => /슈톡에 완료 글을 올렸습니다\(정리 글 답글\)/.test(document.getElementById('leaveStatus').textContent), null, { timeout: 8000 });
   ok('슈톡에서 왔으면 정리 글의 답글로 완료 글', talks.length === 2 && talks[1].p_reply === 1758, JSON.stringify(talks[1]));
+  // 퇴원 처리하면 퇴원보고서가 그 자리에 펼쳐지고, 정하지 않은 보고서 목록이 뜬다(2026-12-26)
+  ok('퇴원보고서가 그 자리에 펼쳐짐', await pg.isVisible('#lrOpen .lr-one iframe') && /leave_report\.html\?box=1&code=Mj9mS2FACpG8/.test(await pg.getAttribute('#lrOpen iframe', 'src')) && await pg.$$eval('#lrOpen .lr-one', a => a.length) === 1);
+  await pg.evaluate(() => lrLoad()); await pg.waitForTimeout(300); const lr = await pg.$$eval('#lrWait .lr-w', a => a.map(x => x.dataset.name));
+  ok('보낼지 정하지 않은 보고서만 목록에(보냄·보내지 않기·옛 퇴원생 제외)', JSON.stringify(lr) === '["초안","새퇴원"]', JSON.stringify(lr));
+  if (process.argv[2]) await pg.screenshot({ path: process.argv[2] + '/out.png', fullPage: true });
   await br.close(); srv.close();
   console.log(pass + ' 통과, ' + fail + ' 실패'); process.exit(fail ? 1 : 0);
 })();
