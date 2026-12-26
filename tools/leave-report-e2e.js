@@ -78,6 +78,7 @@ const les = (ymd, summary, attend, o) => ({ ymd, part: '가', class_name: '고2 
   ok('보이는 것은 보고서와 두 단추, 글 칸은 접힘', await pg.isVisible('#go') && await pg.isVisible('#skip') && await pg.isVisible('#view') && !await pg.isVisible('#good') && !await pg.isVisible('#find'));
   if (SHOT) await pg.screenshot({ path: SHOT + '/box.png', fullPage: true });
   att = [at('2026-12-16', '출석', 'r1')]; await box(); ok('고르기 전에는 다시 열 때 새 기록으로 다시 씀', row.to_ymd === '2026-12-16' && /1회 중 1회/.test(row.good), row.good);
+  att = [at('2026-12-16', '출석', 'r1'), at('2026-12-09', '결석', 'r1', { makeup_done: '1', makeup_plan: '당일 결석 (보충 없음)' })]; await box(); ok('보충 없음으로 처리한 결석은 보충으로 세지 않음', !/보충으로 채웠/.test(row.good) && /2회 중 1회/.test(row.improve), row);
   await pg.click('#fix'); await pg.fill('#good', '직접 고친 글'); await pg.click('#save'); await pg.waitForTimeout(200); await box(); ok('[글 고치기]로 고친 글은 덮지 않음', row.good === '직접 고친 글' && row.updated_by_name === '이수경', row);
   await pg.click('#skip'); await pg.waitForTimeout(200); ok('[보내지 않기] — 기록만 남고 뜨지 않음', row.sent.length === 1 && row.sent[0].skip && !row.published_at && !sends.length && /보내지 않기로 했습니다/.test(await pg.textContent('#mst')) && await pg.isDisabled('#skip'), row.sent);
   await pg.click('#go'); await pg.waitForTimeout(400); ok('나중에 [알림톡 보내기]', sends.length === 1 && !!row.published_at && row.sent.length === 2, row.sent);
