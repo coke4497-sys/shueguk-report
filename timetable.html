@@ -1018,6 +1018,18 @@
   .tk-flow b{color:var(--ink);} .tk-flow i{font-style:normal;color:#8D83A8;margin:0 4px;font-weight:700;}
   .tk-who{font-size:.72rem;color:var(--ink-soft);}
   .tk-who b{color:var(--ink);}
+  /* 센터 카드 — 누르면 그 센터 요청만 (2026-12-26 원장님 "센터 카드를 눌러 선택해 리스트를 보게") */
+  .tk-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 2px;}
+  .tk-card{font:inherit;border:1.5px solid transparent;border-radius:10px;padding:6px 4px;cursor:pointer;background:#F4F6F4;color:#4F5C56;
+    display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.2;}
+  .tk-card b{font-family:"Do Hyeon","Gowun Dodum",sans-serif;font-weight:400;font-size:1.15rem;}
+  .tk-card span{font-size:.72rem;white-space:nowrap;}
+  .tk-card.zero{opacity:.55;}
+  .tk-card i.vmn{font-style:normal;font-size:.64rem;color:#64749E;background:#E9EDF8;border-radius:999px;padding:0 6px;margin-top:2px;white-space:nowrap;}
+  .tk-card i.vmn.z{background:none;color:var(--ink-soft);opacity:.7;}
+  .tk-card.on{border-color:#5A4A6A;background:#EDE4F4;color:#5A4A6A;opacity:1;}
+  .tk-card.c-본원 b{color:#9B8046;} .tk-card.c-화정센터 b{color:#5A4A6A;} .tk-card.c-민트초코 b{color:#4C6E66;}
+  .tk-card.c-정리정독 b{color:#64749E;} .tk-card.c-도래울센터 b{color:#B0736A;}
   .tk-note{font-size:.78rem;color:#B0736A;background:#FBF0EE;border-radius:8px;padding:6px 9px;margin-top:6px;}
   .tk-log .tk-day{font-family:"Gowun Batang",serif;font-weight:700;font-size:.82rem;margin:8px 0 2px;}
   .tk-log .tk-ln{display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap;font-size:.8rem;padding:3px 0;border-bottom:1px dashed var(--line-soft);}
@@ -1033,6 +1045,10 @@
   .tk-strip b{font-family:"Gowun Batang",serif;color:var(--accent);}
   .tk-strip .tk-cnt{position:static;}
   .tk-strip small{color:var(--ink-soft);margin-left:auto;}
+  .tk-stripbox{margin:0 4px 10px;} .tk-stripbox .tk-strip{width:100%;margin:0;}
+  .tk-scards .tk-cards{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:6px 0 0;}
+  .tk-scards .tk-card{padding:5px 2px;} .tk-scards .tk-card span{font-size:.66rem;}
+  @media (max-width:480px){ .tk-scards .tk-cards{grid-template-columns:repeat(3,1fr);} }
   /* 주차별 아래 '이 주 할 일' 상자 */
   .tk-week .tk-wd{display:grid;grid-template-columns:72px 1fr;gap:4px 8px;padding:6px 0;border-bottom:1px dashed var(--line-soft);font-size:.84rem;}
   .tk-week .tk-wd:last-child{border-bottom:none;}
@@ -10158,7 +10174,7 @@ function crSfRetry(){
   }).catch(function(e){ console.warn('H WORK 과제 조회 실패', e); cr.sfBusy = null; return false; }));
 }
 /* 오래 열어 둔 화면 알림 — 저장 방식이 바뀌면 CR_SAVE_VER 와 tt-save-ver.json 의 v 를 함께 하나 올린다(그때만 안내가 뜬다) */
-var CR_SAVE_VER = 2, crOldPage = false;
+var CR_SAVE_VER = 3, crOldPage = false;
 function crVerCheck(){
   return fetch('tt-save-ver.json?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
     if (!j || !(+j.v > CR_SAVE_VER) || crOldPage) return;
@@ -10262,14 +10278,8 @@ function crSfLoad(ymd){
     crSfAll('/hwork_submissions?code=ilike.*wkly*&select=id,ts,teacher,code,school,grade,name,got,total,detail,review,review_at,check_done&order=id.asc')
   ]).then(function(r){ return { asg: r[0] || [], subs: r[1] || [] }; });
 }
-/* 수업 기록은 수업 때 기록으로 만들고, 그 뒤에 바뀐 것은 다음 수업에 반영한다(2026-12-25 원장님) —
-   수업이 끝난 뒤 낸 H WORK 는 이 수업에서는 미제출로 세고(late 로 표시만), 다음 수업 창에서 제출로 잡힌다. */
-function crClassEndTs(c, ymd){
-  var e = c && c.start ? minsEnd(c) : NaN;
-  if (!(e > 0) || e >= 24*60) return ymd + ' 23:59';
-  return ymd + ' ' + ('0' + Math.floor(e / 60)).slice(-2) + ':' + ('0' + e % 60).slice(-2);
-}
-function crSfApply(data, ymd){   // CR.sf = {접근코드: [{code, teacher, due, sub, late}]}
+/* 과제는 끝내면 끝낸 것으로 센다(2026-12-25 원장님 "완료하면 완료한 것으로 표시") — 수업이 끝난 뒤 낸 H WORK 도 제출로 센다. */
+function crSfApply(data, ymd){   // CR.sf = {접근코드: [{code, teacher, due, sub}]}
   CR.sf = {}; CR.sfNext = []; if (!data) return;
   // 지난주까지 받았고(배정일 < 이 수업 주의 수요일) 마감일이 남은 과제만 검사한다
   // (2026-12-16 원장님 "제출 기한이 남아있는 hwork" + "과제는 다음주에 검사하는 것" — 이번 주에 받은 과제는 다음 주 수업 몫).
@@ -10294,7 +10304,6 @@ function crSfApply(data, ymd){   // CR.sf = {접근코드: [{code, teacher, due,
   CR.sfNext = Object.keys(nx).map(function(k){ var o = nx[k]; return { code: o.code, due: o.due, n: Object.keys(o.who).length }; })
     .sort(function(a, b){ return a.code < b.code ? -1 : a.code > b.code ? 1 : 0; });
   if (!asg.length) return;
-  var endTs = crClassEndTs(CR.c, ymd);
   CR.names.forEach(function(x){
     var s = x.stu; if (!s) return;
     var stu = { name: s.name, school: s.school, grade: s.grade, code: s.code, sid: s.sid || '' }, base = s.name.replace(/[A-Za-z]$/, ''), gd = crSfGd(s.grade);
@@ -10303,16 +10312,15 @@ function crSfApply(data, ymd){   // CR.sf = {접근코드: [{code, teacher, due,
       if (!crSfMatch(a.type, a.target, stu)) return;
       var item = crSfTr(a.item), idx = item.indexOf(' / '), teacher = idx >= 0 ? crSfTr(item.slice(0, idx)) : '', code = idx >= 0 ? crSfTr(item.slice(idx + 3)) : item;
       if (list.some(function(o){ return o.code === code; })) return;
-      var sub = null, late = null;
+      var sub = null;
       data.subs.forEach(function(r){
         if (crSfTr(r.code) !== code || (teacher && crSfTr(r.teacher) && crSfTr(r.teacher) !== teacher)) return;
         var rn = crSfTr(r.name); if (rn !== s.name && rn !== base) return;
         var rg = crSfGd(r.grade); if (gd && rg && rg !== gd) return;
         if (!crSfSch(r.school, s.school)) return;   // 학교가 다르면 잇지 않는다
-        if (crSfTr(r.ts).slice(0, 16) > endTs){ late = r; return; }   // 수업이 끝난 뒤 낸 것은 다음 수업 몫
         sub = r;   // id 오름차순 → 마지막이 가장 최근 제출
       });
-      list.push({ code: code, teacher: teacher, sub: sub, late: sub ? null : late, date: crSfYmd(a.date) });
+      list.push({ code: code, teacher: teacher, sub: sub, date: crSfYmd(a.date) });
     });
     if (list.length) CR.sf[s.code] = list;
   });
@@ -10352,7 +10360,6 @@ function crSfOf(x, t){ var l = (x && x.stu && CR.sf && CR.sf[x.stu.code]) || [];
 function crSfBadge(x, t){
   var f = crSfOf(x, t); if (!f) return '';
   var s = f.sub;
-  if (!s && f.late) return ' <small class="cr-sf no" title="수업이 끝난 뒤 제출했습니다 · ' + esc(f.late.ts || '') + ' — 이 수업에서는 미제출로 셉니다">H WORK · 수업 뒤 제출</small>';
   if (!s) return ' <small class="cr-sf no" title="H WORK 과제 — 아직 제출하지 않았습니다">H WORK · 미제출</small>';
   var det = s.detail || {}, rv = s.review || {}, wrong = 0, cl = 0;
   Object.keys(det).forEach(function(q){ var d = det[q]; if (d && d.ok === false){ wrong++; if (rv[q] && rv[q].cleared_at) cl++; } });
@@ -13422,7 +13429,9 @@ function vmLocOf(m){
   var c = mkClassesOf(m.book).find(function(x){ return x.id === m.classId; });
   return (c && c.loc) || '';
 }
-function vmShown(){
+// 위 센터 카드(tkPick)를 고르면 보충 방문도 그 센터(결석한 반의 센터)만 (2026-12-26 원장님 "센터 카드에 오늘 보충 방문도 같이")
+function vmShown(){ return vmBase().filter(function(m){ return !tkPick || vmLocOf(m) === tkPick; }); }
+function vmBase(){
   if (!vmList) return [];
   if (vmScope !== 'week'){
     var md = vmTodayMD();
@@ -13437,7 +13446,7 @@ function vmShown(){
 function vmSetScope(sc){
   vmScope = sc === 'week' ? 'week' : 'today';
   sessionStorage.setItem('tt_vmscope', vmScope);
-  vmHadAny = vmShown().length > 0;
+  vmHadAny = vmBase().length > 0;
   vmRenderSide();
 }
 document.addEventListener('click', function(ev){
@@ -13465,7 +13474,7 @@ function vmEnsure(){
     var notLeft = mkNotLeft(rs[3] || {});
     // 영상·대면 보충 일정이 있는 건 모두 — 오늘/이번 주는 그릴 때 거른다 (2026-12-25 수정 요청 남주혜 "한 주 동안의 모든 영상보충 일정")
     vmList = all.filter(function(m){ return (mkIsVideo(m) || mkIsOffline(m)) && vmPlanMD(m.plan) && notLeft(m); });
-    vmHadAny = vmShown().length > 0;
+    vmHadAny = vmBase().length > 0;
     vmRenderSide();
   }).catch(function(){ vmBusy = false; });
 }
@@ -13498,6 +13507,7 @@ function vmReload(){
 }
 function vmRenderSide(){
   var el = $('vmpanel'); if (!el || el.hidden) return;
+  tkCardsRefresh();
   var sub = $('vm-sub'), box = $('vm-side'); if (!box) return;
   var wk = vmScope === 'week';
   if ($('vm-title')) $('vm-title').textContent = wk ? '이번 주 보충 방문' : '오늘 보충 방문';
@@ -13514,8 +13524,8 @@ function vmRenderSide(){
   if (!n){
     var r = vmWeekRange();
     box.innerHTML = '<span class="ch-none">' + (wk
-      ? '이번 주(' + tkMd(r[0]) + '~' + tkMd(r[1]) + ')' + (viewLoc ? ' ' + wkLocLabel(viewLoc) : '') + ' 보충 일정이 없습니다.'
-      : (vmHadAny ? '오늘 보충 방문을 모두 확인했어요!' : '오늘은 영상보충 올 친구가 없습니다.')) + '</span>';
+      ? '이번 주(' + tkMd(r[0]) + '~' + tkMd(r[1]) + ')' + ((tkPick || viewLoc) ? ' ' + wkLocLabel(tkPick || viewLoc) : '') + ' 보충 일정이 없습니다.'
+      : (tkPick && vmBase().length ? '오늘 ' + wkLocLabel(tkPick) + ' 보충 방문이 없습니다.' : vmHadAny ? '오늘 보충 방문을 모두 확인했어요!' : '오늘은 영상보충 올 친구가 없습니다.')) + '</span>';
     return;
   }
   function item(m){
@@ -13575,6 +13585,32 @@ function tkTomorrow(d){ var p = String(d || todayStr()).split('-'); var t = new 
 function tkMd(ymd){ var p = String(ymd || '').split('-'); return p.length === 3 ? (+p[1]) + '/' + (+p[2]) : ymd; }
 function tkHm(iso){ var d = new Date(iso); return isNaN(d) ? '' : d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
 function tkVisible(t){ return !viewLoc || t.loc === '전체' || t.loc === viewLoc; }
+// 패널 위 센터 카드에서 고른 센터 ('' = 전체) — 그 센터 요청 + '전체' 요청만 보인다. 이 탭에서만 기억.
+var tkPick = sessionStorage.getItem('tt_tkpick') || '';
+function tkPickOk(t){ return !tkPick || t.loc === tkPick || t.loc === '전체'; }
+function tkPickSet(l){ tkPick = (l === tkPick) ? '' : l; sessionStorage.setItem('tt_tkpick', tkPick); tkRender(); vmRenderSide(); }
+function tkCardsHtml(all){
+  var locs = TK_LOCS.filter(function(l){ return l !== '전체'; });
+  all.forEach(function(t){ if (t.loc && t.loc !== '전체' && locs.indexOf(t.loc) < 0) locs.push(t.loc); });
+  if (tkPick && tkPick !== '전체' && locs.indexOf(tkPick) < 0) locs.push(tkPick);
+  var vm = vmList ? vmBase() : null, vmWord = vmScope === 'week' ? '이번 주 보충' : '보충';
+  if (vm) vm.forEach(function(m){ var l = vmLocOf(m); if (l && locs.indexOf(l) < 0) locs.push(l); });
+  var n = function(l){ return all.filter(function(t){ return t.loc === l || t.loc === '전체'; }).length; };
+  var vn = function(l){ return vm ? vm.filter(function(m){ return !l || vmLocOf(m) === l; }).length : 0; };
+  var card = function(l, label, k){
+    var v = vn(l);
+    return '<button type="button" class="tk-card c-' + esc(l || 'all') + (k || v ? '' : ' zero') + ((tkPick || '') === l ? ' on' : '') +
+      '" data-pick="' + esc(l) + '" title="' + esc(label) + ' 할 일 ' + k + '건 · ' + vmWord + ' ' + v + '건만 보기"><b>' + k + '</b><span>' + esc(label) + '</span>' +
+      (vm ? '<i class="vmn' + (v ? '' : ' z') + '">' + vmWord + ' ' + v + '</i>' : '') + '</button>';
+  };
+  return '<div class="tk-cards" id="tk-cards">' + card('', '전체', all.length) +
+    locs.map(function(l){ return card(l, tkLocLabel(l), n(l)); }).join('') + '</div>';
+}
+function tkCardsRefresh(){
+  if (tkList === null || tkMissing || tkFail) return;
+  var c = $('tk-cards'); if (c) c.outerHTML = tkCardsHtml(tkWaiting().filter(tkVisible));
+  tkStripUpdate();
+}
 function tkEnsure(force){
   if (mode !== 'today' || tkBusy || (tkList !== null && !force)) return;
   tkBusy = true;
@@ -13687,14 +13723,16 @@ function tkRender(){
     return;
   }
   tkRebuildByName();
-  var all = tkWaiting(), wait = tkSortWait(all.filter(tkVisible));
+  var all = tkWaiting(), wait = tkSortWait(all.filter(tkVisible).filter(tkPickOk));
   var carried = wait.filter(tkCarried).length;
-  var done = (tkList || []).filter(function(t){ return t.status === '완료' && tkVisible(t); });
+  var done = (tkList || []).filter(function(t){ return t.status === '완료' && tkVisible(t) && tkPickOk(t); });
   if (cnt){ cnt.textContent = all.length; cnt.hidden = !all.length; }
   if (sub) sub.textContent = tkMissing ? '준비 전' : (wait.length ? ('안 한 일 ' + wait.length + (carried ? ' · 지난 요청 ' + carried : '')) : '모두 마쳤어요');
   var h = '';
   if (tkMissing) h += '<div class="tk-note">아직 저장할 곳이 없어요. 수파베이스에 마이그레이션 045(tt_tasks)를 적용하면 바로 쓸 수 있습니다.</div>';
   else if (tkFail) h += '<div class="tk-note">할 일 목록을 불러오지 못했어요. 지워진 것이 아니니 [다시 불러오기]를 눌러 주세요.</div>';
+  if (!tkMissing && !tkFail) h += tkCardsHtml(all.filter(tkVisible));
+  if (tkPick) h += '<p class="mdesc" style="margin:4px 0 0;font-size:.74rem;">' + esc(tkLocLabel(tkPick)) + ' 요청과 모든 센터 요청만 보여요. 카드를 한 번 더 누르면 전체로 돌아갑니다.</p>';
   if (viewLoc) h += '<p class="mdesc" style="margin:4px 0 0;font-size:.74rem;">' + esc(wkLocLabel(viewLoc)) + '과 전체 요청만 보여요.</p>';
   if (wait.length) h += '<div class="tk-sec">대기</div>' + wait.map(function(t){ return tkItemHtml(t, false); }).join('');
   else if (!tkMissing && !tkFail) h += '<span class="ch-none">' + (all.length ? '이 센터에 남은 요청이 없어요.' : '오늘 할 일을 모두 마쳤어요.') + '</span>';
@@ -13724,6 +13762,7 @@ function tkRender(){
   tkStripUpdate();
 }
 function tkListClick(e){
+  var pc = e.target.closest('button[data-pick]'); if (pc){ tkPickSet(pc.getAttribute('data-pick')); return; }
   var b = e.target.closest('button[data-act]'); if (!b) return;
   var it = b.closest('.tk-item'); if (!it) return;
   var id = parseInt(it.getAttribute('data-id'), 10);
@@ -13838,12 +13877,22 @@ function tkRenderLog(){
 /* 좁은 화면: 옆 패널이 접혀 있을 때 시간표 위에 한 줄로 — 누르면 패널이 열린다 */
 function tkStrip(){
   if (window.innerWidth >= 1100 || mode !== 'today') return null;
+  var box = document.createElement('div'); box.className = 'tk-stripbox';
   var b = document.createElement('button');
   b.type = 'button'; b.className = 'tk-strip'; b.id = 'tk-strip';
   b.innerHTML = '<b>오늘 할 일</b><span class="tk-strip-txt">불러오는 중…</span><small>열기 ›</small>';
   b.onclick = function(){ if (!vmOpen) vmToggle(); };
+  // 센터 카드 — 누르면 그 센터를 골라 둔 채 패널이 열린다 (2026-12-26 원장님 "휴대폰 접힌 줄에서도 센터 카드")
+  var cards = document.createElement('div'); cards.className = 'tk-scards'; cards.id = 'tk-scards';
+  cards.onclick = function(e){
+    var c = e.target.closest('button[data-pick]'); if (!c) return;
+    tkPick = c.getAttribute('data-pick'); sessionStorage.setItem('tt_tkpick', tkPick);
+    if (!vmOpen) vmToggle(); else { tkRender(); vmRenderSide(); }
+    tkStripUpdate();
+  };
+  box.appendChild(b); box.appendChild(cards);
   tkStripUpdate(b);
-  return b;
+  return box;
 }
 function tkStripUpdate(el){
   el = el || $('tk-strip'); if (!el || tkList === null) return;
@@ -13851,6 +13900,8 @@ function tkStripUpdate(el){
   el.querySelector('.tk-strip-txt').innerHTML = all.length
     ? '<i class="tk-cnt">' + all.length + '</i> 안 한 일 ' + all.length + (carried ? ' · 지난 요청 ' + carried : '')
     : (tkMissing ? '준비 전' : '모두 마쳤어요');
+  var cards = el.parentNode && el.parentNode.querySelector('.tk-scards');
+  if (cards) cards.innerHTML = (tkMissing || tkFail) ? '' : tkCardsHtml(all.filter(tkVisible)).replace('id="tk-cards"', '');
 }
 /* 주차별 아래 — 이 주 날짜별 할 일(대기·완료·못 함 이력) */
 function tkWeekSection(){

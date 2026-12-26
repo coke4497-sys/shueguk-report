@@ -202,6 +202,15 @@ function makeStore(){
   r = await page.evaluate(() => document.getElementById('vmpanel').classList.contains('closed'));
   ok('⑧ 누르면 옆 패널이 열림', !r);
   await ctx.close();
+  ({ page, ctx, store } = await open({ width: 390, vmopen: '0' }));
+  await page.waitForSelector('#tk-scards .tk-card', { timeout: 8000 });
+  r = await page.evaluate(() => ({ n: document.querySelectorAll('#tk-scards .tk-card').length, over: document.documentElement.scrollWidth > innerWidth + 1 }));
+  ok('⑧ 휴대폰 접힌 줄 아래 센터 카드, 가로 넘침 없음', r.n >= 5 && !r.over, JSON.stringify(r));
+  await page.click('#tk-scards .tk-card[data-pick="화정센터"]');
+  await page.waitForTimeout(400);
+  r = await page.evaluate(() => ({ open: !document.getElementById('vmpanel').classList.contains('closed'), on: (document.querySelector('#tk-cards .tk-card.on') || {}).getAttribute && document.querySelector('#tk-cards .tk-card.on').getAttribute('data-pick'), locs: [...document.querySelectorAll('#tk-list .tk-item:not(.done) .tk-loc')].map(e => e.textContent) }));
+  ok('⑧ 접힌 줄 카드를 누르면 그 센터로 골라 패널이 열림', r.open && r.on === '화정센터' && r.locs.every(l => l === '화정센터' || l === '전체'), JSON.stringify(r));
+  await ctx.close();
   ({ page, ctx, store } = await open({ width: 1300 }));
   r = await page.evaluate(() => !!document.getElementById('tk-strip'));
   ok('⑧ 넓은 화면에는 접힌 줄 없음(패널에 있으니)', !r);
@@ -272,6 +281,46 @@ function makeStore(){
     // 1010(2026-11-25 김현지T): 어제 남긴 요청이라도 해결할 날이 내일이면 '지난 요청'이 아니다. 날짜 없는 어제 요청은 '지난 요청'
     r = await page.evaluate(() => { const g = id => document.querySelector('#tk-list .tk-item[data-id="' + id + '"] .carried'); return { a31: !!g(31), a32: !!g(32), sub: (document.querySelector('#tk-sub') || {}).textContent || '' }; });
     ok('⑫ 미리 남긴 요청(해결할 날 내일)은 지난 요청 표시 없음, 날짜 없는 어제 요청은 있음', !r.a31 && r.a32, JSON.stringify(r));
+    await ctx.close();
+  }
+
+  /* ⑬ 센터 카드 (2026-12-26 원장님): 카드를 누르면 그 센터 + 전체 요청만, 다시 누르면 전체 */
+  {
+    ({ page, ctx, store } = await open({}));
+    await page.waitForSelector('#tk-cards .tk-card', { timeout: 8000 });
+    const nItems = () => page.evaluate(() => document.querySelectorAll('#tk-list .tk-item:not(.done)').length);
+    const all = await nItems();
+    const cards = await page.evaluate(() => [...document.querySelectorAll('#tk-cards .tk-card')].map(c => c.textContent));
+    ok('⑬ 센터 카드: 전체 + 센터마다 남은 수', /^\d+전체/.test(cards[0]) && cards.some(c => /본원/.test(c)) && cards.some(c => /화정센터/.test(c)), JSON.stringify(cards));
+    await page.click('#tk-cards .tk-card[data-pick="화정센터"]');
+    r = await page.evaluate(() => ({ locs: [...document.querySelectorAll('#tk-list .tk-item:not(.done) .tk-loc')].map(e => e.textContent), on: (document.querySelector('#tk-cards .tk-card.on') || {}).getAttribute && document.querySelector('#tk-cards .tk-card.on').getAttribute('data-pick'), saved: sessionStorage.getItem('tt_tkpick') }));
+    ok('⑬ 화정센터 카드를 누르면 화정센터·전체 요청만', r.on === '화정센터' && r.saved === '화정센터' && r.locs.every(l => l === '화정센터' || l === '전체'), JSON.stringify(r));
+    await page.click('#tk-cards .tk-card[data-pick="화정센터"]');
+    ok('⑬ 한 번 더 누르면 전체로', (await nItems()) === all && (await page.evaluate(() => sessionStorage.getItem('tt_tkpick'))) === '', String(all));
+    await ctx.close();
+  }
+
+  /* ⑭ 센터 카드에 오늘 보충 방문 수 + 고르면 보충 방문도 그 센터만 (2026-12-26 원장님) */
+  {
+    ({ page, ctx, store } = await open({}));
+    await page.waitForSelector('#tk-cards .tk-card', { timeout: 8000 });
+    r = await page.evaluate(() => {
+      const md = (new Date().getMonth() + 1) + '/' + new Date().getDate();
+      vmList = [
+        { student:'민서연', date:'2026-12-20', classId:'r01', book:'정규', plan:'영상보충: ' + md + ' 6:00', mkMemo:'' },
+        { student:'박세연', date:'2026-12-20', classId:'r02', book:'정규', plan:'영상보충: ' + md + ' 7:00', mkMemo:'' },
+        { student:'이채민', date:'2026-12-20', classId:'r01', book:'정규', plan:'영상보충: ' + md + ' 8:00', mkMemo:'' } ];
+      vmRenderSide();
+      const vm = l => ((document.querySelector('#tk-cards .tk-card[data-pick="' + l + '"] .vmn') || {}).textContent || '');
+      return { all: vm(''), bon: vm('본원'), hj: vm('화정센터'), side: document.querySelectorAll('#vm-side .mk-item').length };
+    });
+    ok('⑭ 카드마다 보충 수(전체 3·본원 2·화정센터 1)', r.all === '보충 3' && r.bon === '보충 2' && r.hj === '보충 1' && r.side === 3, JSON.stringify(r));
+    await page.click('#tk-cards .tk-card[data-pick="화정센터"]');
+    r = await page.evaluate(() => ({ names: [...document.querySelectorAll('#vm-side .mk-item b')].map(e => e.textContent).filter(t => /세연|서연|채민/.test(t)), on: document.querySelector('#tk-cards .tk-card.on').getAttribute('data-pick'), sub: document.getElementById('vm-sub').textContent }));
+    ok('⑭ 화정센터를 고르면 보충 방문도 화정센터만', r.on === '화정센터' && r.names.join() === '박세연' && r.sub === '1건', JSON.stringify(r));
+    await page.click('#tk-cards .tk-card[data-pick="화정센터"]');
+    r = await page.evaluate(() => document.querySelectorAll('#vm-side .mk-item').length);
+    ok('⑭ 다시 누르면 보충 방문도 전체', r === 3, String(r));
     await ctx.close();
   }
 
