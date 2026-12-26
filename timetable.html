@@ -1025,6 +1025,8 @@
   .tk-card b{font-family:"Do Hyeon","Gowun Dodum",sans-serif;font-weight:400;font-size:1.15rem;}
   .tk-card span{font-size:.72rem;white-space:nowrap;}
   .tk-card.zero{opacity:.55;}
+  .tk-card i.vmn{font-style:normal;font-size:.64rem;color:#64749E;background:#E9EDF8;border-radius:999px;padding:0 6px;margin-top:2px;white-space:nowrap;}
+  .tk-card i.vmn.z{background:none;color:var(--ink-soft);opacity:.7;}
   .tk-card.on{border-color:#5A4A6A;background:#EDE4F4;color:#5A4A6A;opacity:1;}
   .tk-card.c-본원 b{color:#9B8046;} .tk-card.c-화정센터 b{color:#5A4A6A;} .tk-card.c-민트초코 b{color:#4C6E66;}
   .tk-card.c-정리정독 b{color:#64749E;} .tk-card.c-도래울센터 b{color:#B0736A;}
@@ -13427,7 +13429,9 @@ function vmLocOf(m){
   var c = mkClassesOf(m.book).find(function(x){ return x.id === m.classId; });
   return (c && c.loc) || '';
 }
-function vmShown(){
+// 위 센터 카드(tkPick)를 고르면 보충 방문도 그 센터(결석한 반의 센터)만 (2026-12-26 원장님 "센터 카드에 오늘 보충 방문도 같이")
+function vmShown(){ return vmBase().filter(function(m){ return !tkPick || vmLocOf(m) === tkPick; }); }
+function vmBase(){
   if (!vmList) return [];
   if (vmScope !== 'week'){
     var md = vmTodayMD();
@@ -13442,7 +13446,7 @@ function vmShown(){
 function vmSetScope(sc){
   vmScope = sc === 'week' ? 'week' : 'today';
   sessionStorage.setItem('tt_vmscope', vmScope);
-  vmHadAny = vmShown().length > 0;
+  vmHadAny = vmBase().length > 0;
   vmRenderSide();
 }
 document.addEventListener('click', function(ev){
@@ -13470,7 +13474,7 @@ function vmEnsure(){
     var notLeft = mkNotLeft(rs[3] || {});
     // 영상·대면 보충 일정이 있는 건 모두 — 오늘/이번 주는 그릴 때 거른다 (2026-12-25 수정 요청 남주혜 "한 주 동안의 모든 영상보충 일정")
     vmList = all.filter(function(m){ return (mkIsVideo(m) || mkIsOffline(m)) && vmPlanMD(m.plan) && notLeft(m); });
-    vmHadAny = vmShown().length > 0;
+    vmHadAny = vmBase().length > 0;
     vmRenderSide();
   }).catch(function(){ vmBusy = false; });
 }
@@ -13503,6 +13507,7 @@ function vmReload(){
 }
 function vmRenderSide(){
   var el = $('vmpanel'); if (!el || el.hidden) return;
+  tkCardsRefresh();
   var sub = $('vm-sub'), box = $('vm-side'); if (!box) return;
   var wk = vmScope === 'week';
   if ($('vm-title')) $('vm-title').textContent = wk ? '이번 주 보충 방문' : '오늘 보충 방문';
@@ -13519,8 +13524,8 @@ function vmRenderSide(){
   if (!n){
     var r = vmWeekRange();
     box.innerHTML = '<span class="ch-none">' + (wk
-      ? '이번 주(' + tkMd(r[0]) + '~' + tkMd(r[1]) + ')' + (viewLoc ? ' ' + wkLocLabel(viewLoc) : '') + ' 보충 일정이 없습니다.'
-      : (vmHadAny ? '오늘 보충 방문을 모두 확인했어요!' : '오늘은 영상보충 올 친구가 없습니다.')) + '</span>';
+      ? '이번 주(' + tkMd(r[0]) + '~' + tkMd(r[1]) + ')' + ((tkPick || viewLoc) ? ' ' + wkLocLabel(tkPick || viewLoc) : '') + ' 보충 일정이 없습니다.'
+      : (tkPick && vmBase().length ? '오늘 ' + wkLocLabel(tkPick) + ' 보충 방문이 없습니다.' : vmHadAny ? '오늘 보충 방문을 모두 확인했어요!' : '오늘은 영상보충 올 친구가 없습니다.')) + '</span>';
     return;
   }
   function item(m){
@@ -13583,18 +13588,28 @@ function tkVisible(t){ return !viewLoc || t.loc === '전체' || t.loc === viewLo
 // 패널 위 센터 카드에서 고른 센터 ('' = 전체) — 그 센터 요청 + '전체' 요청만 보인다. 이 탭에서만 기억.
 var tkPick = sessionStorage.getItem('tt_tkpick') || '';
 function tkPickOk(t){ return !tkPick || t.loc === tkPick || t.loc === '전체'; }
-function tkPickSet(l){ tkPick = (l === tkPick) ? '' : l; sessionStorage.setItem('tt_tkpick', tkPick); tkRender(); }
+function tkPickSet(l){ tkPick = (l === tkPick) ? '' : l; sessionStorage.setItem('tt_tkpick', tkPick); tkRender(); vmRenderSide(); }
 function tkCardsHtml(all){
   var locs = TK_LOCS.filter(function(l){ return l !== '전체'; });
   all.forEach(function(t){ if (t.loc && t.loc !== '전체' && locs.indexOf(t.loc) < 0) locs.push(t.loc); });
   if (tkPick && tkPick !== '전체' && locs.indexOf(tkPick) < 0) locs.push(tkPick);
+  var vm = vmList ? vmBase() : null, vmWord = vmScope === 'week' ? '이번 주 보충' : '보충';
+  if (vm) vm.forEach(function(m){ var l = vmLocOf(m); if (l && locs.indexOf(l) < 0) locs.push(l); });
   var n = function(l){ return all.filter(function(t){ return t.loc === l || t.loc === '전체'; }).length; };
+  var vn = function(l){ return vm ? vm.filter(function(m){ return !l || vmLocOf(m) === l; }).length : 0; };
   var card = function(l, label, k){
-    return '<button type="button" class="tk-card c-' + esc(l || 'all') + (k ? '' : ' zero') + ((tkPick || '') === l ? ' on' : '') +
-      '" data-pick="' + esc(l) + '" title="' + esc(label) + ' 요청만 보기"><b>' + k + '</b><span>' + esc(label) + '</span></button>';
+    var v = vn(l);
+    return '<button type="button" class="tk-card c-' + esc(l || 'all') + (k || v ? '' : ' zero') + ((tkPick || '') === l ? ' on' : '') +
+      '" data-pick="' + esc(l) + '" title="' + esc(label) + ' 할 일 ' + k + '건 · ' + vmWord + ' ' + v + '건만 보기"><b>' + k + '</b><span>' + esc(label) + '</span>' +
+      (vm ? '<i class="vmn' + (v ? '' : ' z') + '">' + vmWord + ' ' + v + '</i>' : '') + '</button>';
   };
   return '<div class="tk-cards" id="tk-cards">' + card('', '전체', all.length) +
     locs.map(function(l){ return card(l, tkLocLabel(l), n(l)); }).join('') + '</div>';
+}
+function tkCardsRefresh(){
+  if (tkList === null || tkMissing || tkFail) return;
+  var c = $('tk-cards'); if (c) c.outerHTML = tkCardsHtml(tkWaiting().filter(tkVisible));
+  tkStripUpdate();
 }
 function tkEnsure(force){
   if (mode !== 'today' || tkBusy || (tkList !== null && !force)) return;
@@ -13872,7 +13887,7 @@ function tkStrip(){
   cards.onclick = function(e){
     var c = e.target.closest('button[data-pick]'); if (!c) return;
     tkPick = c.getAttribute('data-pick'); sessionStorage.setItem('tt_tkpick', tkPick);
-    if (!vmOpen) vmToggle(); else tkRender();
+    if (!vmOpen) vmToggle(); else { tkRender(); vmRenderSide(); }
     tkStripUpdate();
   };
   box.appendChild(b); box.appendChild(cards);
