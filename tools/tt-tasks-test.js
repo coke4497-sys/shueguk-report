@@ -275,6 +275,22 @@ function makeStore(){
     await ctx.close();
   }
 
+  /* ⑬ 센터 카드 (2026-12-26 원장님): 카드를 누르면 그 센터 + 전체 요청만, 다시 누르면 전체 */
+  {
+    ({ page, ctx, store } = await open({}));
+    await page.waitForSelector('#tk-cards .tk-card', { timeout: 8000 });
+    const nItems = () => page.evaluate(() => document.querySelectorAll('#tk-list .tk-item:not(.done)').length);
+    const all = await nItems();
+    const cards = await page.evaluate(() => [...document.querySelectorAll('#tk-cards .tk-card')].map(c => c.textContent));
+    ok('⑬ 센터 카드: 전체 + 센터마다 남은 수', /^\d+전체$/.test(cards[0]) && cards.some(c => /본원/.test(c)) && cards.some(c => /화정센터/.test(c)), JSON.stringify(cards));
+    await page.click('#tk-cards .tk-card[data-pick="화정센터"]');
+    r = await page.evaluate(() => ({ locs: [...document.querySelectorAll('#tk-list .tk-item:not(.done) .tk-loc')].map(e => e.textContent), on: (document.querySelector('#tk-cards .tk-card.on') || {}).getAttribute && document.querySelector('#tk-cards .tk-card.on').getAttribute('data-pick'), saved: sessionStorage.getItem('tt_tkpick') }));
+    ok('⑬ 화정센터 카드를 누르면 화정센터·전체 요청만', r.on === '화정센터' && r.saved === '화정센터' && r.locs.every(l => l === '화정센터' || l === '전체'), JSON.stringify(r));
+    await page.click('#tk-cards .tk-card[data-pick="화정센터"]');
+    ok('⑬ 한 번 더 누르면 전체로', (await nItems()) === all && (await page.evaluate(() => sessionStorage.getItem('tt_tkpick'))) === '', String(all));
+    await ctx.close();
+  }
+
   await b.close(); srv.close();
   console.log(fail ? ('통과 ' + pass + ' / 실패 ' + fail) : ('✓ ' + pass + '건 통과'));
   process.exit(fail ? 1 : 0);
