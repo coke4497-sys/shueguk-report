@@ -7605,14 +7605,46 @@ function asClassesAt(bk, wk){
     var sc = spanSnapClass(bk, id, sp.snap), ds = asDateOf(wk, sc.day);
     if (!ds) return;
     var st = spanAt(ls, ds);
-    if (st.hide || !st.before) return;
+    if (st.hide || (!st.before && st.d >= sp.d)) return;   // 끝나기 전에 담당이 바뀐 반(11/7 인계 → 12/14 개편)도 그 사이 주에 있다
     if (have[sc.cls + '|' + sc.day + '|' + sc.start]) return;
     out.push(rosterAt(bk, spanApply(sc, st, bk + '|' + id), ds, sp.d));
   });
   return out;
 }
+/* 기록이 남은 반 — 지운 반은 지울 때 남긴 snap 으로 */
+function asRecClass(bk, cid){
+  var c = (asClassList(bk) || []).filter(function(x){ return x.id === cid; })[0] || null;
+  if (c) return c;
+  var sp = null; (spansOf(bk, cid) || []).forEach(function(x){ if (x.end && x.snap && !sp) sp = x; });
+  return sp ? spanSnapClass(bk, cid, sp.snap) : null;
+}
+/* 명단으로 만든 칸에 안 잡힌 출석 기록 — '이 주만' 반에 따로 넣은 학생·1회 이동해 간 수업·그 날 명단에서 빠진 학생(퇴원 당일).
+ * 기록이 있으면 모두 센다(2026-12-26 원장님 "출석 현황 화면 고쳐 주세요" — 이소율B 12/6 출석·12/13 병결·12/23 결석이 빠졌다). */
+function asCount(cell, status){ var i = ['출석', '지각', '결석'].indexOf(status); if (i >= 0) cell.n[i]++; }
+function asLeftover(st, cell, recs, used, mk){
+  recs.forEach(function(r){
+    var a = r.a, c = asRecClass(r.bk, a.classId);
+    if (used[r.k]) return;
+    if (c && asIsNonsul(c)) return;
+    var tk = a.date + '|' + (c ? c.day + c.start : a.classId);
+    if (used[tk]) return;                       // 같은 수업이 두 시간표에 찍힌 것은 한 번만
+    used[r.k] = 1; used[tk] = 1;
+    var lab = c ? labelOf(c) : '수업', m = a.status === '결석' ? mk[r.k] : null;
+    var plan = m ? (m.plan || '') : '', done = !!(m && m.done);
+    if (a.status === '출석') st.t2.att++;
+    else if (a.status === '지각'){ st.t2.late++; st.i.push({ d: a.date, k:'지각', bk: r.bk, c: lab, m: a.memo || '' }); }
+    else if (a.status === '결석'){ st.t2.abs++; if (done) st.t2.done++; st.i.push({ d: a.date, k:'결석', bk: r.bk, c: lab, m: a.memo || '', plan: plan, done: done }); }
+    else return;
+    asCount(cell, a.status);
+    var inSlot = cell.slots.some(function(g){ return g.some(function(s){ return s.moved && s.moved.id === a.classId && s.moved.date === a.date; }); });
+    if (inSlot) return;                         // 원래 반 칸에 옮겨 간 시간으로 이미 보인다
+    var x = cell.extra.filter(function(e){ return e.kind === '이동' && e.toId === a.classId && e.date === a.date; })[0];
+    if (!x){ x = { kind:'기록', date: a.date, to: c, reason:'' }; cell.extra.push(x); }
+    x.status = a.status; x.memo = a.memo || ''; x.plan = plan; x.done = done;
+  });
+}
 function asBuild(weeks, reg, nae, absLists){
-  var att = {}, once = {}, mk = {};
+  var att = {}, attBy = {}, once = {}, mk = {};
   [[absLists[0], '정규'], [absLists[1], '내신']].forEach(function(pr){
     if (!pr[0] || pr[0].result !== 'success') return;
     (pr[0].list || []).forEach(function(x){
@@ -7623,7 +7655,9 @@ function asBuild(weeks, reg, nae, absLists){
     var d = pr[0], bk = pr[1];
     if (!d || d.result !== 'success') return;
     (d.attend || []).forEach(function(a){
-      att[bk + '|' + a.date + '|' + a.classId + '|' + asKey(a.student)] = a;
+      var nm = asKey(a.student), k = bk + '|' + a.date + '|' + a.classId + '|' + nm;
+      if (!att[k]) (attBy[nm] = attBy[nm] || []).push({ k: k, bk: bk, a: a });
+      att[k] = a;
     });
     (d.onceMoves || []).forEach(function(o){
       var nm = asKey(o.student);
@@ -7673,10 +7707,11 @@ function asBuild(weeks, reg, nae, absLists){
     var st = { n: nm, s: r ? r.school : '', g: r ? asGrade(r.grade) : '', tc: r ? r.teacher : '',
                known: !!r, inTT: inTT, left: (!r && !inTT), wk: [], i: [], ex: 0,
                t2: { att:0, late:0, abs:0, move:0, done:0 } };
+    var used = {};   // 이미 센 출석 기록
     weeks.forEach(function(wk, wi){
       var bk = effBook(wk.k, st.g);   // 학년별 예외 주면 그 학년은 다른 시간표 (2026-10-11)
       var cs = belongW[wi][bk + '|' + nm] || [[], []];
-      var cell = { bk: bk, slots: [[], []], extra: [] };
+      var cell = { bk: bk, slots: [[], []], extra: [], n: [0, 0, 0] };   // n = 그 주 [출석, 지각, 결석]
       var wkMoves = (once[bk + '|' + nm] || []).filter(function(o){ return o.date >= wk.mon && o.date <= wk.sun; });
       cs.forEach(function(group, gi){ group.forEach(function(c){
         var ds = asDateOf(wk, c.day);
@@ -7686,7 +7721,7 @@ function asBuild(weeks, reg, nae, absLists){
         wkMoves.forEach(function(o){
           if (o.fromId !== c.id) return;
           var t = asClassOf(bk, o.toId);
-          s.moved = { to: t, time: asSlotTime(t), date: o.date, reason: o.reason || '' };
+          s.moved = { to: t, id: o.toId, time: asSlotTime(t), date: o.date, reason: o.reason || '' };
           o._shown = true;   // 그 칸에 표시했으니 보충란에서는 뺀다
           var ta = att[bk + '|' + o.date + '|' + o.toId + '|' + nm];
           if (ta){ s.status = ta.status; s.memo = ta.memo || ''; }
@@ -7696,6 +7731,8 @@ function asBuild(weeks, reg, nae, absLists){
           if (m){ s.plan = m.plan || ''; s.done = !!m.done; }
         }
         if (a){
+          used[bk + '|' + ds + '|' + c.id + '|' + nm] = 1; used[ds + '|' + c.day + c.start] = 1;
+          asCount(cell, a.status);
           if (a.status === '출석') st.t2.att++;
           else if (a.status === '지각'){ st.t2.late++; st.i.push({ d: ds, k:'지각', bk:bk, c: labelOf(c), m: a.memo || '' }); }
           else if (a.status === '결석'){
@@ -7709,11 +7746,12 @@ function asBuild(weeks, reg, nae, absLists){
       // 그 주의 1회 이동 — 보충 및 이동 칸
       wkMoves.forEach(function(o){
         var f = asClassOf(bk, o.fromId), t = asClassOf(bk, o.toId);
-        if (!o._shown) cell.extra.push({ kind:'이동', date:o.date, from:f, to:t, reason:o.reason || '' });
+        if (!o._shown) cell.extra.push({ kind:'이동', date:o.date, from:f, to:t, toId:o.toId, reason:o.reason || '' });
         st.t2.move++;
         st.i.push({ d:o.date, k:'이동', bk:bk,
                     c:(f?labelOf(f):o.fromId) + ' → ' + (t?labelOf(t):o.toId), m:o.reason || '' });
       });
+      asLeftover(st, cell, (attBy[nm] || []).filter(function(r){ return r.a.date >= wk.mon && r.a.date <= wk.sun; }), used, mk);
       st.wk.push(cell);
     });
     st.i.sort(function(a,b){ return a.d.localeCompare(b.d); });
@@ -7723,12 +7761,7 @@ function asBuild(weeks, reg, nae, absLists){
     t.issue = t.late + t.abs * 2 + t.move * 0.5;
     st.t = t;
     st.w = st.wk.map(function(cell){
-      var a=0,l=0,ab=0,mv=cell.extra.length;
-      cell.slots.forEach(function(g){ g.forEach(function(s){
-        if (!s.status) return;
-        if (s.status === '출석') a++; else if (s.status === '지각') l++; else if (s.status === '결석') ab++;
-      }); });
-      return [a,l,ab,mv];
+      return cell.n.concat([cell.extra.filter(function(x){ return x.kind === '이동'; }).length]);
     });
     return st;
   });
@@ -7826,7 +7859,14 @@ function asSlotCell(group, once1){
 function asExtraCell(cell){
   var out = [];
   cell.extra.forEach(function(x){
-    out.push('<div class="as-line"><b class="as-mv2">' + esc(asSlotTime(x.to)) + '</b>' +
+    var stx = !x.status ? '' : '<span class="as-sub2"><b class="' + ({ '출석':'as-ok2', '지각':'as-late2' }[x.status] || 'as-abs2') + '">' + esc(x.status) + '</b>' +
+      (x.memo ? ' (' + esc(x.memo) + ')' : '') + '</span>' +
+      (x.plan ? '<span class="as-sub2 mk">' + esc(x.plan) + (x.done ? ' 완료' : '') + '</span>' : '');
+    if (x.kind === '기록'){
+      out.push('<div class="as-line"><b>' + esc(asSlotTime(x.to) || '수업') + '</b><span class="as-sub2">' + esc(exsMdN(x.date)) + ' ' + esc(x.to ? x.to.cls : '') + '</span>' + stx + '</div>');
+      return;
+    }
+    out.push('<div class="as-line"><b class="as-mv2">' + esc(asSlotTime(x.to)) + '</b>' + stx +
       '<span class="as-sub2">' + esc(exsMdN(x.date)) + ' ' + esc(x.from ? x.from.cls : '') + ' → 이동' +
       (x.reason ? ' · ' + esc(x.reason) : '') + '</span></div>');
   });
@@ -7845,7 +7885,8 @@ function asBookRow(st, no){
     var passed = wk.sun < today;                       // 지나간 주에서만 판정
     var h0 = cell.slots[0].some(function(s){ return !!s.status; });
     var h1 = cell.slots[1].some(function(s){ return !!s.status; });
-    var both = cell.slots[0].length && cell.slots[1].length;
+    var both = cell.slots[0].length && cell.slots[1].length &&
+               !cell.extra.some(function(x){ return !!x.status; });   // 다른 반에서 들은 주는 '1회등원'이 아니다
     return asSlotCell(cell.slots[0], passed && both && h1 && !h0) +
            asSlotCell(cell.slots[1], passed && both && h0 && !h1) +
            asExtraCell(cell);
