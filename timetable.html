@@ -9375,12 +9375,14 @@ function crNotYet(nm, ymd){
   var t = new Date(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10));
   var d = new Date(t.getFullYear(), +m[1] - 1, +m[2]);
   if ((d - t) / 86400e3 > 180) d = new Date(t.getFullYear() - 1, +m[1] - 1, +m[2]);   // 해 넘김 표기
+  else if ((t - d) / 86400e3 > 180) d = new Date(t.getFullYear() + 1, +m[1] - 1, +m[2]);   // 12월에 적은 '1/9부터' = 내년 1월(2026-12-26)
   return d > t;
 }
 /* 오늘 등원하지 않는 친구 — 결석 · 그 날 빠짐(이 주 빠짐·1회 이동) · 등원 시작 전.
  * 2026-10-09 원장님 "수업 기록에서 오늘 등원하지 않는 친구 리스트는 안보이도록" — 목록에서 접어 둔다 */
 function crOffOf(x, a){
   if (a && a.status === '결석') return '결석';
+  if (a && (a.status === '출석' || a.status === '지각') && / 등원$/.test(x.off || '')) return '';   // 'M/D부터' 표기보다 일찍 온 학생은 온 것으로
   return x.off || '';
 }
 /* 시간표 이름 → 재원 명단 한 명(숙제 검사 저장에 접근코드가 필요). 정확히 → 끝의 A 떼고 → A 붙여서, 동명이인은 앞 괄호 학교로 */
