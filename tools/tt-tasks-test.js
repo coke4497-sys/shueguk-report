@@ -202,6 +202,15 @@ function makeStore(){
   r = await page.evaluate(() => document.getElementById('vmpanel').classList.contains('closed'));
   ok('⑧ 누르면 옆 패널이 열림', !r);
   await ctx.close();
+  ({ page, ctx, store } = await open({ width: 390, vmopen: '0' }));
+  await page.waitForSelector('#tk-scards .tk-card', { timeout: 8000 });
+  r = await page.evaluate(() => ({ n: document.querySelectorAll('#tk-scards .tk-card').length, over: document.documentElement.scrollWidth > innerWidth + 1 }));
+  ok('⑧ 휴대폰 접힌 줄 아래 센터 카드, 가로 넘침 없음', r.n >= 5 && !r.over, JSON.stringify(r));
+  await page.click('#tk-scards .tk-card[data-pick="화정센터"]');
+  await page.waitForTimeout(400);
+  r = await page.evaluate(() => ({ open: !document.getElementById('vmpanel').classList.contains('closed'), on: (document.querySelector('#tk-cards .tk-card.on') || {}).getAttribute && document.querySelector('#tk-cards .tk-card.on').getAttribute('data-pick'), locs: [...document.querySelectorAll('#tk-list .tk-item:not(.done) .tk-loc')].map(e => e.textContent) }));
+  ok('⑧ 접힌 줄 카드를 누르면 그 센터로 골라 패널이 열림', r.open && r.on === '화정센터' && r.locs.every(l => l === '화정센터' || l === '전체'), JSON.stringify(r));
+  await ctx.close();
   ({ page, ctx, store } = await open({ width: 1300 }));
   r = await page.evaluate(() => !!document.getElementById('tk-strip'));
   ok('⑧ 넓은 화면에는 접힌 줄 없음(패널에 있으니)', !r);

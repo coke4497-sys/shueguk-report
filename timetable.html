@@ -1043,6 +1043,10 @@
   .tk-strip b{font-family:"Gowun Batang",serif;color:var(--accent);}
   .tk-strip .tk-cnt{position:static;}
   .tk-strip small{color:var(--ink-soft);margin-left:auto;}
+  .tk-stripbox{margin:0 4px 10px;} .tk-stripbox .tk-strip{width:100%;margin:0;}
+  .tk-scards .tk-cards{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:6px 0 0;}
+  .tk-scards .tk-card{padding:5px 2px;} .tk-scards .tk-card span{font-size:.66rem;}
+  @media (max-width:480px){ .tk-scards .tk-cards{grid-template-columns:repeat(3,1fr);} }
   /* 주차별 아래 '이 주 할 일' 상자 */
   .tk-week .tk-wd{display:grid;grid-template-columns:72px 1fr;gap:4px 8px;padding:6px 0;border-bottom:1px dashed var(--line-soft);font-size:.84rem;}
   .tk-week .tk-wd:last-child{border-bottom:none;}
@@ -13858,12 +13862,22 @@ function tkRenderLog(){
 /* 좁은 화면: 옆 패널이 접혀 있을 때 시간표 위에 한 줄로 — 누르면 패널이 열린다 */
 function tkStrip(){
   if (window.innerWidth >= 1100 || mode !== 'today') return null;
+  var box = document.createElement('div'); box.className = 'tk-stripbox';
   var b = document.createElement('button');
   b.type = 'button'; b.className = 'tk-strip'; b.id = 'tk-strip';
   b.innerHTML = '<b>오늘 할 일</b><span class="tk-strip-txt">불러오는 중…</span><small>열기 ›</small>';
   b.onclick = function(){ if (!vmOpen) vmToggle(); };
+  // 센터 카드 — 누르면 그 센터를 골라 둔 채 패널이 열린다 (2026-12-26 원장님 "휴대폰 접힌 줄에서도 센터 카드")
+  var cards = document.createElement('div'); cards.className = 'tk-scards'; cards.id = 'tk-scards';
+  cards.onclick = function(e){
+    var c = e.target.closest('button[data-pick]'); if (!c) return;
+    tkPick = c.getAttribute('data-pick'); sessionStorage.setItem('tt_tkpick', tkPick);
+    if (!vmOpen) vmToggle(); else tkRender();
+    tkStripUpdate();
+  };
+  box.appendChild(b); box.appendChild(cards);
   tkStripUpdate(b);
-  return b;
+  return box;
 }
 function tkStripUpdate(el){
   el = el || $('tk-strip'); if (!el || tkList === null) return;
@@ -13871,6 +13885,8 @@ function tkStripUpdate(el){
   el.querySelector('.tk-strip-txt').innerHTML = all.length
     ? '<i class="tk-cnt">' + all.length + '</i> 안 한 일 ' + all.length + (carried ? ' · 지난 요청 ' + carried : '')
     : (tkMissing ? '준비 전' : '모두 마쳤어요');
+  var cards = el.parentNode && el.parentNode.querySelector('.tk-scards');
+  if (cards) cards.innerHTML = (tkMissing || tkFail) ? '' : tkCardsHtml(all.filter(tkVisible)).replace('id="tk-cards"', '');
 }
 /* 주차별 아래 — 이 주 날짜별 할 일(대기·완료·못 함 이력) */
 function tkWeekSection(){
