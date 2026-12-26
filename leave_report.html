@@ -18,8 +18,10 @@
   button.p{background:#5A4A6A;color:#fff;font-weight:700} button.v{background:#EDE4F4;color:#5A4A6A;font-weight:700} .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
   .hit{display:block;width:100%;text-align:left;margin-top:6px} .ref{background:#F6F7F4;border-radius:12px;padding:12px 14px;font-size:14px;max-height:280px;overflow:auto} .ref p{margin:0 0 6px}
   .w{display:inline-flex;gap:6px;align-items:center;background:#F2F5F3;border-radius:999px;padding:7px 14px} .w.off{opacity:.5} .st{font-size:14px;margin:10px 0 0;min-height:1.4em} .err{color:#A8433A} .ok{color:#3A6B4F}
+  #act{display:none} .box{background:#fff} .box body{background:#fff;padding:0} .box .wrap{padding:0 2px} .box .back,.box h1,.box .sub,.box #find,.box #copy,.box #send,.box #ast,.box #pv{display:none} .box #act{display:block} .box .cols{display:block} .box:not(.edit) #left>.card:not(#mk){display:none} .box #mk{padding:0} .box #mk h2{display:none} .box .side{position:static;max-height:none;margin-top:12px} .box #ed{display:flex;flex-direction:column} .box #ed[hidden]{display:none} .box .side{order:-1;margin:0 0 6px} .miss{background:#FBF6E6;border-radius:12px;padding:10px 14px;font-size:14px;margin:10px 0 0}
   .pv{white-space:pre-wrap;background:#FBF6E6;border-radius:12px;padding:12px 14px;font-size:14px;margin-top:10px} .side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;border-radius:20px} @media(max-width:900px){.side{position:static;max-height:none}}
 </style>
+<script>if(/[?&]box=1/.test(location.search)) document.documentElement.className='box';</script><!-- 아웃 슈스 안에 펼쳐지는 모양(2026-12-26) -->
 <script>
 /* ── 조용한 교사 인증 (analyses.html 과 같은 조각) ───────────────────────────
  * 이 화면이 읽는 표(class_notes·hwcheck_records·attendance 등)는 교사만 읽을 수 있다.
@@ -106,7 +108,7 @@
   <div class="card" id="find"><h2>학생 찾기</h2><input type="text" id="q" placeholder="학생 이름" autocomplete="off"><div id="hits"></div></div>
   <p class="st" id="top"></p>
   <div class="cols" id="ed" hidden>
-    <div>
+    <div id="left">
       <div class="card">
         <h2 id="who"></h2>
         <label class="l" for="teacher">담당 선생님 이름</label><input type="text" id="teacher" maxlength="40">
@@ -119,8 +121,8 @@
         <div class="row"><button type="button" class="v" id="save">저장</button></div><p class="st" id="sst"></p>
       </div>
       <div class="card"><h2>쓸 때 참고할 기록</h2><p class="h">최근 3개월 기록이며 선생님만 보는 칸입니다. 보고서에는 나가지 않아요.</p><div class="ref" id="ref"></div></div>
-      <div class="card"><h2>알림톡 보내기</h2><p class="h" id="ast">알림톡 준비 상태를 확인하는 중입니다.</p><div class="row" id="ws"></div><div class="pv" id="pv"></div>
-        <div class="row"><button type="button" class="p" id="send" disabled>저장하고 알림톡 보내기</button><button type="button" id="copy">보고서 띄우고 페이지 링크 복사</button><button type="button" id="close" hidden>학생 페이지에서 내리기</button></div><p class="st" id="mst"></p></div>
+      <div class="card" id="mk"><h2>알림톡 보내기</h2><p class="h" id="ast">알림톡 준비 상태를 확인하는 중입니다.</p><div class="row" id="ws"></div><div class="pv" id="pv"></div>
+        <div class="row"><button type="button" class="p" id="send" disabled>저장하고 알림톡 보내기</button><button type="button" id="copy">보고서 띄우고 페이지 링크 복사</button><button type="button" id="close" hidden>학생 페이지에서 내리기</button></div><div id="act"><p class="miss" id="miss" hidden></p><div class="row"><button type="button" class="p" id="go" disabled>알림톡 보내기</button><button type="button" id="skip">보내지 않기</button><button type="button" class="v" id="fix">글 고치기</button></div></div><p class="st" id="mst"></p></div>
     </div>
     <div class="side" id="view"></div>
   </div>
@@ -142,7 +144,9 @@
   function st(i,t,c){ $(i).textContent=t||''; $(i).className='st '+(c||''); }
   function kst(){ return new Date(Date.now()+9*36e5).toISOString().slice(0,10); }
   function back3(y){ var d=new Date(y+'T00:00:00Z'), day=d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth()-3); var last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate(); d.setUTCDate(Math.min(day,last)); return d.toISOString().slice(0,10); }
-  var T=null, SEQ=0;
+  var T=null, SEQ=0, NEW=false;
+  function tell(){ if(BOX&&parent!==window) parent.postMessage({leaveReport:S&&S.code},location.origin); }
+  function miss(){ $('miss').hidden=!MISS.length||!NEW; $('miss').textContent=MISS.length?MISS.join(', ')+' 수업은 리포트가 아직 공개되지 않아 진도에 빠져 있습니다. 공개된 뒤 이 화면을 다시 열면 저절로 채워져요.':''; }
   $('q').addEventListener('input',function(){ clearTimeout(T); T=setTimeout(function(){ var q=$('q').value.trim(), n=++SEQ; if(q.length<2){ $('hits').innerHTML=''; return; }
     sb('GET','/students?select=id,name,school,grade,enrolled&name=ilike.*'+encodeURIComponent(q)+'*&order=name&limit=20').then(function(l){ if(n!==SEQ) return;
       $('hits').innerHTML=l.map(function(s){ return '<button type="button" class="hit" data-id="'+s.id+'">'+esc(s.name)+' · '+esc(s.school)+' · '+esc(s.grade)+(s.enrolled?' · '+esc(s.enrolled):'')+'</button>'; }).join('')||'<p class="h">찾은 학생이 없습니다.</p>'; })
@@ -150,15 +154,27 @@
   $('hits').addEventListener('click',function(e){ var b=e.target.closest('[data-id]'); if(!b) return; if(DIRTY&&!confirm('저장하지 않은 글이 있습니다. 다른 학생을 열까요?')) return; open('id=eq.'+b.dataset.id); });
   var COLS='id,left_on,name,school,grade,teacher,code,enrolled,student_id,phone_student,phone_parent1,phone_parent2', L=[];
   function lessons(code){ return sb('GET','/class_reports?select=ymd,part,class_name,body&published=is.true&code=eq.'+encodeURIComponent(code)+'&order=ymd.desc&limit=200'); }
+  // 출석은 출석 기록으로 센다 — 리포트가 없는 보강·리포트 전 수업도 들어가게(2026-12-26). 같은 이름 학생과 헷갈리면 null(리포트로만 센다)
+  function attend(s){ var n=s.name, b=n.replace(/A$/,''), alt=b===n?n+'A':b, enc=encodeURIComponent, inn=function(a){ return enc('in.('+a.map(function(x){ return '"'+x+'"'; }).join(',')+')'); };
+    return sb('GET','/students?select=id,name&name='+inn([n,alt])).then(function(l){ if(l.filter(function(x){ return x.name===n; }).length>1) return null;
+      var ok=[n].concat(l.some(function(x){ return x.name===alt; })||/[B-Z]$/.test(n)?[]:[alt]);
+      return sb('GET','/attendance?select=date,book,class_id,status,makeup_done,student_plain&student_plain='+inn(ok)+'&status='+enc('in.(출석,지각,결석)')+'&order=date.desc&limit=80').then(function(a){ if(!a.length) return null;
+        var ids=a.map(function(x){ return x.class_id; }).filter(function(x,i,z){ return /^w/.test(x)&&z.indexOf(x)===i; });
+        return (ids.length?sb('GET','/tt_classes?select=class_id,kind&class_id='+inn(ids)):Promise.resolve([])).then(function(c){ var K={}; c.forEach(function(x){ K[x.class_id]=x.kind; }); a.forEach(function(x){ x.kind=K[x.class_id]||''; }); return a; }); }); }).catch(function(){ return null; }); }
+  function lastYmd(l,a){ var x=(a||[]).filter(function(x){ return x.status!=='결석'; })[0], y=l.filter(function(x){ return /^(출석|지각)$/.test((x.body||{}).attend); })[0]; x=x?x.date:''; y=y?y.ymd:''; return x>y?x:y; }
   function back4w(y){ return new Date(Date.parse(y+'T00:00:00Z')-27*864e5).toISOString().slice(0,10); }
   function until(y){ return y?new Date(Date.parse(y+'T00:00:00Z')+30*864e5).toISOString().slice(0,10):''; }
-  function build(l){ // 마지막 등원일부터 거꾸로 4주, 결석한 수업은 뺀다
-    var on=l.filter(function(x){ return (x.body||{}).attend!=='결석'; }), to=on.length?on[0].ymd:'', from=to?back4w(to):'', M={}, first='';
-    on.filter(function(x){ return x.ymd>=from; }).reverse().forEach(function(x){ var b=x.body||{}, t=String(b.summary||'').replace(/\s+/g,' ').trim().replace(/^이번 (수업에서는|수업에는|시간에는) /,'')||(b.units||[]).join(', ');
-      if(!t) return; first=first||x.ymd; var m=x.ymd.slice(0,7), d=(+x.ymd.slice(5,7))+'/'+(+x.ymd.slice(8,10)); (M[m]=M[m]||[]).push(d+' '+t); });
-    return { from:first||null, to:first?to:null, progress:Object.keys(M).sort().map(function(m){ return {m:m,lines:M[m]}; }) }; }
+  function build(l,a){ // 마지막 등원일부터 거꾸로 4주, 결석한 수업은 뺀다
+    var on=l.filter(function(x){ return (x.body||{}).attend!=='결석'; }), to=lastYmd(l,a), from=to?back4w(to):'', M={}, first='', has={}, add=[];
+    on.filter(function(x){ return x.ymd>=from; }).reverse().forEach(function(x){ has[x.ymd]=1; var b=x.body||{}, t=String(b.summary||'').replace(/\s+/g,' ').trim().replace(/^이번 (수업에서는|수업에는|수업은|시간에는) /,'')||(b.units||[]).join(', ');
+      if(!t) return; first=first||x.ymd; var m=x.ymd.slice(0,7), d=(+x.ymd.slice(5,7))+'/'+(+x.ymd.slice(8,10)); (M[m]=M[m]||[]).push([x.ymd,d+' '+t]); });
+    // 리포트가 없는 직전보강은 참여했다는 사실만, 그 밖에 리포트가 아직 없는 날은 화면에 알린다
+    MISS=[]; (a||[]).slice().reverse().forEach(function(x){ if(x.status==='결석'||x.date<from||x.date>to||has[x.date]) return; has[x.date]=1; var d=(+x.date.slice(5,7))+'/'+(+x.date.slice(8,10));
+      if(x.kind==='직보'){ var m=x.date.slice(0,7); (M[m]=M[m]||[]).push([x.date,d+' 시험 직전 보강에 참여했습니다.']); if(!first||x.date<first) first=x.date; } else MISS.push(d); });
+    Object.keys(M).forEach(function(m){ M[m]=M[m].sort(function(p,q){ return p[0]<q[0]?-1:p[0]>q[0]?1:0; }).map(function(p){ return p[1]; }); });
+    return { from:first||null, to:to||null, progress:Object.keys(M).sort().map(function(m){ return {m:m,lines:M[m]}; }) }; }
   // 초안 — 출석률·과제 수행률을 기준과 견줘 잘한 점/보완할 점 한쪽에 적는다. 기준은 이 표만 고친다(지각은 출석으로 센다)
-  var RULE={attend:90,hw:80};
+  var RULE={attend:90,hw:80}, MISS=[], A=null, BOX=/[?&]box=1/.test(location.search), AUTO='자동 초안';
   function hwPct(x){ var h=(x.body||{}).hw||{}; return h.none||typeof h.pct!=='number'||(x.part==='진도'&&h.pct===0)?null:h.pct; } // 진도 수업의 0%는 검사하지 않은 기록이라 뺀다
   // 과제 수행률 — 검사한 과제마다 가장 잘 해낸 결과를 평균한다. 내신 기간 리포트의 %는 아직 검사하지 않은 과제까지 나누어 실제보다 낮다(2026-12-25)
   function hwRate(w){ var T={}, put=function(k,v){ T[k]=Math.max(T[k]===undefined?-1:T[k],v); };
@@ -167,13 +183,14 @@
       it.forEach(function(i){ var k=String(i.name).replace(/ \([^()]*\)$/,''), a=g[k]=g[k]||[0,0]; a[0]+=+i.score||0; a[1]+=+i.max||0; });
       Object.keys(g).forEach(function(k){ if(g[k][1]) put(k,g[k][0]/g[k][1]); }); (h.missing_items||[]).forEach(function(k){ if(!g[k]) put(k,0); }); });
     var v=Object.keys(T).map(function(k){ return T[k]; }); return {n:v.length,pct:v.length?Math.round(v.reduce(function(a,b){ return a+b; },0)/v.length*100):null}; }
-  function stat(l){ var on=l.filter(function(x){ return x.body&&/^(출석|지각)$/.test(x.body.attend); }), to=on.length?on[0].ymd:''; if(!to) return null; var from=back4w(to);
+  function stat(l,a){ var on=l.filter(function(x){ return x.body&&/^(출석|지각)$/.test(x.body.attend); }), to=lastYmd(l,a); if(!to) return null; var from=back4w(to);
     var w=l.filter(function(x){ return x.ymd>=from&&x.ymd<=to&&/^(출석|지각|결석)$/.test((x.body||{}).attend); }), c=w.filter(function(x){ return x.body.attend!=='결석'; }).length;
-    var h=hwRate(w), last=on.filter(function(x){ return x.ymd>=from&&(x.body.summary||(x.body.units||[]).length); })[0];
-    return {all:w.length,came:c,attend:Math.round(c/w.length*100),hw:h.pct,hwN:h.n,last:last?last.body:null}; }
+    var n=w.length, made=0; if(a){ var z=a.filter(function(x){ return x.date>=from&&x.date<=to; }); if(z.length){ n=z.length; c=z.filter(function(x){ return x.status!=='결석'; }).length; made=z.filter(function(x){ return x.status==='결석'&&/^(1|완료|TRUE|Y)$/i.test(x.makeup_done||''); }).length; } }
+    if(!n) return null; var h=hwRate(w), last=on.filter(function(x){ return x.ymd>=from&&(x.body.summary||(x.body.units||[]).length); })[0];
+    return {all:n,came:c,made:made,attend:Math.round(c/n*100),hw:h.pct,hwN:h.n,last:last?last.body:null}; }
   // 보완할 점이 없을 때 — 최근 4주에 공부한 과목마다 그 과목 공부법 한 줄(2026-12-25 원장님 "과목의 특징을 살려서"). 위에서 먼저 맞는 갈래를 쓴다
   var SUBJ=[
-    ['독서',/독서|(과학|기술|인문|사회|경제|예술)[^.]{0,12}지문|문단 읽기|주제 통합/,[
+    ['독서',/독서|(과학|기술|인문|사회|경제|예술)([^.]{0,12}지문| 분야)|문단 읽기|주제 통합/,[
       [/과학|기술/,'과학·기술','낯선 용어의 뜻을 표시하고 원리와 과정이 이어지는 순서를 정리하며 읽으면, 정보가 많은 지문도 정확하게 이해할 수 있어요.'],
       [/경제|사회 |민법|상법|헌법|법률/,'사회','개념의 정의와 조건을 구분하고 원인과 결과를 화살표로 이어 보며 읽으면, 복잡한 관계도 분명하게 정리돼요.'],
       [/인문|철학|논리/,'인문','학자마다 주장과 근거를 나누어 견주며 읽으면, 관점의 공통점과 차이점을 묻는 문항에 강해져요.'],
@@ -199,16 +216,17 @@
       out.push([i,s[0]+(object(s[0])==='을'?'은 ':'는 ')+(k[1]?'최근에 '+k[1]+(s[0]==='독서'?' 지문':'')+object(s[0]==='독서'?'문':k[1])+' 공부했습니다. ':'')+k[2]]); return; } });
     return out.sort(function(a,b){ return a[0]-b[0]; }).slice(0,3).map(function(o){ return o[1]; }).join('\n'); }
   function object(w){ return (w.charCodeAt(w.length-1)-0xAC00)%28?'을':'를'; }
-  function nowText(b){ if(!b) return ''; var t=String(b.summary||'').replace(/\s+/g,' ').trim().replace(/^이번 (수업에서는|수업에는|시간에는) /,''), m=t.match(/^.*?[다요]\.(?= |$)/);
+  function nowText(b){ if(!b) return ''; var t=String(b.summary||'').replace(/\s+/g,' ').trim().replace(/^이번 (수업에서는|수업에는|수업은|시간에는) /,''), m=t.match(/^.*?[다요]\.(?= |$)/);
     if(m) return '최근 수업에서는 '+m[0]; t=t||(b.units||[]).join(', '); return t?'최근 수업에서 공부한 내용은 '+t.replace(/\.$/,'')+'입니다.':''; }
-  function draft(l){ var s=stat(l), g=[], i=[]; if(!s) return {good:'',improve:''};
+  function draft(l,a0){ var s=stat(l,a0), g=[], i=[]; if(!s) return {good:'',improve:''};
     var a='최근 4주 출석률은 '+s.attend+'%('+s.all+'회 중 '+s.came+'회)', h='과제 수행률은 평균 '+s.hw+'%';
-    if(s.attend>=RULE.attend) g.push(a+'로, 수업에 꾸준히 참여했습니다.'); else i.push(a+'였습니다. 빠진 수업의 내용을 채워 두면 다음 공부가 한결 수월해져요.');
+    if(s.came<s.all&&s.came+s.made===s.all) g.push('최근 4주 동안 수업 '+s.all+'회 중 '+s.came+'회에 참여했고, 결석한 '+s.made+'회는 보충으로 채웠습니다.');
+    else if(s.attend>=RULE.attend) g.push(a+'로, 수업에 꾸준히 참여했습니다.'); else i.push(a+'였습니다. 빠진 수업의 내용을 채워 두면 다음 공부가 한결 수월해져요.');
     if(s.hw!==null){ if(s.hw>=RULE.hw) g.push(h+'로, 맡은 과제를 성실하게 해냈습니다.'); else i.push(h+'였습니다. 과제를 끝까지 마무리하는 습관을 들이면 배운 내용이 더 단단해져요.'); }
     if(!g.length) g.push('매 수업에서 해야 할 것들을 집중하며 이행했습니다.');
     var sj=subjText(l); if(sj) i.push(sj); if(!i.length){ var n=nowText(s.last); i.push((n?n+' ':'')+(n?'이 부분을':'지금까지 공부한 부분을')+' 앞으로도 잘 이어 가길 바랍니다.'); }
     return {good:g.join('\n'),improve:i.join('\n')}; }
-  function basis(){ var s=stat(L); $('basis').textContent=s?'최근 4주 출석률 '+s.attend+'% ('+s.came+'/'+s.all+'회) · 과제 수행률 '+(s.hw===null?'검사 기록 없음':s.hw+'% (검사한 과제 '+s.hwN+'개)')+'. 출석률 '+RULE.attend+'% · 과제 수행률 '+RULE.hw+'% 이상이면 잘한 점에, 아래면 보완할 점에 적습니다.':'공개된 수업 리포트가 없어 초안을 쓰지 못했습니다. 직접 적어 주세요.'; $('redraft').disabled=!s; }
+  function basis(){ var s=stat(L,A); $('basis').textContent=s?'최근 4주 출석률 '+s.attend+'% ('+s.came+'/'+s.all+'회'+(s.made?', 결석 보충 '+s.made+'회':'')+') · 과제 수행률 '+(s.hw===null?'검사 기록 없음':s.hw+'% (검사한 과제 '+s.hwN+'개)')+'. 출석률 '+RULE.attend+'% · 과제 수행률 '+RULE.hw+'% 이상이면 잘한 점에, 아래면 보완할 점에 적습니다.':'출석 기록과 수업 리포트가 없어 초안을 쓰지 못했습니다. 직접 적어 주세요.'; $('redraft').disabled=!s; }
   function greet(n){ return '그동안 '+plain(n)+' 학생을 믿고 맡겨 주셔서 진심으로 감사합니다.\n함께한 시간이 앞으로의 국어 공부에 든든한 바탕이 되기를 바랍니다.'; }
   function progDraw(){ $('prog').innerHTML=(R.progress||[]).map(function(x){ return '<label class="h">'+(+x.m.slice(5,7))+'월<textarea data-m="'+esc(x.m)+'">'+esc(x.lines.join('\n'))+'</textarea></label>'; }).join('')||'<p class="h">최근 4주 안에 공개된 수업 리포트가 없습니다. 아래에 직접 적어 주세요.</p><textarea data-m="'+kst().slice(0,7)+'"></textarea>'; }
   function read(){ R.teacher=$('teacher').value.trim().replace(/\s*선생님$/,''); R.good=$('good').value; R.improve=$('improve').value; R.greet=$('greet').value;
@@ -219,11 +237,13 @@
   var TPL='[이수경국어학원] 퇴원보고서 안내\n퇴원하신 #{학생명} 학생의 퇴원보고서가 완성되었습니다.\n\n▶ 담당 선생님: #{담당}\n▶ 내용: 최근 진도 상황, 잘한 점, 보완할 점\n\n학생 페이지는 퇴원 후 30일 후에 삭제됩니다.\n그동안 이수경국어학원과 함께해 주셔서 감사합니다.\n\n※ 이 메시지는 퇴원 처리가 완료된 학생의 학부모님께 발송됩니다.';
   function open(cond){ var n=++SEQ; st('top','불러오는 중입니다.'); S=null;
     sb('GET','/students?select='+COLS+'&'+cond+'&limit=2').then(function(l){ if(l.length!==1) throw new Error('학생을 찾지 못했습니다. 이름으로 찾아 주세요.');
-      var s=l[0]; return Promise.all([ s.code?lessons(s.code):[], sb('GET','/leave_reports?student_id=eq.'+s.id) ]).then(function(a){ if(n!==SEQ) return;
-        S=s; L=a[0]; R=a[1][0]||null;
-        if(!R){ var b=build(L), d0=draft(L); R={name:s.name,school:s.school||'',grade:s.grade||'',teacher:(s.teacher||'').replace(/\s*선생님$/,''),from_ymd:b.from,to_ymd:b.to,progress:b.progress,good:d0.good,improve:d0.improve,greet:greet(s.name),sent:[]}; }
+      var s=l[0]; return Promise.all([ s.code?lessons(s.code):[], sb('GET','/leave_reports?student_id=eq.'+s.id), attend(s) ]).then(function(a){ if(n!==SEQ) return;
+        S=s; L=a[0]; R=a[1][0]||null; A=a[2]; var b=build(L,A), old=R&&!R.published_at&&!(R.sent||[]).length&&String(R.updated_by_name||'').indexOf(AUTO)===0?R:null; NEW=!R||!!old;
+        if(NEW){ var d0=draft(L,A); R={name:s.name,school:s.school||'',grade:s.grade||'',teacher:(s.teacher||'').replace(/\s*선생님$/,''),from_ymd:b.from,to_ymd:b.to,progress:b.progress,good:d0.good,improve:d0.improve,greet:greet(s.name),sent:[]}; if(old){ R.id=old.id; R.published_at=null; } }
         $('hits').innerHTML=''; $('q').value=''; $('ed').hidden=false; $('who').textContent=s.name+' · '+(s.school||'')+' · '+(s.grade||'')+(s.enrolled==='퇴원'?' · 퇴원':'');
-        $('teacher').value=R.teacher; $('good').value=R.good; $('improve').value=R.improve; $('greet').value=R.greet; progDraw(); basis(); ref(); whos(); view(); DIRTY=false; state(); st('sst',''); st('mst','');
+        $('teacher').value=R.teacher; $('good').value=R.good; $('improve').value=R.improve; $('greet').value=R.greet; progDraw(); basis(); ref(); whos(); view(); DIRTY=false; st('sst',''); st('mst',''); state(); miss();
+        // 아웃 슈스에서 펼치면 초안을 바로 저장한다. 사람이 고치거나 보내기 전까지는 열 때마다 새 수업 기록으로 다시 쓴다
+        if(BOX&&NEW&&s.enrolled==='퇴원') NAME.then(function(){ return S===s&&save2({updated_by_name:AUTO+(BY?' · '+BY:'')}); }).then(tell,function(e){ st('mst','초안을 저장하지 못했습니다: '+e.message,'err'); });
         st('top',s.enrolled==='퇴원'?(until(s.left_on)>=kst()?'':'퇴원한 지 30일이 지나 학생 페이지가 닫혔습니다. 보고서를 띄우거나 알림톡을 보낼 수 없어요.'):'아직 퇴원 처리하지 않은 학생입니다. 보고서는 쓸 수 있고, 알림톡은 퇴원 처리 뒤에 보낼 수 있어요.'); }); })
     .catch(function(e){ if(n===SEQ) st('top',e.message,'err'); }); }
   function ref(){ var from=L.length?back3(L[0].ymd):'', l=L.filter(function(x){ return x.ymd>=from; }), c={}, a={}, hw=[], cm=[];
@@ -233,12 +253,12 @@
     $('ref').innerHTML=l.length?'<p><b>출석</b> '+esc(j(c))+'</p>'+(j(a)?'<p><b>수업 태도</b> '+esc(j(a))+'</p>':'')+(hw.length?'<p><b>과제 검사 평균</b> '+Math.round(hw.reduce(function(x,y){return x+y;},0)/hw.length)+'% ('+hw.length+'회)</p>':'')+'<p><b>선생님 코멘트</b></p>'+(cm.map(function(x){ return '<p>'+esc(x)+'</p>'; }).join('')||'<p>적힌 코멘트가 없습니다.</p>'):'<p>공개된 수업 리포트가 없습니다.</p>'; }
   function whos(){ var ws=[['학부모1','학부모님1',S.phone_parent1,1],['학부모2','학부모님2',S.phone_parent2,1],['학생','학생',S.phone_student,0]];
     $('ws').innerHTML=ws.map(function(w){ return '<label class="w'+(w[2]?'':' off')+'"><input type="checkbox" value="'+w[0]+'" data-to="'+esc(w[2]||'')+'"'+(w[2]?(w[3]?' checked':''):' disabled')+'>'+w[1]+(w[2]?'':' (번호 없음)')+'</label>'; }).join(''); }
-  function state(){ var op=!!S&&S.enrolled==='퇴원'&&!!S.code&&until(S.left_on)>=kst(); $('send').disabled=SENDING||!READY||!op; $('copy').disabled=!op; $('close').hidden=!(R&&R.published_at);
-    var l=(R&&R.sent||[]).slice(-1)[0]; if(l&&!$('mst').textContent) st('mst','마지막으로 보냄: '+l.at+' · '+(l.who||[]).join(', ')+(l.by?' · '+l.by:''),'ok'); }
+  function state(){ var op=!!S&&S.enrolled==='퇴원'&&!!S.code&&until(S.left_on)>=kst(); $('send').disabled=SENDING||!READY||!op; $('copy').disabled=!op; $('close').hidden=!(R&&R.published_at); $('go').disabled=$('send').disabled; $('skip').disabled=SENDING||!R||!!R.published_at||!!((R.sent||[]).slice(-1)[0]||{}).skip;
+    var l=(R&&R.sent||[]).slice(-1)[0]; if(l&&!$('mst').textContent) l.skip?st('mst','보내지 않기로 했습니다 · '+l.at+(l.by?' · '+l.by:'')+'. 마음이 바뀌면 [알림톡 보내기]를 누르세요.','ok'):st('mst','마지막으로 보냄: '+l.at+' · '+(l.who||[]).join(', ')+(l.by?' · '+l.by:''),'ok'); }
   $('ed').addEventListener('input',function(e){ if(!R||e.target.closest('#ws')) return; DIRTY=true; read(); view(); st('sst','저장하지 않은 글이 있습니다.'); });
   $('reprog').onclick=function(){ if(!S||!confirm('적어 둔 진도를 지우고 수업 리포트에서 다시 불러올까요?')) return; var n=SEQ;
-    (S.code?lessons(S.code):Promise.resolve([])).then(function(l){ if(n!==SEQ) return; L=l; var b=build(l); R.progress=b.progress; R.from_ymd=b.from; R.to_ymd=b.to; progDraw(); basis(); ref(); view(); DIRTY=true; st('sst','저장하지 않은 글이 있습니다.'); }).catch(function(e){ st('sst',e.message,'err'); }); };
-  $('redraft').onclick=function(){ if(!S||(($('good').value+$('improve').value).trim()&&!confirm('적어 둔 잘한 점과 보완할 점을 지우고 초안을 다시 쓸까요?'))) return; var d=draft(L); $('good').value=d.good; $('improve').value=d.improve; DIRTY=true; read(); view(); st('sst','저장하지 않은 글이 있습니다.'); };
+    (S.code?lessons(S.code):Promise.resolve([])).then(function(l){ if(n!==SEQ) return; L=l; var b=build(l,A); R.progress=b.progress; R.from_ymd=b.from; R.to_ymd=b.to; progDraw(); basis(); ref(); view(); DIRTY=true; st('sst','저장하지 않은 글이 있습니다.'); }).catch(function(e){ st('sst',e.message,'err'); }); };
+  $('redraft').onclick=function(){ if(!S||(($('good').value+$('improve').value).trim()&&!confirm('적어 둔 잘한 점과 보완할 점을 지우고 초안을 다시 쓸까요?'))) return; var d=draft(L,A); $('good').value=d.good; $('improve').value=d.improve; DIRTY=true; read(); view(); st('sst','저장하지 않은 글이 있습니다.'); };
   function save(extra){ var s0=S; return NAME.then(function(){ if(S!==s0) throw new Error('다른 학생을 열어 저장을 멈췄습니다.'); return save2(extra); }); }
   function save2(extra){ read(); var b={student_id:S.id,name:R.name,school:R.school,grade:R.grade,teacher:R.teacher,from_ymd:R.from_ymd,to_ymd:R.to_ymd,progress:R.progress,good:R.good,improve:R.improve,greet:R.greet,updated_by_name:BY,updated_at:new Date().toISOString()};
     for(var k in (extra||{})) b[k]=extra[k]; var cur=R, snap=JSON.stringify([R.teacher,R.progress,R.good,R.improve,R.greet]);
@@ -264,8 +284,13 @@
       if(R===r) st('mst',t,bad.length?'err':'ok');
       if(!good.length) return; var log=(r.sent||[]).concat({at:new Date(Date.now()+9*36e5).toISOString().slice(0,16).replace('T',' '),by:BY,who:good.map(function(x){ return x.who.replace('학부모','학부모님'); })});
       try{ window.shuegukActivity&&shuegukActivity('알림톡','퇴원보고서',s.name,good.length+'분',true); }catch(e){}
-      return sb('PATCH','/leave_reports?id=eq.'+r.id,{sent:log}).then(function(){ r.sent=log; },function(){}); })
+      return sb('PATCH','/leave_reports?id=eq.'+r.id,{sent:log}).then(function(){ r.sent=log; tell(); },function(){}); })
     .catch(function(e){ if(R===r) st('mst','보냈는지 확인하지 못했습니다: '+e.message+' 다시 눌러도 이미 받은 분께는 두 번 가지 않습니다.','err'); }).then(function(){ SENDING=false; state(); }); };
+  $('go').onclick=function(){ $('send').onclick(); };
+  $('skip').onclick=function(){ if(!S||SENDING) return; if(!confirm(plain(R.name)+' 학생의 퇴원보고서를 보내지 않을까요?\n보고서는 저장해 두며, 나중에 다시 보낼 수 있습니다.')) return;
+    NAME.then(function(){ return save({sent:(R.sent||[]).concat({at:new Date(Date.now()+9*36e5).toISOString().slice(0,16).replace('T',' '),by:BY,who:[],skip:true})}); }).then(function(){ st('mst',''); state(); tell(); }).catch(function(e){ st('mst',e.message,'err'); }); };
+  $('fix').onclick=function(){ var on=document.documentElement.classList.toggle('edit'); $('fix').textContent=on?'고치기 접기':'글 고치기'; };
+  if(BOX&&parent!==window&&window.ResizeObserver) new ResizeObserver(function(){ parent.postMessage({leaveHeight:Math.ceil(document.querySelector('.wrap').getBoundingClientRect().height)+8,code:new URLSearchParams(location.search).get('code')},location.origin); }).observe(document.querySelector('.wrap'));
   window.addEventListener('beforeunload',function(e){ if(DIRTY){ e.preventDefault(); e.returnValue=''; } });
   
   fetch(ENDPOINT+'?action=alimConfig&pw='+PW+'&t='+Date.now()).then(function(r){ return r.json(); }).then(function(c){ var t=c&&c.templates&&c.templates.leaverep; READY=!!(c&&c.ready&&t&&t.ready); if(t&&t.text) TPL=t.text;
