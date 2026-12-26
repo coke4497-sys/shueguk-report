@@ -1974,7 +1974,7 @@ function api(extra){
         reads.forEach(function(r){
           var rid = tr(r.student_id).replace(/^'/, ''), rnm = tr(r.name), rsc = tr(r.school);
           var match;
-          if (rid) match = (sid && rid === sid) && (!rnm || rnm === name);
+          if (rid) match = (sid && rid === sid) && (!rnm || rnm === name || rnm === base);   // 알파벳이 붙기 전 이름으로 남긴 확인도 내 것(2026-12-26)
           else { match = (rnm === name); if (match && !uniq && rsc && school) match = schoolMatch(rsc, school); }
           if (match && tr(r.notice_key)) checks[tr(r.notice_key)] = true;
         });
@@ -2239,14 +2239,12 @@ function api(extra){
         bonusRows.forEach(function(r){
           var rid = tr(r.student_id).replace(/^'/, ''), rnm = tr(r.name), rsc = tr(r.school);
           var match;
-          if (rid) match = (sid && rid === sid) && (!rnm || rnm === name);
+          // 학년은 승급한 만큼 올려 견준다. 알파벳 없이 적힌 옛 기록('김소정' → 김소정A)도 학교·학년이 맞으면 내 것 (2026-12-26, 순위 계산과 같게)
+          if (rid) match = (sid && rid === sid) && (!rnm || rnm === name || rnm === base);
           else {
-            match = (rnm === name);
+            match = (rnm === name) || (rnm !== '' && rnm === base && !!rsc && !!school && schoolMatch(rsc, school));
             if (match && !uniq && rsc && school) match = schoolMatch(rsc, school);
-            if (match && !uniq) {
-              var rg = gradeDigit(r.grade), mg = gradeDigit(info.grade);
-              if (rg && mg && rg !== mg) match = false;
-            }
+            if (match && !uniq && !gradeSame(r.grade, r.school, r.at, info.grade, school)) match = false;
           }
           if (!match) return;
           var n = parseInt(r.stars, 10) || 0;
