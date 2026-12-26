@@ -1743,6 +1743,39 @@ function api(extra){
     var a = s.match(/[1-3]/g);
     return a ? a[a.length - 1] : '';
   }
+  /* 기록의 학년이 이 학생과 맞는가 — 승급(12월 둘째 월요일) 전 기록은 그때 학년으로 적혀 있어 승급한 만큼 올려 견준다
+     (2026-12-26 이서이 문법 별 33개가 고1→고2 승급 뒤 사라졌다). s.html·superstar.html 두 벌 — 고치면 함께.
+     올려서 맞춘 경우엔 학교도 같아야 한다(중3→고1 로 학교가 바뀐 때만 예외). 시각이 없으면 한 번 승급한 것까지 인정. */
+  function gradePromoN(ts, nowMs){
+    var s = String(ts || '').trim(), t;
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(s) && !/([Zz]|[+-]\d{2}(:?\d{2})?)$/.test(s)) s = s.replace(' ', 'T') + '+09:00';
+    t = Date.parse(s); if (!s || isNaN(t)) return -1;
+    var n = 0;
+    for (var y = new Date(t).getUTCFullYear(), ye = new Date(nowMs).getUTCFullYear(); y <= ye; y++) {
+      var d1 = new Date(Date.UTC(y, 11, 1)).getUTCDay(), day = 1 + ((8 - d1) % 7) + 7;
+      var p = Date.UTC(y, 11, day) - 9 * 3600000;
+      if (t < p && p <= nowMs) n++;
+    }
+    return n;
+  }
+  function gradeIdx(grade, school){
+    var g = String(grade || '').replace(/\s+/g, ''), d = +gradeDigit(g), s = String(school || '').replace(/\s+/g, '');
+    if (!d) return 0;
+    if (/고/.test(g)) return 3 + d;
+    if (/중/.test(g)) return d;
+    if (/고(등학교)?$/.test(s)) return 3 + d;
+    if (/중(학교)?$/.test(s)) return d;
+    return 0;
+  }
+  function gradeSame(rGrade, rSchool, ts, myGrade, mySchool){
+    var a = gradeDigit(rGrade), b = gradeDigit(myGrade);
+    if (!a || !b || a === b) return true;
+    var n = gradePromoN(ts, Date.now()), ra = gradeIdx(rGrade, rSchool), rb = gradeIdx(myGrade, mySchool);
+    if (n < 0) n = 1;
+    if (!n || !ra || !rb || ra + n !== rb) return false;
+    var rs = String(rSchool || '').trim(), ms = String(mySchool || '').trim();
+    return (ra <= 3 && rb > 3) || !rs || !ms || schoolMatch(rs, ms);
+  }
   function normGrade(s){
     s = tr(s);
     if (!s) return '';
@@ -1842,17 +1875,14 @@ function api(extra){
     });
   }
   function noticeKeyOf(dateStr, title){ return String(dateStr || '') + '|' + String(title || ''); }
-  function examRowMatch(phone, nm, rsc, rgdRaw, sid, name, strictName, school, uniq, myGd){
+  function examRowMatch(phone, nm, rsc, rgdRaw, sid, name, strictName, school, uniq, myGd, ts){
     if (!uniq && phone && sid && phone !== sid) return false;
     var nameSchoolOk = (nm === name || (nm !== '' && nm === baseName(name))) && (uniq || !rsc || !school || schoolMatch(rsc, school));
     var match;
     if (strictName) match = phone ? ((phone === sid && nm === name) || nameSchoolOk) : (nm === name);
     else match = (phone && phone === sid) || nameSchoolOk;
     if (!match) return false;
-    if (!(phone && sid && phone === sid) && myGd) {
-      var rGd = gradeDigit(rgdRaw);
-      if (rGd && rGd !== myGd) return false;
-    }
+    if (!(phone && sid && phone === sid) && myGd && !gradeSame(rgdRaw, rsc, ts, myGd, school)) return false;   // myGd = 학년 글('2027 고등 2학년')
     return true;
   }
   /* 시각 처리 — 전부 KST 고정(기기 시간대 무관). ts 문자열('yyyy-MM-dd ..')은 날짜부만 쓴다. */
@@ -1984,7 +2014,7 @@ function api(extra){
         hwsub.forEach(function(r){
           var rn = tr(r.name);
           if (rn !== name && rn !== base) return;
-          if (myGd) { var rGd = gradeDigit(r.grade); if (rGd && rGd !== myGd) return; }
+          if (!gradeSame(r.grade, r.school, r.ts, info.grade, school)) return;
           if (scNoSp) {
             var rs = String(r.school || '').replace(/\s+/g, '');
             if (rs && rs.indexOf(scNoSp) < 0 && scNoSp.indexOf(rs) < 0) return;
@@ -2026,14 +2056,14 @@ function api(extra){
         function countExamSet(u, gd){
           var set = {};
           subMatch.forEach(function(r){
-            if (!examRowMatch(r._phone, r._nm, r._sc, r.grade, sid, name, siblingShared, school, u, gd)) return;
+            if (!examRowMatch(r._phone, r._nm, r._sc, r.grade, sid, name, siblingShared, school, u, gd, r.submitted_at)) return;
             var t = String(r.exam || '').replace(/\s+/g, '');
             set[t || ('r' + r.id)] = true;
           });
           return Object.keys(set).length;
         }
         var examCount = countExamSet(false, '');        // 잠금 전 안내용 (백엔드와 동일한 축약 호출)
-        var examCountStars = countExamSet(uniq, myGd);  // 별 집계용
+        var examCountStars = countExamSet(uniq, info.grade);  // 별 집계용
 
         /* 분석지 — collectAnalyses_ */
         var assigned = {};
@@ -2156,7 +2186,7 @@ function api(extra){
           var rn = tr(r.name);
           if (rn !== name && rn !== base) return;
           if (!uniq && school) { var rs = tr(r.school); if (rs && !schoolMatch(rs, school)) return; }
-          if (myGd) { var rGd = gradeDigit(r.grade); if (rGd && rGd !== myGd) return; }
+          if (!gradeSame(r.grade, r.school, r.ts, info.grade, school)) return;
           vocaRounds[tr(r.round)] = true;
         });
         var hworkSet = {};
@@ -2164,7 +2194,7 @@ function api(extra){
           if (!hworkStarOk(r.ts)) return;                 // 2026-11-22 부터 낸 H WORK 는 별 없음
           var rn = tr(r.name);
           if (rn !== name && rn !== base) return;
-          if (myGd) { var rGd = gradeDigit(r.grade); if (rGd && rGd !== myGd) return; }
+          if (!gradeSame(r.grade, r.school, r.ts, info.grade, school)) return;
           if (!uniq && school) {
             var sc2 = String(r.school || '').replace(/\s+/g, '');
             if (sc2 && scNoSp && sc2.indexOf(scNoSp) < 0 && scNoSp.indexOf(sc2) < 0) return;
@@ -2180,10 +2210,7 @@ function api(extra){
           if (!uniq && school && rs && !schoolMatch(rs, school)) return;
           var rid = tr(r.student_id).replace(/^'/, '');
           if (!uniq && rid && sid && rid !== sid) return;
-          if (!(rid && sid && rid === sid) && myGd) {
-            var rGd = gradeDigit(r.grade);
-            if (rGd && rGd !== myGd) return;
-          }
+          if (!(rid && sid && rid === sid) && !gradeSame(r.grade, r.school, r.submitted_at, info.grade, school)) return;
           mockSet[tr(r.exam) || String(i + 1)] = true;
         });
         var hwPerfect = 0;
@@ -2196,7 +2223,7 @@ function api(extra){
           var rp = tr(r.phone8);
           if (rp && sid && rp !== sid) return;
           if (!uniq && school) { var rs = tr(r.school); if (rs && !schoolMatch(rs, school)) return; }
-          if (myGd) { var rGd = gradeDigit(r.grade); if (rGd && rGd !== myGd) return; }
+          if (!gradeSame(r.grade, r.school, r.cleared_at, info.grade, school)) return;
           grammaSet[tr(r.unit) + '|' + tr(r.set_no)] = true;
         });
         var grammaN = Object.keys(grammaSet).length;
@@ -2310,7 +2337,7 @@ function api(extra){
           });
           var exams = [];
           subMatch.forEach(function(r){
-            if (!examRowMatch(r._phone, r._nm, r._sc, r.grade, sid, name, siblingShared, school, uniq, myGd)) return;
+            if (!examRowMatch(r._phone, r._nm, r._sc, r.grade, sid, name, siblingShared, school, uniq, info.grade, r.submitted_at)) return;
             exams.push({ submittedAt: fmtTsKST(r.submitted_at), title: String(r.exam || ''),
                          school: String(r.school || ''), grade: String(r.grade || ''),
                          wrongCount: Number(r.wrong_count) || 0, wrongText: String(r.wrong_text || ''),
