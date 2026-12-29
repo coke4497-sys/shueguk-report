@@ -2,7 +2,7 @@
  * "주간 과제를 수행하면 별이 1/5 씩 생성되고 85% 이상 수행률을 달성하면 별 +1"
  *  · 호(= 정규 n주차)마다: 그 호의 배정된 주간 과제 중 오답하기까지 끝낸(rv) 과제 비율 ≥ 91% → 슈퍼스타 별 1개
  *  · 조각(화면 표시만): 그 호의 DAY 하나를 모두 끝내면 1/5 (고3 은 DAY01~06 이라 1/6)
- *  · rv = review_at 있음 또는 만점 — DB 106 student_bundle 의 'rv', superstar 는 표에서 직접 계산
+ *  · rv = review_at 있음 또는 만점, 채점 문항이 없는 과제(백지 테스트 등 total 0)는 내면 끝(2026-12-29) — DB 127 student_bundle 의 'rv', superstar 는 표에서 직접 계산
  * 규칙을 바꾸면 이 파일 하나만. */
 (function(g){
   var PCT = 0.91;   // 2026-12-11 원장님 "수행률 91%로 할게요" (처음 85%)
@@ -18,7 +18,7 @@
     if (r.rv === true || r.rv === false) return r.rv;
     if (tr(r.review_at)) return true;
     var got = Number(r.got) || 0, tot = Number(r.total) || 0;
-    return tot > 0 && got >= tot;
+    return tot === 0 || got >= tot;
   }
   /* list = 배정된 과제 [{teacher, code}] (다른 과제가 섞여도 됨), isRv(teacher, code) → 끝냈나 */
   function calc(list, isRv){
