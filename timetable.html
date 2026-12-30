@@ -4026,6 +4026,7 @@ function load(isReload, cb){
     if (cb) cb(true);
     noteSweep();   // 시작일이 지난 'M/D부터' 표기 정리 (하루 한 번)
     crUrlKick();   // 수업 기록 보기의 [이 수업 기록하기]로 왔으면 그 수업 창을 연다
+    wmoveKick();   // 대기 여석 [반 옮기기] — 시간표를 바꿔 다시 불러온 뒤 이어서
   });
 }
 /* ── 브라우저 캐시: 이전 데이터를 즉시 띄우고, 뒤에서 최신으로 조용히 갱신 ── */
@@ -9830,6 +9831,13 @@ function crUrlKick(){
   if (crUrlDone) return; crUrlDone = true;
   // 슈톡 [슈콩이 요청]으로 왔으면(?req=1) 이 창을 바로 연다 — 두 곳이 같은 창을 쓴다(2026-12-10 원장님 "시간표의 슈콩이 요청을 슈톡에서도 열 수 있게")
   var q0 = new URLSearchParams(location.search);
+  // 슈톡 [대기 여석] 알림의 [반 옮기기]로 왔으면(?wmove=대기줄&wto=반ID) 그 학생 영구 이동 확인 창을 연다(2026-12-30 원장님)
+  if (q0.get('wmove')){
+    WMOVE = { id: Number(q0.get('wmove')), to: q0.get('wto') || '' };
+    try { var uw = new URL(location.href); uw.searchParams.delete('wmove'); uw.searchParams.delete('wto'); history.replaceState(null, '', uw.pathname + uw.search + uw.hash); } catch(e){}
+    wmoveKick();
+    return;
+  }
   if (q0.get('req')){
     try { var u0 = new URL(location.href); u0.searchParams.delete('req'); history.replaceState(null, '', u0.pathname + u0.search + u0.hash); } catch(e){}
     openEditReq();
@@ -9839,6 +9847,68 @@ function crUrlKick(){
   try { var u = new URL(location.href); u.searchParams.delete('cr'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch(e){}
   var a = v.split('|'); if (a.length < 3) return;
   crOpenAt(a[0], a[1], a[2]);
+}
+/* 대기 여석 → 반 옮기기 (2026-12-30 원장님 "대표님 태그해서 슈톡에 묻고 옮길까요? 버튼") —
+ * 대기 줄(student_waitlist 재원)의 학생을 희망 반과 같은 종류의 지금 반에서 찾아 영구 이동 확인 창을 연다.
+ * 이동이 끝나면 그 대기 줄을 '완료'로. 이름이 같아도 앞 괄호 학교가 다르면 잇지 않는다. */
+var WMOVE = null;
+function wmoveKick(){
+  var w = WMOVE; if (!w || w.busy) return;
+  if (!w.id || !/^[rn]\d+$/.test(w.to)){ WMOVE = null; setStatus('대기 여석 링크가 올바르지 않아요.', 'err'); return; }
+  var wb = w.to.charAt(0) === 'n' ? '내신' : '정규';
+  if (book !== wb){ sessionStorage.setItem('tt_mode', 'all'); mode = 'all'; setBook(wb); return; }   // 다시 불러온 뒤 load 가 다시 부른다
+  w.busy = true;
+  if (mode !== 'all') setMode('all');
+  fetch('https://bangdbhqpphqqdwcledg.supabase.co/rest/v1/student_waitlist?id=eq.' + w.id + '&select=id,name,school,grade,status,kind,want_class_id',
+        { headers: { apikey: 'sb_publishable_dE9d1KIbpgYaQkaS2MSrlg_-7SiRJuT' } })
+    .then(function(r){ if (!r.ok) throw new Error('waitlist ' + r.status); return r.json(); })
+    .then(function(rows){
+      WMOVE = null;
+      var r = rows && rows[0];
+      if (!r){ setStatus('대기 명단에서 그 학생을 찾지 못했어요.', 'err'); return; }
+      if (String(r.status || '') !== '대기'){ setStatus(r.name + ' 학생의 대기는 이미 ' + r.status + ' 처리됐어요.', 'ok'); return; }
+      var tgt = classes.find(function(x){ return x.id === w.to; });
+      if (!tgt){ setStatus('희망 반(' + w.to + ')을 시간표에서 찾지 못했어요.', 'err'); return; }
+      var hit = wmoveFind(r, tgt);
+      if (hit.inTarget){ setStatus(r.name + ' 학생은 이미 ' + tgt.cls + ' 반에 있어요. 대기 슈스에서 [이동 완료]를 눌러 주세요.', 'ok'); return; }
+      if (hit.list.length !== 1){
+        setStatus(hit.list.length ? r.name + ' 학생이 같은 종류 반에 둘 이상 있어 고를 수 없어요. 시간표에서 직접 옮겨 주세요.'
+          : r.name + '(' + (r.school || '') + ') 학생의 지금 반을 찾지 못했어요. 시간표에서 직접 옮겨 주세요.', 'err');
+        return;
+      }
+      var f = hit.list[0];
+      moving = { name: f.tok, fromId: f.c.id, fromLabel: labelOf(f.c), wid: r.id };
+      openMoveModal(tgt);
+    })
+    .catch(function(){ WMOVE = null; setStatus('대기 명단을 불러오지 못했어요. 새로고침 뒤 다시 눌러 주세요.', 'err'); });
+}
+function wmoveFind(r, tgt){
+  var nm = String(r.name || '').replace(/\s+/g, ''), base = nm.replace(/[A-Z]$/, '');
+  var sch = String(r.school || '').replace(/\s+/g, '');
+  // 같은 종류 = 같은 학년 + 같은 수업 구분(가·나·진도·확인 — crPartOf). 학년을 못 읽으면 classGroupKey 로
+  var kindOf = function(c){ var gr = classGradeOf(c); return gr ? gr + '|' + crPartOf(c, book) : 'g|' + classGroupKey(c.cls); };
+  var g = kindOf(tgt), out = { inTarget: false, list: [] };
+  function match(tok){
+    var p = plainName(tok).replace(/\s+/g, '');
+    if (!(p === nm || (p === base + 'A' && base === nm) || (p.replace(/A$/, '') === nm))) return false;
+    var fr = /^\(([^)]+)\)/.exec(String(tok).trim());
+    if (fr && sch && sch.indexOf(fr[1]) !== 0) return false;   // 학교가 다른 학생은 잇지 않는다
+    return true;
+  }
+  (tgt.students || []).forEach(function(t){ if (match(t)) out.inTarget = true; });
+  classes.forEach(function(c){
+    if (c.id === tgt.id || /^w/.test(c.id) || kindOf(c) !== g) return;
+    (c.students || []).forEach(function(t){ if (match(t)) out.list.push({ c: c, tok: t }); });
+  });
+  return out;
+}
+function wmoveDone(wid){
+  var by = (typeof alimBy === 'string' && alimBy) || '';
+  return fetch('https://bangdbhqpphqqdwcledg.supabase.co/rest/v1/student_waitlist?id=eq.' + wid + '&status=eq.' + encodeURIComponent('대기'), {
+    method: 'PATCH',
+    headers: { apikey: 'sb_publishable_dE9d1KIbpgYaQkaS2MSrlg_-7SiRJuT', 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({ status: '완료', done_by_name: by, done_note: '이동 완료 · 슈톡 대기 여석 알림', updated_by_name: by })
+  }).then(function(r){ if (!r.ok) throw new Error('waitlist ' + r.status); });
 }
 function crOpenAt(bk, cid, ymd, fresh){   // fresh = 주차별 — 오늘이어도 그 날 기록을 따로 받는다(전역 attend 는 오늘의 시간표 것)
   if (bk !== '정규' && bk !== '내신') return;
@@ -12016,6 +12086,8 @@ function submitMove(toId){
       if (res && res.result === 'success'){
         cancelMove();
         var msg = (res.moved||'') + ' 이동 완료.';
+        if (m.wid) wmoveDone(m.wid).then(function(){ setStatus('대기 슈스도 이동 완료로 바꿨어요.', 'ok'); })
+          .catch(function(){ setStatus('반은 옮겼지만 대기 슈스를 이동 완료로 바꾸지 못했어요. 대기 슈스에서 [이동 완료]를 눌러 주세요.', 'err'); });
         if (res.applyFrom){
           msg += (res.stayWeeks >= 0)
             ? ' ' + mdOf(wedOfYmd(res.applyFrom)) + ' 주부터 새 반에 나와요 — 그때까지는 지금 반에서 출석해요.'
