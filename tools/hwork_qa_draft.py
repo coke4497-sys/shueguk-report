@@ -142,10 +142,10 @@ def lazy_text(t):
 def lazy_of(tries, msgs):
     out = []
     for n, tr in enumerate(tries or [], 1):
-        for k, name in (('why_wrong', '틀린 이유'), ('why_right', '정답 이유')):
-            r = lazy_text(tr.get(k))
-            if r:
-                out.append('오답하기 %d번째 %s: %s' % (n, name, r))
+        # '정답 이유' 칸은 2026-12-12에 없앴다 — 비어 있어도 학생이 채울 수 없으므로 보지 않는다
+        r = lazy_text(tr.get('why_wrong'))
+        if r:
+            out.append('오답하기 %d번째 틀린 이유: %s' % (n, r))
     for m in msgs:
         if m.get('who') == '학생':
             r = lazy_text(m.get('body'))
