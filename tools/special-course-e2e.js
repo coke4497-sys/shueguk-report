@@ -58,8 +58,12 @@ function course8(mine){ return { id: 8, season:'2027 겨울', title:'고전시�
     ok(/신청한 반 · B반/.test(b2) && /신청을 마쳤어요/.test(b2), '신청 뒤 내 반 표시');
     ok(await pg.$eval('#scView [data-sc="32"]', b => b.disabled && /시간이 겹쳐요/.test(b.innerText)), '목 2:00 고전 B반 = 겹침으로 잠김');
     ok(await pg.$eval('#scView [data-sc="31"]', b => !b.disabled), '수 12:00 고전 A반은 열림');
-    await pg.click('#scView [data-scx="7"]'); await pg.waitForTimeout(400);
-    ok(picks[1] && picks[1].class_id === '' , '신청 취소 = class_id 빈 값');
+    // 신청 뒤 취소·반 옮기기 막기 (2026-12-31 원장님)
+    ok(!(await pg.$('#scView [data-scx]')), '[신청 취소] 버튼 없음');
+    ok(await pg.$eval('#scView [data-sc="21"]', b => b.disabled && /바꿀 수 없어요|마감/.test(b.innerText)), '신청한 특강의 다른 반은 잠김');
+    const b3 = await pg.innerText('#scView');
+    ok(/전화로 말씀해 주세요/.test(b3) && /취소하거나 반을 옮길 수 없습니다/.test(b3), '전화로 취소 안내: 보임');
+    ok(picks.length === 1, '취소 요청을 보내지 않음');
     // ①-2 알려드립니다에는 특강 신청 줄을 두지 않는다 (2026-12-19 원장님 — 메인 카드에서만)
     await pg.evaluate(() => scBack()); await pg.waitForTimeout(200);
     ok(await pg.$eval('#hubView', e => getComputedStyle(e).display !== 'none'), '돌아가면 메인 메뉴');
