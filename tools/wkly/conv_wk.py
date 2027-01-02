@@ -1,14 +1,21 @@
-# 사용: python3 -I tools/wkly/conv_wk.py <고1·고2 주간지 표준 JSON> <reading.json> [그림 폴더]
+# 사용: python3 -I tools/wkly/conv_wk.py <고1·고2 주간지 표준 JSON> <reading.json> [그림 폴더] [교사용.dc.html]
 # WKLY SHUEGUK 고1·고2 n주차(2주차부터) → Shuefit 독서·문학 단원(reading_load 형식)  (2026-12-17 고1·고2 2주차에 처음 씀)
 #   · DAY 복습 빈칸 = 절마다 지문 하나(id …-D01문1-k, 번호는 절마다 1부터 — 인쇄 교재와 같게), 빈칸마다 단답(blank)
 #   · DAY 백지 테스트 = 서술형 한 문항(예시 답 + 평가 기준) — 글이 있으면 지문으로
 #   · DAY03~05 문학·독서 = 지문 + 5지(서술형이면 essay, 답 = 예시 답)
 #   · 수업교재 지문은 내지 않는다(1주차와 같음). 문법은 따로(conv_wk_g*.py), 어휘는 슈국 어휘 자료.
 #   그림 폴더 = JSON images 의 이름(그림1.png …) 그대로 둔 폴더 — 〈보기〉의 [그림: 이름] 자리에 넣는다.
+#   교사용 html = 시의 연 구분(빈 줄)은 JSON 에 없어 html 의 <div class="gap"> 자리로 되살린다(연마다 블록 하나 — '1연·4연'을 묻는 문항).
 import json, re, sys, os, base64, statistics, html as H
 src, out_r = sys.argv[1], sys.argv[2]
 IMGDIR = sys.argv[3] if len(sys.argv) > 3 else ''
 d = json.load(open(src))
+GAPS = set()
+def lkey(x): return re.sub(r'\s+|<[^>]+>', '', H.unescape(re.sub(r'<[^>]+>', '', x)))
+if len(sys.argv) > 4:
+    hx = open(sys.argv[4], encoding='utf8').read()
+    for m in re.finditer(r'<div class="line">((?:(?!</div>).)*)</div><div class="gap"></div>(?=<div class="line">((?:(?!</div>).)*)</div>)', hx):
+        GAPS.add((lkey(m.group(1)), lkey(m.group(2))))
 GRADE = d['grade']; WEEK = int(re.search(r'\d+', d['week']).group())
 OK = re.compile(r'</?(u|b)>')
 def esc(t):
@@ -78,8 +85,8 @@ def blank_units(label, tag, subject, area):
         unit('%s-%d' % (tag, k), subject, '빈칸 · ' + head, area, where, blocks, items)
 
 # ── 백지 테스트 ──
-LABS = ('공통점 · 차이점', '개념 + 예시', '과정 넘버링', '근거 찾기')
-CRIT = ('예시 · 한 문단', '예시 · 근거', '한 문단 쓰기', '속성 대비', '유형 판단', '근거 제시', '전개 방식', '판정 기준', '넘버링', '공통점', '차이점', '개념')
+LABS = ('표제 · 부제 만들기', '공통점 · 차이점', '개념 + 예시', '과정 넘버링', '근거 찾기')
+CRIT = ('표제 · 부제', '예시', '예시 · 한 문단', '예시 · 근거', '한 문단 쓰기', '속성 대비', '유형 판단', '근거 제시', '전개 방식', '판정 기준', '넘버링', '공통점', '차이점', '개념')
 def essay_parts(t):
     q, rest = t.split('[[예시 답]]'); q = q.strip(); lab = ''
     for c in LABS:
@@ -152,6 +159,8 @@ for p in d['passages']:
     def flush():
         if run: blocks.append({'p': '<br>'.join(esc(r) for r in run)}); run.clear()
     n = 0; haslab = any(isinstance(x, str) and re.match(r'(?:<b>)?\([가-하]\)', x.strip()) for x in p['paragraphs'])
+    first = next((x if isinstance(x, str) else x['paragraphs'][0] for x in p['paragraphs']), '').strip()
+    haslab = haslab or not first.startswith('1')   # 문단 앞 번호가 아예 없는 지문(고1 3주차 DAY 독서)
     def numcut(x):   # 독서 문단 앞 번호 떼기('220세기' = 2 + '20세기'), (가)(나) 이름표 지문은 번호 없음
         nonlocal_n[0] += 1; k = str(nonlocal_n[0])
         if x.startswith(k): return x[len(k):]
@@ -164,6 +173,7 @@ for p in d['passages']:
             blocks.append({'bracket': x['bracket'], 'p': ('<br>' if (poem or not lit) else ' ').join(esc(y) for y in ps)}); continue
         x = x.strip()
         if x in ('<b></b>', '', '<b>'): continue
+        if x.count('</b>') > x.count('<b>'): x = re.sub(r'^(\*\s*)?(.*?)</b>', r'\1<b>\2</b>', x, count=1)   # 여는 <b> 가 앞 칸에 떨어져 나온 각주
         m = re.fullmatch(r'(?:<b>)?\(([가-하])\)(?:</b>)?(.*)', x, re.S)
         if m:
             flush(); blocks.append({'label': '(%s)' % m.group(1)})
@@ -176,7 +186,10 @@ for p in d['passages']:
             flush(); works.append({'title': m.group(2) or m.group(4), 'author': (m.group(1) or m.group(3)).replace('작자 미상', '')})
             blocks.append({'p': esc(x).replace('&lt;', '〈').replace('&gt;', '〉'), 'src': True}); continue
         if lit:
-            if poem: run.append(x)
+            if poem and len(x) > 80: flush(); blocks.append({'p': esc(x)})   # 시와 묶인 수필 문단
+            elif poem:
+                if run and (lkey(run[-1]), lkey(x)) in GAPS: flush()
+                run.append(x)
             else: blocks.append({'p': esc(x)})
         else:
             blocks.append({'p': esc(x if haslab else numcut(x))})
