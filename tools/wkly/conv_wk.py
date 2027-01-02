@@ -85,8 +85,8 @@ def blank_units(label, tag, subject, area):
         unit('%s-%d' % (tag, k), subject, '빈칸 · ' + head, area, where, blocks, items)
 
 # ── 백지 테스트 ──
-LABS = ('표제 · 부제 만들기', '공통점 · 차이점', '개념 + 예시', '과정 넘버링', '근거 찾기')
-CRIT = ('표제 · 부제', '예시', '예시 · 한 문단', '예시 · 근거', '한 문단 쓰기', '속성 대비', '유형 판단', '근거 제시', '전개 방식', '판정 기준', '넘버링', '공통점', '차이점', '개념')
+LABS = ('과정 · 공통점 · 차이점', '표제 · 부제 만들기', '공통점 · 차이점', '개념 + 예시', '과정 넘버링', '근거 찾기')
+CRIT = ('과정 · 양적 관계', '공통점 · 차이점', '표제 · 부제', '예시', '예시 · 한 문단', '예시 · 근거', '한 문단 쓰기', '속성 대비', '유형 판단', '근거 제시', '전개 방식', '판정 기준', '넘버링', '공통점', '차이점', '개념')
 def essay_parts(t):
     q, rest = t.split('[[예시 답]]'); q = q.strip(); lab = ''
     for c in LABS:
@@ -221,7 +221,7 @@ for p in d['passages']:
     else: probs.append('DAY%s %s 답지 없음' % (dn, p['kind']))
     if lit:
         title = ' / '.join(('%s - %s' % (w['title'], w['author'])) if w['author'] else w['title'] for w in works) or p['title']
-        area = '현대시' if p['field'] == '현대시' else '갈래 복합'
+        fl = p['field'].replace(' ', ''); area = fl if fl in ('현대시', '현대소설', '고전시가', '고전소설', '수필', '극') else '갈래 복합'
     else:
         title = p['title']; area = rd_area(p['field'])
     unit(tag, p['kind'], title, area, 'DAY%s %s' % (dn, p['kind']), blocks, items, works,
