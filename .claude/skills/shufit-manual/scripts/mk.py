@@ -2,7 +2,7 @@
 import json, re, sys
 def norm(s):
     s = s.replace('<보기>', '〈보기〉').replace('&lt;보기&gt;', '〈보기〉')
-    s = re.sub(r'<u>([^<]*?)\s*</u>\s*것', lambda m: f'<b><u>{m.group(1)}</u></b> 것', s)
+    s = re.sub(r'<u>(않은|않는|아닌|다른|없는|어려운)\s*</u>\s*것', lambda m: f'<b><u>{m.group(1)}</u></b> 것', s)
     return s
 def mk(draft, out, meta, patch, fixes):
     D = json.load(open(draft))
@@ -10,8 +10,6 @@ def mk(draft, out, meta, patch, fixes):
     for o in D:
         no = o['no']; p = patch.get(no, {})
         o = dict(o)
-        for k, v in p.get('rep', []):          # 모든 글 칸에서 바꿈
-            pass
         it = {'no': no, 'type': o['type'], 'stem': o['stem'], 'good': o['good']}
         if o['type'] == 'choice5': it['ans'] = o['ans']
         else: it['answer'] = o['answer']
@@ -23,6 +21,9 @@ def mk(draft, out, meta, patch, fixes):
             if k == 'rep': continue
             if v is None: it.pop(k, None)
             else: it[k] = v
+        text = json.dumps(it, ensure_ascii=False)
+        for a, b in p.get('rep', []):          # 못 찾은 고침은 알린다(글자가 다른 것)
+            if json.dumps(a, ensure_ascii=False)[1:-1] not in text: print('못 찾음', no, a)
         def R(x):
             if isinstance(x, str):
                 for a, b in p.get('rep', []): x = x.replace(a, b)

@@ -17,8 +17,9 @@ for i, x in enumerate(L):
             parts = [q.strip() for q in t.split('¶')]
             items[-1].update(ansraw=parts[1], good=parts[2] if len(parts) > 2 else '', badraw=' ¶ '.join(parts[3:]), rawans=t)
         continue
-    if lv == 2 and re.match(r'^4-\d+\.', t): continue
+    if lv == 2 and re.match(r'^[1-4]-\d+\.', t): continue
     if re.match(r'^\[(정답|이감)\]', t):
+        if cur is None: continue            # 답 상자에 [정답] 줄이 한 번 더 나오는 파일(3-31)
         parts = [p.strip() for p in t.split('¶')]
         cur['ansraw'] = parts[1]; cur['good'] = parts[2] if len(parts) > 2 else ''
         cur['badraw'] = ' ¶ '.join(parts[3:]); cur['rawans'] = '¶' + t.split('¶', 1)[1] if '¶' in t else t; items.append(cur); cur = None; continue
@@ -27,7 +28,15 @@ for i, x in enumerate(L):
     if t == '(O/X)': cur['ox'] = True; continue
     if t == '보 기': cur['boxlabel'] = True; continue
     if lv == 2: cur['cells'].append(un(h)); continue
-    if t[0] in CH: cur['opts'].append(un(h)[1:].strip()); continue
+    if t[0] in CH and t[0] == CH[len(cur['opts']) % 5]:
+        # 한 줄에 선지가 여럿이면(① 깃  ② 볕 …) 차례가 맞는 번호에서만 쪼갠다
+        rest = un(h)[1:]
+        while True:
+            n = CH[len(cur['opts']) + 1] if len(cur['opts']) < 4 else ''
+            m = re.search(r'\s+' + n, rest) if n else None
+            if not m: break
+            cur['opts'].append(rest[:m.start()].strip()); rest = rest[m.end():]
+        cur['opts'].append(rest.strip()); continue
     cur['box'].append(un(h))
 out = []
 for it in items:
@@ -47,7 +56,7 @@ for it in items:
     if it['box']: o['box'] = it['box']
     o['good'] = it['good']
     b = it['badraw']
-    if b: o['bad'] = [s.strip() for s in re.split('(?=[①②③④⑤] )', b) if s.strip()]
+    if b: o['bad'] = [s.strip() for s in re.split('(?<![①②③④⑤], )(?<![①②③④⑤],)(?=[①②③④⑤] |[①②③④⑤], ?[①②③④⑤])', b) if s.strip()]
     out.append(o)
 json.dump(out, open(sys.argv[2], 'w'), ensure_ascii=False, indent=1)
 for o in out: print(o['no'], o['type'], o.get('ans', o.get('answer')), '| box', len(o.get('box', [])), '| rows' if 'rows' in o else '', o['stem'][:50])
