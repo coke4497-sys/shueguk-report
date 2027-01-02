@@ -2,19 +2,19 @@ import json, re, sys, statistics
 src_json, out = sys.argv[1], sys.argv[2]
 IMGDIR = sys.argv[3] if len(sys.argv) > 3 else ''   # 그림 폴더 — 〈보기〉의 [그림: 이름] 자리에 넣는다(2026-12-17 고3 2주차)
 import os, base64
-IMGS = {}
-def bogi_blocks(bs):
+IMGS = {}; probs = []
+def img_block(name):
+    fp = os.path.join(IMGDIR, name)
+    if not os.path.exists(fp): probs.append('그림 없음: ' + name); return None
+    IMGS[name] = base64.b64encode(open(fp, 'rb').read()).decode(); return {'img': name}
+def bogi_blocks(bs):   # 글 사이·뒤에 붙은 [그림: 이름]도 그 자리에 그림으로(2027-01-02 고3 3주차)
     out_ = []
     for x in bs:
-        m = re.match(r'^\[그림: ([^\]]+)\](.*)$', x, re.S)
-        if m:
-            fp = os.path.join(IMGDIR, m.group(1))
-            if os.path.exists(fp):
-                IMGS[m.group(1)] = base64.b64encode(open(fp, 'rb').read()).decode(); out_.append({'img': m.group(1)})
-            else: probs.append('그림 없음: ' + m.group(1))
-            x = m.group(2).strip()
-            if not x: continue
-        out_ += [{'p': esc(y)} for y in x.split('\n') if y.strip()]
+        for k, part in enumerate(re.split(r'\[그림: ([^\]]+)\]', x)):
+            if k % 2:
+                b = img_block(part)
+                if b: out_.append(b)
+            else: out_ += [{'p': esc(y.strip())} for y in part.split('\n') if y.strip()]
     return out_
 d = json.load(open(src_json))
 GRADE = d['grade']; WEEK = int(re.search(r'\d+', d['week']).group())
@@ -48,6 +48,11 @@ def conv_passage(p):
         if isinstance(x, dict):
             raw.append(('brk', x)); continue
         s = x.strip()
+        m = re.fullmatch(r'\[그림: ([^\]]+)\]', s)
+        if m:
+            b = img_block(m.group(1))
+            if b: raw.append(('img', b))
+            continue
         m = LAB.match(s)
         if m:
             raw.append(('lab', '(%s)' % m.group(1)))
@@ -59,14 +64,17 @@ def conv_passage(p):
     blocks = []
     if not lit:
         n = 0
+        body = [v for k, v in raw if k == 't']; numbered = len(body) > 1 and body[0].startswith('1') and body[1].startswith('2')
         for k, v in raw:
             if k == 'lab': n = 0; blocks.append({'label': v}); continue
+            if k == 'img': blocks.append(v); continue
             if k == 'brk':
                 n += 1; blocks.append({'bracket': v['bracket'], 'p': esc(' '.join(v['paragraphs']))}); continue
             n += 1
-            m = re.match(r'^(\d{1,2})(?=\D)', v)
-            if m and int(m.group(1)) == n: v = v[m.end():]
-            blocks.append({'p': esc(v)})
+            if numbered and v.startswith(str(n)): v = v[len(str(n)):]   # '51) 눈 굴절력' = 5 + 각주
+            b = {'p': esc(v)}
+            if re.match(r'^(\d{1,2}\)|\*)\s*\S', v) and len(v) < 200: b['cap'] = True
+            blocks.append(b)
         return blocks
     # 문학: 작품 단위(이름표·출처 줄로 끊음)마다 시/산문을 가른다
     segs, cur = [], []
@@ -97,7 +105,6 @@ def conv_passage(p):
 AREA_MAP = {'현대시': '현대시', '현대소설': '현대소설', '고전시가': '고전시가', '고전소설': '고전소설', '수필': '수필', '극': '극'}
 res = []; dayn = {}
 ak = {a['title']: a['items'] for a in d['answer_key']}
-probs = []
 for idx, p in enumerate(d['passages']):
     lit = p['kind'] == '문학'
     title = TITLE_FIX.get(p['title'], p['title'])
@@ -128,14 +135,14 @@ for idx, p in enumerate(d['passages']):
     if lit:
         area = AREA_MAP.get(p['field'], '갈래 복합')
     else:
-        area = p['field']
+        area = {'문법': ''}.get(p['field'], p['field'])
     res.append({'id': pid, 'title': title, 'src': 'WKLY%s-%d' % (GRADE, WEEK),
                 'srcname': 'WKLY SHUEGUK %s %d주차 · %s' % (GRADE, WEEK, where), 'kind': 'WKLY', 'area': area, 'grade': GRADE,
                 'subject': '문학' if lit else '독서', 'review': '완료', 'uploaded_by': '',
                 'data': {'passage': {'blocks': blocks}, 'notes': [], 'analysis': [], 'keys': [], 'works': works,
                          'author': ', '.join(w['author'] for w in works if w['author']),
                          'levels': ['교과서' if lit else '공통'], 'wkly': {'grade': GRADE, 'week': WEEK, 'label': p['label'], 'no': p['no']}},
-                'imgs': {k: IMGS[k] for k in IMGS if any(b.get('img') == k for it in items for b in it['data'].get('box', []))}, 'plain': plain(title + ' ' + ' '.join(b.get('p', '') for b in blocks)), 'items': items})
+                'imgs': {k: IMGS[k] for k in IMGS if any(b.get('img') == k for b in blocks) or any(b.get('img') == k for it in items for b in it['data'].get('box', []))}, 'plain': plain(title + ' ' + ' '.join(b.get('p', '') for b in blocks)), 'items': items})
 json.dump(res, open(out, 'w'), ensure_ascii=False)
 for x in res: print(x['id'], '|', x['subject'], x['area'], '|', x['title'][:40], '| 블록', len(x['data']['passage']['blocks']), '문항', len(x['items']))
 print('문제:', probs or '없음')
