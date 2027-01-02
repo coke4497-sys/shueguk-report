@@ -2,7 +2,7 @@
 import json, re, sys
 def norm(s):
     s = s.replace('<보기>', '〈보기〉').replace('&lt;보기&gt;', '〈보기〉')
-    s = re.sub(r'<u>([^<]*?)\s*</u>\s*것', lambda m: f'<b><u>{m.group(1)}</u></b> 것', s)
+    s = re.sub(r'<u>(않은|않는|아닌|다른|없는|어려운)\s*</u>\s*것', lambda m: f'<b><u>{m.group(1)}</u></b> 것', s)
     return s
 def mk(draft, out, meta, patch, fixes):
     D = json.load(open(draft))
